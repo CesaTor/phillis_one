@@ -37,7 +37,7 @@ The workflow also attaches its unsigned sideload MSIX. Windows will not install 
 
 ## Verification scope
 
-The Windows portable step performs structural checks on the assembled application and payload before archiving, then writes SHA-256 sums. The Windows runner executes the bundled CLI’s `second-brain --help` with an isolated application home. It does not launch the graphical app; successful packaging therefore does not prove graphical first-launch behavior on a tester’s machine. The macOS packages are likewise build artifacts, not a native first-launch smoke test. Report launch failures with the workflow run link, OS version, and the matching package hash.
+The Windows portable step performs structural checks on the assembled application and payload before archiving, then writes SHA-256 sums. The Windows runner executes the bundled CLI’s `second-brain --help` with an isolated application home. It does not launch the graphical app; successful packaging therefore does not prove graphical first-launch behavior on a tester’s machine. The macOS workflow verifies the DMG with `hdiutil verify`, starts the packaged CLI and imports the core backend. GUI first-launch and notarization remain separate checks. The macOS artifact contains one DMG and its checksum; the alternative app ZIP is excluded to avoid downloading the app twice. Report launch failures with the workflow run link, OS version, and the matching package hash.
 
 ## KB pilot setup
 

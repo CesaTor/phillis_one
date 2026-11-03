@@ -16,6 +16,7 @@ from pm.install import _lockfile
 from pm.lock import Facts
 from pm.registry import get_package, walk
 from pm.store import current_target
+from scripts.bundles.cache_copy import copy_cache_tree
 
 def _bundle_package_names() -> list[str]:
     names = [
@@ -68,6 +69,8 @@ def stage_uv_cache(source: Path, destination: Path) -> None:
     beside sdist metadata.msgpack shards) ship: without them an offline
     rebuild falls back to wanting the sdist download and fails closed.
     """
+    source = source.resolve()
+
     def ignore(directory: str, names: list[str]) -> set[str]:
         path = Path(directory)
         parts = path.relative_to(source).parts
@@ -80,7 +83,7 @@ def stage_uv_cache(source: Path, destination: Path) -> None:
             return {"src"}
         return set()
 
-    shutil.copytree(source, destination, ignore=ignore)
+    copy_cache_tree(source, destination, ignore=ignore)
 
 
 def stage_pm_runtime(root: Path, python: Path, repo: Path, *, offline: bool = False,
@@ -237,11 +240,16 @@ def _prepare_native(*, out: Path, ref: str, source: Path, cache: Path,
     env = dict(build_env)
     from pm import build_environment
 
+    from scripts.bundles.distribution_policy import build_bundle_environment
+
     # Cold native wheels need a larger budget than interactive installs.
-    build_environment(source=repo_dir, python=python_bin, out=venv_dir,
-                      env=env, cache=cache, all_extras=True, sealed=True, explicit=True,
-                      timeout=2 * 60 * 60)
-    print("✓ venv (all extras, on the staged interpreter)")
+    selection = build_bundle_environment(
+        build_environment, distribution=build_env.get("HERMES_DISTRIBUTION"),
+        target=current_target(), project_source=repo_dir,
+        source=repo_dir, python=python_bin, out=venv_dir,
+        env=env, cache=cache, sealed=True, explicit=True, timeout=2 * 60 * 60)
+    selected_description = ", ".join(selection["extras"]) if selection["extras"] else "all extras"
+    print(f"✓ venv ({selected_description}, on the staged interpreter)")
 
     # Inventory the staged interpreter before publishing the bundle contract.
     from pm.features import installed_extras, write_features

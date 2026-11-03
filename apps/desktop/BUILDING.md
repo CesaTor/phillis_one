@@ -34,6 +34,11 @@ The bundled payload contains:
 requirements. Native staging uses `--all-extras`, subject to platform markers,
 minus the extras `[tool.hermes] opt-in-extras` names (installed only when the
 user selects them). This is broader than the source installer's extra named `all`.
+ReAgent macOS instead uses the curated selection in
+`scripts/bundles/distribution_policy.py`: core requirements plus `ddgs`, `uvloop`
+and `doc-extract`. Its managed browser/tools and offline rebuild cache remain
+bundled. Internal POSIX wheel-cache links are relocated as relative links so
+staging does not duplicate their extracted package data.
 
 The backend runs from app resources. Launchers execute the store interpreter
 with the source and dependency paths; they do not boot through a relocated

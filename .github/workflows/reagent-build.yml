@@ -3,8 +3,8 @@ name: ReAgent build
 # Builds ReAgent's UNSIGNED installers on GitHub-hosted runners. No cloud storage,
 # no signing secrets: the only credential is the workflow's own read-only token.
 #
-#   macOS arm64  (macos-15)        ReAgent-<version>-mac-arm64.dmg and .zip
-#   macOS x64    (macos-15-intel)  ReAgent-<version>-mac-x64.dmg and .zip
+#   macOS arm64  (macos-15)        ReAgent-<version>-mac-arm64.dmg
+#   macOS x64    (macos-15-intel)  ReAgent-<version>-mac-x64.dmg
 #   Windows x64  (windows-2025)    sideload MSIX + bundled portable ZIP
 #
 # Each leg runs the same script a developer runs locally (scripts/build-bundle.sh,
@@ -12,8 +12,8 @@ name: ReAgent build
 # kept for 14 days under the run's "Artifacts" section.
 #
 # Unsigned, on purpose:
-#   - macOS: Gatekeeper blocks the app on first launch. Right-click the app and
-#     choose Open, or run: xattr -dr com.apple.quarantine /Applications/ReAgent*.app
+#   - macOS: unsigned development builds are not notarized and may be blocked by
+#     Gatekeeper. The workflow does not bypass quarantine.
 #   - Windows: ordinary MSIX installation requires a signed package and a trusted
 #     package certificate. The portable ZIP can be extracted and launched directly.
 #
@@ -185,6 +185,17 @@ jobs:
           echo "file descriptor limit: soft=$(ulimit -Sn) hard=$(ulimit -Hn)"
           scripts/build-bundle.sh ${build_args[@]+"${build_args[@]}"} 2>&1 | tee "$log_dir/build.log"
 
+      - name: Verify DMGs and inspect packaged apps
+        shell: bash
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          shopt -s nullglob
+          dmgs=(apps/desktop/release/*.dmg)
+          ((${#dmgs[@]})) || { echo 'No macOS DMG found' >&2; exit 1; }
+          for dmg in "${dmgs[@]}"; do hdiutil verify "$dmg"; done
+          python3 scripts/reagent_macos_report.py --release apps/desktop/release --summary "$GITHUB_STEP_SUMMARY" --arch "$ARCH"
+
       - name: List the packages
         if: always()
         shell: bash
@@ -198,7 +209,7 @@ jobs:
             echo "| File | Size |"
             echo "| --- | --- |"
             if [ -d apps/desktop/release ]; then
-              for f in apps/desktop/release/*.dmg apps/desktop/release/*.zip apps/desktop/release/*.blockmap apps/desktop/release/*.yml; do
+              for f in apps/desktop/release/*.dmg; do
                 awk -v n="$(basename "$f")" -v s="$(stat -f%z "$f")" 'BEGIN { printf "| %s | %.1f MiB |\n", n, s / 1048576 }'
               done
             fi
@@ -209,7 +220,7 @@ jobs:
         run: |
           cd apps/desktop/release
           shopt -s nullglob
-          files=( *.dmg *.zip )
+          files=( *.dmg )
           ((${#files[@]})) || { echo 'No macOS packages to hash' >&2; exit 1; }
           shasum -a 256 "${files[@]}" > SHA256SUMS.txt
 
@@ -224,9 +235,6 @@ jobs:
           name: reagent-macos-${{ matrix.arch }}
           path: |
             apps/desktop/release/*.dmg
-            apps/desktop/release/*.zip
-            apps/desktop/release/*.blockmap
-            apps/desktop/release/*.yml
             apps/desktop/release/SHA256SUMS.txt
           retention-days: 14
           if-no-files-found: error
