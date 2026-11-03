@@ -100,8 +100,8 @@ gh run download <run-id> -R CesaTor/phillis_one -D out          # all artifacts 
   cache remain bundled; internal cache links stay relative so wheel data is not copied twice.
   Optional integrations remain available through PM when requested, subject to lazy-install policy.
 - **macOS validation.** CI runs `hdiutil verify` on the DMG, smokes the packaged CLI and imports its
-  core backend, and records app/component sizes. Code-sign integrity is reported separately from
-  notarization; these development builds are not notarized.
+  core backend, and records app/component sizes. Both DMG and app code-sign integrity must pass before
+  upload. macOS development builds use a keyless ad-hoc signature; notarization is a separate Apple Developer distribution step.
 - **No updates.** There is no ReAgent update feed: a new version is a reinstall.
 - Windows packages as MSIX; ReAgent CI also archives the complete unpacked app for private testing.
   See [private test instructions](docs/testing/ReAgent-private-test.md) for selected-target builds and installation.

@@ -151,6 +151,7 @@ export function runElectronBuilder(args, { spawn = spawnSync } = {}) {
   const bin = require(path.join(builder, 'package.json')).bin['electron-builder']
   const preloads = []
   if (process.platform === 'darwin') {
+    preloads.push('--import', path.join(import.meta.dirname, 'patch-electron-builder-mac-adhoc.mjs'))
     preloads.push('--import', path.join(import.meta.dirname, 'patch-electron-builder-mac-binary.mjs'))
     preloads.push('--require', path.join(import.meta.dirname, 'dmgbuild-diagnostics.cjs'))
   }

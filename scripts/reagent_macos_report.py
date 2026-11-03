@@ -58,6 +58,7 @@ def smoke(app: Path, home: Path) -> tuple[list[tuple[str, int]], int]:
         raise RuntimeError(f"{app}: runtime.commands.hermes is not executable: {executable}")
     env = os.environ.copy()
     env["HERMES_HOME"] = str(home)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
     env.pop("HERMES_API_KEY", None)
     env.pop("OPENAI_API_KEY", None)
     subprocess.run([str(executable), "second-brain", "--help"], check=True, env=env,
@@ -68,7 +69,7 @@ def smoke(app: Path, home: Path) -> tuple[list[tuple[str, int]], int]:
         "site.addsitedir(sys.argv[2]); "
         "import run_agent, model_tools, hermes_state, tools.file_tools"
     )
-    subprocess.run([str(payload / declared["storePython"]), "-I", "-S", "-c", import_probe,
+    subprocess.run([str(payload / declared["storePython"]), "-I", "-S", "-B", "-c", import_probe,
                     str(payload / declared["repoDir"]), str(payload / declared["sitePackages"])],
                    check=True, cwd=payload, env=env, stdout=subprocess.PIPE,
                    stderr=subprocess.STDOUT, text=True, timeout=120)
@@ -90,7 +91,8 @@ def main() -> int:
         raise SystemExit(f"No .app bundles found in {args.release}")
     dmgs = sorted(args.release.glob("*.dmg"))
     rows = [f"### ReAgent macOS {args.arch} packaged payload", "",
-            "Download contains a single DMG plus its SHA256 sums. Apps are unsigned development builds and are **not notarized**.", ""]
+            "Download contains a single DMG plus its SHA256 sums. Apps use ad-hoc development signatures and are **not notarized**.", ""]
+    signature_failed = False
     for app in apps:
         with tempfile.TemporaryDirectory(prefix="reagent-smoke-") as temp:
             components, total = smoke(app, Path(temp) / "hermes-home")
@@ -100,14 +102,15 @@ def main() -> int:
                  "| Payload component | Size |", "| --- | ---: |"]
         rows += [f"| `{name}` | {mib(size)} |" for name, size in components]
         rows += [f"| **Total** | **{mib(total)}** |", "",
-                 f"Codesign integrity diagnostic (`codesign --verify --deep --strict`): **{'PASS' if sig.returncode == 0 else 'FAIL (diagnostic only)'}**.", ""]
+                 f"Code-sign integrity (`codesign --verify --deep --strict`): **{'PASS' if sig.returncode == 0 else 'FAIL'}**.", ""]
         if sig.returncode:
-            print(f"codesign diagnostic for {app}: {sig.stdout.strip()}")
+            signature_failed = True
+            print(f"codesign integrity failure for {app}: {sig.stdout.strip()}")
     rows += ["| DMG | Size |", "| --- | ---: |"]
     rows += [f"| `{dmg.name}` | {mib(dmg.stat().st_size)} |" for dmg in dmgs]
     with args.summary.open("a", encoding="utf-8") as summary:
         summary.write("\n".join(rows) + "\n")
-    return 0
+    return 1 if signature_failed else 0
 
 
 if __name__ == "__main__":

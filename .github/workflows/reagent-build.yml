@@ -1,6 +1,6 @@
 name: ReAgent build
 
-# Builds ReAgent's UNSIGNED installers on GitHub-hosted runners. No cloud storage,
+# Builds ReAgent development installers on GitHub-hosted runners. No cloud storage,
 # no signing secrets: the only credential is the workflow's own read-only token.
 #
 #   macOS arm64  (macos-15)        ReAgent-<version>-mac-arm64.dmg
@@ -11,8 +11,8 @@ name: ReAgent build
 # scripts/build-bundle.ps1), which packages HEAD of a clean checkout. Artifacts are
 # kept for 14 days under the run's "Artifacts" section.
 #
-# Unsigned, on purpose:
-#   - macOS: unsigned development builds are not notarized and may be blocked by
+# Development signatures, on purpose:
+#   - macOS: ad-hoc development builds are not notarized and may be blocked by
 #     Gatekeeper. The workflow does not bypass quarantine.
 #   - Windows: ordinary MSIX installation requires a signed package and a trusted
 #     package certificate. The portable ZIP can be extracted and launched directly.
@@ -164,7 +164,7 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Build and package (unsigned)
+      - name: Build and package (ad-hoc signature)
         shell: bash
         timeout-minutes: 340
         env:

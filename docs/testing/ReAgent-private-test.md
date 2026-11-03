@@ -19,7 +19,7 @@ Open the `.dmg`, then drag ReAgent to Applications. On first launch, Control-cli
 xattr -dr com.apple.quarantine /Applications/ReAgent.app
 ```
 
-These packages are unsigned and not notarized. macOS first-launch behavior is not exercised by this CI workflow.
+These packages carry ad-hoc development signatures and are not notarized. macOS first-launch behavior is not exercised by this CI workflow.
 
 ## Windows x64
 
