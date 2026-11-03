@@ -12,15 +12,30 @@ import { botLibraryPolicy } from '..'
 
 import type { LibraryEntry } from './api'
 import { copy } from './copy'
-import { DepartmentList } from './department-list'
-import { pickLibraryFolder, useDepartments } from './folder-pick'
-import { type LibrarySource, librarySources, listDepartments } from './folders'
-import { $listings, entryKey, installable, installEntry, loadLibrary, type SourceListing } from './library'
-import { $department, $libraryOnboardingSkipped, $libraryRoot, setDepartment, setLibraryRoot, skipLibraryOnboarding } from './store'
+import { validateAndPickLibraryFolder } from './folder-pick'
+import { type LibrarySource, librarySources } from './folders'
+import {
+  $listings,
+  duplicateNames,
+  entryKey,
+  hydrateLibraryRoot,
+  installable,
+  installEntry,
+  loadLibrary,
+  type SourceListing
+} from './library'
+import {
+  $libraryOnboardingDone,
+  $libraryOnboardingSkipped,
+  $libraryRoot,
+  finishLibraryOnboarding,
+  setLibraryRoot,
+  skipLibraryOnboarding
+} from './store'
 
-// First run in ReAgent: after the provider is set up, pick the organization's library folder and your
-// department, then install the department's bots (and the standard ones). Blocking but plain: the app
-// behind is not usable as intended without it, and "Skip for now" is there for a person with no folder.
+// First run in ReAgent: after the provider is set up, pick the organization's folder and install
+// its bots (plus the standard ones). Blocking but plain: the app behind is not usable as intended
+// without it, and "Skip for now" is there for a person with no folder.
 
 const CAPTION = 'text-[length:var(--conversation-caption-font-size)] text-(--ui-text-tertiary)'
 
@@ -62,21 +77,23 @@ function SkipButton(): ReactElement {
 function FolderStep(): ReactElement {
   const [error, setError] = useState<null | string>(null)
 
-  // The folder is only kept once it has the departments folder in it: a wrong pick says so right here.
+  // The backend owns the check: it validates the machine-scope root (Biblioteca-Agenti/, no
+  // online-only files) and saves it, so the folder step and the bots' root cannot disagree.
   const choose = async () => {
-    const picked = await pickLibraryFolder($libraryRoot.get())
+    const result = await validateAndPickLibraryFolder($libraryRoot.get())
 
-    if (!picked) {
+    if (!result) {
       return
     }
 
-    try {
-      await listDepartments(picked)
-      setError(null)
-      setLibraryRoot(picked)
-    } catch {
-      setError(copy.departmentsFolderMissing(botLibraryPolicy()?.departmentsFolder ?? ''))
+    if ('error' in result) {
+      setError(result.error)
+
+      return
     }
+
+    setError(null)
+    setLibraryRoot(result.root)
   }
 
   return (
@@ -93,36 +110,18 @@ function FolderStep(): ReactElement {
   )
 }
 
-function DepartmentStep({ onPick, root }: { onPick: (department: string) => void; root: string }): ReactElement {
-  const departments = useDepartments(root)
-  const [value, setValue] = useState<null | string>(null)
-
-  return (
-    <Card hint={copy.libraryFolderHint} title={copy.onboardingDepartmentTitle}>
-      <DepartmentList onChange={setValue} state={departments} value={value} />
-      <div className="flex items-center justify-between">
-        <Button onClick={() => setLibraryRoot(null)} size="sm" variant="text">
-          {copy.changeFolder}
-        </Button>
-        <Button disabled={!value} onClick={() => value && onPick(value)}>
-          {copy.continue}
-        </Button>
-      </div>
-    </Card>
-  )
-}
-
-function BotsStep({ department, root }: { department: string; root: string }): ReactElement {
+function BotsStep({ root }: { root: string }): ReactElement {
   const listings = useStore($listings)
-  const offers = offersOf(listings)
+  const duplicates = duplicateNames(listings)
+  const offers = offersOf(listings).filter(offer => !duplicates.has(offer.entry.name))
   const loading = listings.some(({ state }) => state.status === 'loading')
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set())
   const [installing, setInstalling] = useState(false)
   const chosen = offers.filter(offer => !unticked.has(offer.key))
 
   useEffect(() => {
-    void loadLibrary(librarySources(root, department))
-  }, [department, root])
+    void loadLibrary(librarySources(root))
+  }, [root])
 
   const finish = async () => {
     setInstalling(true)
@@ -131,7 +130,7 @@ function BotsStep({ department, root }: { department: string; root: string }): R
       await installEntry(source, entry)
     }
 
-    setDepartment(department)
+    finishLibraryOnboarding()
   }
 
   const toggle = (key: string) => {
@@ -148,9 +147,9 @@ function BotsStep({ department, root }: { department: string; root: string }): R
     <Card hint={copy.onboardingBotsHint} title={copy.onboardingBotsTitle}>
       {loading && <p className={CAPTION}>{copy.loading}</p>}
       {listings.map(({ source, state }) =>
-        // The standard catalog is a bonus here: when it cannot be read the department's bots are what
-        // matters, and the Library view in Settings is where that is spelled out.
-        state.status === 'error' && source.department !== null ? (
+        // The standard catalog is a bonus here: when it cannot be read the organization's bots are
+        // what matters, and the Library view in Settings is where that is spelled out.
+        state.status === 'error' && source.kind === 'local' ? (
           <p className="text-sm break-words text-destructive" key={source.location}>
             {copy.sourceFailed(source.label, state.message)}
           </p>
@@ -166,7 +165,7 @@ function BotsStep({ department, root }: { department: string; root: string }): R
                 <span className="flex items-baseline gap-2">
                   <span className="truncate text-sm font-medium">{entry.name}</span>
                   <span className={CAPTION}>{copy.version(entry.version)}</span>
-                  {!source.department && <span className={CAPTION}>{source.label}</span>}
+                  {source.kind === 'catalog' && <span className={CAPTION}>{source.label}</span>}
                 </span>
                 {entry.description && <span className="text-xs text-(--ui-text-secondary)">{entry.description}</span>}
               </span>
@@ -175,7 +174,7 @@ function BotsStep({ department, root }: { department: string; root: string }): R
         ))}
       </ul>
       <div className="flex items-center justify-between">
-        <Button disabled={installing} onClick={() => setDepartment(department)} size="sm" variant="text">
+        <Button disabled={installing} onClick={finishLibraryOnboarding} size="sm" variant="text">
           {copy.skipInstall}
         </Button>
         <Button disabled={installing || loading} onClick={() => void finish()}>
@@ -189,21 +188,25 @@ function BotsStep({ department, root }: { department: string; root: string }): R
 
 function Steps(): ReactElement {
   const root = useStore($libraryRoot)
-  const [department, setPicked] = useState<null | string>(null)
 
-  if (!root) {
-    return <FolderStep />
-  }
-
-  return department ? <BotsStep department={department} root={root} /> : <DepartmentStep onPick={setPicked} root={root} />
+  return root ? <BotsStep root={root} /> : <FolderStep />
 }
 
 /** Mounted once beside the app; shows in ReAgent's main window, once first-run provider setup is out of the way. */
 export function BotLibraryOnboarding(): null | ReactElement {
-  const department = useStore($department)
+  const done = useStore($libraryOnboardingDone)
   const skipped = useStore($libraryOnboardingSkipped)
+  const root = useStore($libraryRoot)
   const providerReady = useStore($desktopOnboarding).configured === true
   const clear = useStore($onboardingSurfaceClear)
 
-  return botLibraryPolicy() && isMainWindow() && !department && !skipped && providerReady && clear ? <Steps /> : null
+  // A machine file can outlive a cleared renderer store (or a root set from the CLI): adopt it
+  // before asking for a folder the person already chose.
+  useEffect(() => {
+    if (providerReady && !root) {
+      void hydrateLibraryRoot()
+    }
+  }, [providerReady, root])
+
+  return botLibraryPolicy() && isMainWindow() && !done && !skipped && providerReady && clear ? <Steps /> : null
 }

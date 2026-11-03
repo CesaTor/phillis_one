@@ -5,7 +5,7 @@ import { botLibraryPolicy } from '..'
 import { copy } from './copy'
 import { requestDuplicate } from './duplicate'
 import { isManagedConfigKey, type LibraryLock, useLibraryLocked } from './locked'
-import { $departmentHiddenBots } from './store'
+import { $noHiddenBots } from './store'
 
 /** What the Bots plugin sees of the library through `ctx.botLibrary` (absent in upstream Hermes). */
 export interface PluginBotLibrary {
@@ -15,7 +15,7 @@ export interface PluginBotLibrary {
     lockNotice: string
     lockTooltip: (version: null | string) => string
   }
-  /** Profiles the Bots pane leaves out of its list: installed for another department. Display only. */
+  /** Always empty: the flat library lists every installed bot; kept for the plugin contract. */
   hiddenBots: ReadableAtom<ReadonlySet<string>>
   /** Whether the library overwrites a `config.yaml` key of a locked bot on update. */
   isManagedConfigKey: (lock: LibraryLock, key: string) => boolean
@@ -33,7 +33,7 @@ export function pluginBotLibrary(): PluginBotLibrary | undefined {
   return botLibraryPolicy()
     ? {
         copy: { duplicateAction: copy.duplicateAction, lockNotice: copy.lockNotice, lockTooltip: copy.lockTooltip },
-        hiddenBots: $departmentHiddenBots,
+        hiddenBots: $noHiddenBots,
         isManagedConfigKey,
         label: copy.libraryTitle,
         path: '/settings?tab=bot-library',

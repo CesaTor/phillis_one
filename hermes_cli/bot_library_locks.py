@@ -106,6 +106,27 @@ def library_owned(profile_dir: Path, rel_path: str) -> bool:
         rel == root or rel.startswith(root + "/") for root in skill_roots)
 
 
+def library_owned_skill(profile_dir: Path, skill_name: str) -> bool:
+    """Whether *skill_name*'s current directory belongs to a library bot.
+
+    The curator's skip: a shipped skill must not age out of a locked profile, or the next update is
+    the only thing that restores it. A user-created skill in the same profile answers False.
+    """
+    profile = Path(profile_dir)
+    if _ledger(profile) is None:
+        return False
+    from tools.skill_usage import _find_skill_dir
+
+    skill_dir = _find_skill_dir(skill_name)
+    if skill_dir is None:
+        return False
+    try:
+        rel = Path(skill_dir).resolve().relative_to(profile.resolve()).as_posix()
+    except (OSError, ValueError):
+        return False
+    return library_owned(profile, rel)
+
+
 # --- file tools ---------------------------------------------------------------------------------
 
 def _owning_profile(resolved: str) -> Optional[tuple[Path, str]]:

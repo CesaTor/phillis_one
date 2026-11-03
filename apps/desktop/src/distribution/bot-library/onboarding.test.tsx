@@ -6,28 +6,41 @@ import type { LibraryEntry } from './api'
 import { libraryEntry, mockApi } from './test-support'
 
 const selectDesktopPaths = vi.fn()
-const readDesktopDir = vi.fn()
 const $desktopOnboarding = atom({ configured: true as boolean | null })
 const $onboardingSurfaceClear = atom(true)
 
-vi.mock('@/lib/desktop-fs', () => ({ readDesktopDir, selectDesktopPaths }))
+vi.mock('@/lib/desktop-fs', () => ({ selectDesktopPaths }))
 vi.mock('@/store/notifications', () => ({ notifyError: vi.fn() }))
 vi.mock('@/store/onboarding', () => ({ $desktopOnboarding }))
 vi.mock('@/store/onboarding-presence', () => ({ $onboardingSurfaceClear }))
 vi.mock('@/store/profile', () => ({ refreshProfiles: vi.fn(async () => []) }))
 
-const SALES = '/Drive/Org/Reparti/Sales/Biblioteca agenti'
+const LOCAL = '/Drive/Org/Biblioteca agenti'
 
-const ENTRIES: Record<string, LibraryEntry[]> = {
-  [SALES]: [
-    libraryEntry({ name: 'proposals', version: '1.2' }),
-    libraryEntry({ name: 'quotes', version: '0.9' }),
-    libraryEntry({ name: 'archive', status: 'installed' })
-  ],
-  'https://github.com/ReQurv/reagent-bots': [libraryEntry({ description: 'Writes things', name: 'writer' })]
+const ENTRIES: LibraryEntry[] = [
+  libraryEntry({ name: 'proposals' }),
+  libraryEntry({ name: 'quotes', source: `${LOCAL}/quotes` })
+]
+
+const allowlist = { areas: ['06-HR'], configured: true, missing: [], unreadable: [] }
+
+const listing = (entries: LibraryEntry[]) => ({ allowlist, entries, source: LOCAL })
+
+function apiFor(entries: LibraryEntry[] = ENTRIES) {
+  return mockApi(request => {
+    if (request.path === '/api/second-brain/root') {
+      return request.method === 'POST'
+        ? { ok: true, problems: [], root: '/Drive/Org', warnings: [] }
+        : { ok: false, problems: ['No second-brain root is set.'], root: null, warnings: [] }
+    }
+
+    if (request.path.startsWith('/api/bot-library?')) {
+      return listing(entries)
+    }
+
+    return { profile: (request.body as { name: string }).name, version: '1.0' }
+  })
 }
-
-const dir = (name: string) => ({ isDirectory: true, name, path: `/Drive/Org/Reparti/${name}` })
 
 async function mount() {
   const { BotLibraryOnboarding } = await import('./onboarding')
@@ -40,7 +53,6 @@ beforeEach(() => {
   vi.stubEnv('HERMES_DISTRIBUTION', 'reagent')
   $desktopOnboarding.set({ configured: true })
   $onboardingSurfaceClear.set(true)
-  readDesktopDir.mockResolvedValue({ entries: [dir('Sales'), dir('HR')] })
 })
 
 afterEach(() => {
@@ -51,8 +63,8 @@ afterEach(() => {
   Reflect.deleteProperty(window, 'hermesDesktop')
 })
 
-describe('first-run department pick', () => {
-  it('waits for provider setup, shows only without a department, and never exists in upstream Hermes', async () => {
+describe('first-run library setup', () => {
+  it('waits for provider setup, asks for the folder without one, and never exists in upstream Hermes', async () => {
     $desktopOnboarding.set({ configured: false })
 
     const { container } = await mount()
@@ -70,86 +82,78 @@ describe('first-run department pick', () => {
     cleanup()
     vi.stubEnv('HERMES_DISTRIBUTION', 'reagent')
 
-    const { $department } = await import('./store')
+    const { $libraryOnboardingDone } = await import('./store')
 
-    $department.set('Sales')
+    $libraryOnboardingDone.set(true)
     expect((await mount()).container.firstChild).toBeNull()
   })
 
-  it('asks for the folder, then the department, then installs the ticked bots and records the department', async () => {
+  it('saves the picked folder as the machine root, then installs the ticked bots and finishes', async () => {
     selectDesktopPaths.mockResolvedValue(['/Drive/Org'])
-
-    const api = mockApi(request =>
-      request.path.startsWith('/api/bot-library?')
-        ? { entries: ENTRIES[decodeURIComponent(request.path.split('source=')[1])] ?? [], source: '' }
-        : { profile: (request.body as { name: string }).name, version: '1.0' }
-    )
+    const api = apiFor()
 
     await mount()
     fireEvent.click(screen.getByRole('button', { name: 'Choose folder…' }))
 
-    fireEvent.click(await screen.findByRole('radio', { name: 'Sales' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-
-    // Everything not yet installed is ticked; what is installed is not offered.
     const boxes = await screen.findAllByRole('checkbox')
 
-    expect(boxes).toHaveLength(3)
-    expect(boxes.every(box => box.getAttribute('data-state') === 'checked')).toBe(true)
-    expect(screen.queryByText('archive')).toBeNull()
+    expect(boxes).toHaveLength(2)
+    expect(screen.getByText('proposals')).toBeTruthy()
+    expect(screen.getByText('quotes')).toBeTruthy()
 
     fireEvent.click(boxes[1])
-    fireEvent.click(screen.getByRole('button', { name: 'Install 2 bots' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Install 1 bot' }))
 
-    const { $botDepartment, $department } = await import('./store')
+    const { $libraryOnboardingDone, $libraryRoot } = await import('./store')
 
-    await waitFor(() => expect($department.get()).toBe('Sales'))
+    await waitFor(() => expect($libraryOnboardingDone.get()).toBe(true))
+    expect($libraryRoot.get()).toBe('/Drive/Org')
 
     const installed = api.mock.calls
       .map(([request]) => request)
       .filter(request => request.path === '/api/bot-library/install')
       .map(request => request.body)
 
-    expect(installed).toEqual([
-      { name: 'proposals', source: '/Drive/Reparti/Sales/Biblioteca agenti/proposals' },
-      { name: 'writer', source: '/Drive/Reparti/Sales/Biblioteca agenti/proposals' }
-    ])
-    // The department's bot is theirs; the standard bot is every department's.
-    expect($botDepartment.get()).toEqual({ proposals: 'Sales' })
+    expect(installed).toEqual([{ name: 'proposals', source: `${LOCAL}/proposals` }])
+    expect(api.mock.calls.some(([request]) => request.path === '/api/second-brain/root' && request.method === 'POST')).toBe(true)
   })
 
-  it('shows nothing for the standard catalog when it cannot be read, but still reports a department failure', async () => {
-    selectDesktopPaths.mockResolvedValue(['/Drive/Org'])
+  it('refuses a folder the backend does not recognize and keeps asking', async () => {
+    selectDesktopPaths.mockResolvedValue(['/Drive/Wrong'])
     mockApi(request => {
-      if (request.path.includes('github.com')) {
-        throw new Error('Error invoking remote method \'hermes:api\': Error: 500: {"detail":"catalog down"}')
+      if (request.path === '/api/second-brain/root') {
+        throw new Error(
+          'Error invoking remote method \'hermes:api\': Error: 400: {"detail":"/Drive/Wrong has no Biblioteca-Agenti/ folder — pick the organization root, not an area."}'
+        )
       }
 
-      return { entries: ENTRIES[SALES], source: '' }
+      return listing([])
     })
 
     await mount()
     fireEvent.click(screen.getByRole('button', { name: 'Choose folder…' }))
-    fireEvent.click(await screen.findByRole('radio', { name: 'Sales' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
 
-    expect(await screen.findByText('proposals')).toBeTruthy()
-    expect(screen.queryByText(/Could not read/)).toBeNull()
-    expect(screen.queryByText(/catalog/i)).toBeNull()
-  })
-
-  it('rejects a folder with no departments folder and keeps asking', async () => {
-    selectDesktopPaths.mockResolvedValue(['/Drive/Wrong'])
-    readDesktopDir.mockResolvedValue({ entries: [], error: 'ENOENT' })
-
-    await mount()
-    fireEvent.click(screen.getByRole('button', { name: 'Choose folder…' }))
-
-    expect(await screen.findByText(/No "Reparti" folder/)).toBeTruthy()
+    expect(await screen.findByText(/has no Biblioteca-Agenti\/ folder/)).toBeTruthy()
 
     const { $libraryRoot } = await import('./store')
 
     expect($libraryRoot.get()).toBeNull()
+  })
+
+  it('adopts the machine root when the renderer store lost it', async () => {
+    mockApi(request =>
+      request.path === '/api/second-brain/root'
+        ? { ok: true, problems: [], root: '/Drive/Org', warnings: [] }
+        : listing(ENTRIES)
+    )
+
+    const { $libraryRoot } = await import('./store')
+
+    expect($libraryRoot.get()).toBeNull()
+
+    await mount()
+
+    await waitFor(() => expect($libraryRoot.get()).toBe('/Drive/Org'))
   })
 
   it('lets a person with no library folder go on, and does not ask again', async () => {

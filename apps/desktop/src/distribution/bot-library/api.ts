@@ -13,6 +13,7 @@ export interface LibraryEnvRequirement {
 
 export interface LibraryEntry {
   author: string
+  can_rollback: boolean
   description: string
   env_requires: LibraryEnvRequirement[]
   error: null | string
@@ -26,7 +27,19 @@ export interface LibraryEntry {
   version: string
 }
 
+export interface LibraryAllowlist {
+  /** The area folders whose `bots.yaml` was read (their union is what the library offers). */
+  areas: string[]
+  /** False when no area declares an allowlist: the backend then returns every entry. */
+  configured: boolean
+  /** Names an area enables but the library has no folder for. */
+  missing: string[]
+  /** Area folders whose `bots.yaml` exists but could not be read. */
+  unreadable: string[]
+}
+
 export interface LibraryListing {
+  allowlist: LibraryAllowlist | null
   entries: LibraryEntry[]
   source: string
 }
@@ -60,9 +73,33 @@ export interface LibraryRollbackResult {
 // A folder listing walks a synced drive (or clones a repository): well past the 15 s default.
 const LIST_TIMEOUT_MS = 60_000
 
-export function listBotLibrary(source: string): Promise<LibraryListing> {
+/** The machine-scope organization folder, as the backend validated it. */
+export interface SecondBrainRoot {
+  ok: boolean
+  problems: string[]
+  root: null | string
+  warnings: string[]
+}
+
+export function getSecondBrainRoot(): Promise<SecondBrainRoot> {
+  return hermesApi<SecondBrainRoot>({ path: '/api/second-brain/root', timeoutMs: LIST_TIMEOUT_MS })
+}
+
+/** Validate *root* on this PC and save it outside every profile; rejects with the backend sentence. */
+export function setSecondBrainRoot(root: string, operator?: string): Promise<SecondBrainRoot> {
+  return hermesApi<SecondBrainRoot>({
+    body: operator ? { operator, root } : { root },
+    method: 'POST',
+    path: '/api/second-brain/root',
+    timeoutMs: LIST_TIMEOUT_MS
+  })
+}
+
+export function listBotLibrary(source: string, organizationRoot?: string): Promise<LibraryListing> {
+  const root = organizationRoot ? `&organization_root=${encodeURIComponent(organizationRoot)}` : ''
+
   return hermesApi<LibraryListing>({
-    path: `/api/bot-library?source=${encodeURIComponent(source)}`,
+    path: `/api/bot-library?source=${encodeURIComponent(source)}${root}`,
     timeoutMs: LIST_TIMEOUT_MS
   })
 }

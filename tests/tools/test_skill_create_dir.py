@@ -77,6 +77,18 @@ class TestGetSkillCreateDir:
         )
         assert get_skill_create_dir() is None
 
+    def test_expanded_root_variable_is_used(self, isolated_home, tmp_path, monkeypatch):
+        from agent.skill_utils import get_skill_create_dir
+        monkeypatch.setenv("SECOND_BRAIN_ROOT", str(tmp_path))
+        _write_config(isolated_home, "skills:\n  create_dir: ${SECOND_BRAIN_ROOT}/Operatori/mario/skills\n")
+        assert get_skill_create_dir() == (tmp_path / "Operatori" / "mario" / "skills").resolve()
+
+    def test_unexpanded_root_variable_falls_back_to_unset(self, isolated_home, monkeypatch):
+        from agent.skill_utils import get_skill_create_dir
+        monkeypatch.delenv("SECOND_BRAIN_ROOT", raising=False)
+        _write_config(isolated_home, "skills:\n  create_dir: ${SECOND_BRAIN_ROOT}/Operatori/mario/skills\n")
+        assert get_skill_create_dir() is None
+
     def test_empty_string_treated_as_unset(self, isolated_home):
         from agent.skill_utils import get_skill_create_dir
         _write_config(isolated_home, "skills:\n  create_dir: ''\n")

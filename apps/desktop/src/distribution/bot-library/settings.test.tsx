@@ -5,52 +5,34 @@ import { filterSettingsNav, settingsViewAllowed } from '..'
 
 import { mockApi } from './test-support'
 
-const readDesktopDir = vi.fn()
 const selectDesktopPaths = vi.fn()
 
-vi.mock('@/lib/desktop-fs', () => ({ readDesktopDir, selectDesktopPaths }))
+vi.mock('@/lib/desktop-fs', () => ({ selectDesktopPaths }))
 vi.mock('@/store/notifications', () => ({ notifyError: vi.fn() }))
 vi.mock('@/store/profile', () => ({ refreshProfiles: vi.fn(async () => []) }))
 
-const dir = (name: string) => ({ isDirectory: true, name, path: `/Drive/Org/Reparti/${name}` })
+const listing = { allowlist: null, entries: [], source: '' }
 
 beforeEach(() => {
   vi.resetModules()
   vi.stubEnv('HERMES_DISTRIBUTION', 'reagent')
-  readDesktopDir.mockResolvedValue({ entries: [dir('Sales'), dir('HR')] })
-  mockApi(() => ({ entries: [], source: '' }))
+  mockApi(request =>
+    request.path === '/api/second-brain/root'
+      ? { ok: true, problems: [], root: '/Drive/Org', warnings: [] }
+      : listing
+  )
 })
 
 afterEach(() => {
   cleanup()
   vi.unstubAllEnvs()
   window.localStorage.clear()
+  selectDesktopPaths.mockReset()
   Reflect.deleteProperty(window, 'hermesDesktop')
 })
 
 describe('Settings ▸ Bot Library', () => {
-  it('changes the department, which hides the previous department’s bots', async () => {
-    const { $botDepartment, $department, $departmentHiddenBots, $libraryRoot } = await import('./store')
-
-    $libraryRoot.set('/Drive/Org')
-    $department.set('Sales')
-    $botDepartment.set({ proposals: 'Sales' })
-
-    const { BotLibrarySettings } = await import('./settings')
-
-    render(<BotLibrarySettings />)
-
-    expect($departmentHiddenBots.get().size).toBe(0)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Change department' }))
-    fireEvent.click(await screen.findByRole('radio', { name: 'HR' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-
-    await waitFor(() => expect($department.get()).toBe('HR'))
-    expect([...$departmentHiddenBots.get()]).toEqual(['proposals'])
-  })
-
-  it('chooses the library folder with the native picker', async () => {
+  it('chooses the organization folder and saves it as the machine root', async () => {
     selectDesktopPaths.mockResolvedValue(['/Drive/Org'])
 
     const { $libraryRoot } = await import('./store')
@@ -61,6 +43,27 @@ describe('Settings ▸ Bot Library', () => {
 
     await waitFor(() => expect($libraryRoot.get()).toBe('/Drive/Org'))
     expect(selectDesktopPaths).toHaveBeenCalledWith(expect.objectContaining({ directories: true }))
+  })
+
+  it('shows the backend sentence and keeps the current folder when the pick is not the organization root', async () => {
+    selectDesktopPaths.mockResolvedValue(['/Drive/Wrong'])
+    mockApi(request => {
+      if (request.path === '/api/second-brain/root') {
+        throw new Error('Error invoking remote method \'hermes:api\': Error: 400: {"detail":"That folder has no Biblioteca-Agenti/ folder."}')
+      }
+
+      return listing
+    })
+
+    const { $libraryRoot } = await import('./store')
+    const { BotLibrarySettings } = await import('./settings')
+
+    $libraryRoot.set(null)
+    render(<BotLibrarySettings />)
+    fireEvent.click(screen.getByRole('button', { name: 'Choose folder…' }))
+
+    expect(await screen.findByText('That folder has no Biblioteca-Agenti/ folder.')).toBeTruthy()
+    expect($libraryRoot.get()).toBeNull()
   })
 })
 

@@ -16,18 +16,18 @@ export type DistributionId = 'hermes' | 'reagent'
 
 export type SessionsPart = 'cron' | 'filters' | 'messaging' | 'profiles' | 'projects'
 
-/** Where ReAgent's Bot Library finds certified bots (`src/distribution/bot-library/`). Departments
- *  publish bots into a synced Drive/Nextcloud folder; its permissions decide who can read what, the
- *  app never enforces access. Layout: `<root>/<departmentsFolder>/<Department>/<botsFolder>/<bot>/distribution.yaml`. */
+/** Where ReAgent's Bot Library finds certified bots (`src/distribution/bot-library/`). Bots are
+ *  published into one flat synced Drive/Nextcloud folder; each area folder at the organization
+ *  root lists the bots it enables in `bots.yaml`, and the sync decides who reads which list.
+ *  Layout: `<root>/<botsFolder>/<bot>/distribution.yaml` and `<root>/NN-Area/bots.yaml`. */
 export interface BotLibraryPolicy {
-  /** The standard bots every department gets, kept on GitHub (a second source in the library). */
+  /** The standard bots every department gets, kept on GitHub (a second source in the library).
+   *  Empty disables the source until the catalog repository exists. */
   baseCatalogUrl: string
   /** Its name in the library view. */
   baseCatalogLabel: string
-  /** Inside a department folder: one subfolder per certified bot. */
+  /** Inside the organization root: one subfolder per certified bot. */
   botsFolder: string
-  /** Inside the library root: one subfolder per department. */
-  departmentsFolder: string
 }
 
 interface DistributionPolicy {
@@ -105,10 +105,10 @@ const REAGENT: DistributionPolicy = {
   assets: { 'nous-girl.png': 'reagent/mark.png', 'nous-girl-dark.png': 'reagent/mark.png' },
   botLibrary: {
     baseCatalogLabel: 'Standard bots',
-    // Placeholder until ReQurv publishes the catalog repository.
-    baseCatalogUrl: 'https://github.com/ReQurv/reagent-bots',
-    botsFolder: 'Biblioteca agenti',
-    departmentsFolder: 'Reparti'
+    // Empty until ReQurv publishes the catalog repository: a 404 on every start is worse than
+    // shipping without the second source. Set the URL here to turn it on.
+    baseCatalogUrl: '',
+    botsFolder: 'Biblioteca agenti'
   },
   bundledPlugins: new Set(['hermes-bots']),
   // Without a Hive key the bot chat cannot open (the backend rejects a session with no model).

@@ -82,7 +82,7 @@ describe('Manage Profiles and a library bot', () => {
     const soul = await show(profile('sales', { library_locked: true }))
 
     expect(soul.readOnly).toBe(true)
-    expect(screen.getByText('Managed by your department library — duplicate to customise')).toBeTruthy()
+    expect(screen.getByText('Managed by your organization’s library — duplicate to customise')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Duplicate as personal bot' })).toBeTruthy()
     expect((screen.getByRole('button', { name: /save/i }) as HTMLButtonElement).disabled).toBe(true)
   })
@@ -91,6 +91,6 @@ describe('Manage Profiles and a library bot', () => {
     const soul = await show(profile('mine'))
 
     expect(soul.readOnly).toBe(false)
-    expect(screen.queryByText('Managed by your department library — duplicate to customise')).toBeNull()
+    expect(screen.queryByText('Managed by your organization’s library — duplicate to customise')).toBeNull()
   })
 })

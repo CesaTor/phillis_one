@@ -2,20 +2,20 @@ import { atom } from 'nanostores'
 
 import { refreshProfiles } from '@/store/profile'
 
-import { installLibraryBot, type LibraryEntry, listBotLibrary, updateLibraryBot } from './api'
+import { getSecondBrainRoot, installLibraryBot, type LibraryAllowlist, type LibraryEntry, listBotLibrary, rollbackLibraryBot, type SecondBrainRoot, updateLibraryBot } from './api'
 import { copy } from './copy'
 import { notifyLibraryError, plainError } from './errors'
 import type { LibrarySource } from './folders'
-import { recordBotDepartment } from './store'
+import { $libraryRoot, setLibraryRoot } from './store'
 
 // The library view's data: what each source lists right now and which entries have an install or
-// update in flight. The backend is authoritative for status (new / installed / update); this is a
-// cache of its last answer, patched in place after our own install or update.
+// update in flight. The backend is authoritative for status (new / installed / update) and for the
+// area allowlists; this is a cache of its last answer, patched in place after our own install.
 
 export type ListingState =
   | { status: 'error'; message: string }
   | { status: 'loading' }
-  | { entries: LibraryEntry[]; status: 'ready' }
+  | { allowlist: LibraryAllowlist | null; entries: LibraryEntry[]; status: 'ready' }
 
 export interface SourceListing {
   source: LibrarySource
@@ -70,8 +70,8 @@ export async function loadLibrary(sources: LibrarySource[]): Promise<void> {
 
   await Promise.all(
     sources.map(async source => {
-      const state = await listBotLibrary(source.location).then(
-        (listing): ListingState => ({ entries: listing.entries, status: 'ready' }),
+      const state = await listBotLibrary(source.location, source.organizationRoot).then(
+        (listing): ListingState => ({ allowlist: listing.allowlist, entries: listing.entries, status: 'ready' }),
         (error: unknown): ListingState => ({ message: plainError(error), status: 'error' })
       )
 
@@ -82,7 +82,7 @@ export async function loadLibrary(sources: LibrarySource[]): Promise<void> {
   )
 }
 
-/** Installs one entry; the department's bots are remembered under it so a department switch can hide them. */
+/** Installs one entry and marks it installed. */
 export async function installEntry(source: LibrarySource, entry: LibraryEntry): Promise<boolean> {
   const key = entryKey(source, entry)
 
@@ -91,11 +91,8 @@ export async function installEntry(source: LibrarySource, entry: LibraryEntry): 
   try {
     const { profile, version } = await installLibraryBot(entry.source, entry.name)
 
-    if (source.department) {
-      recordBotDepartment(profile, source.department)
-    }
-
     patchEntry(source, entry.name, {
+      can_rollback: false,
       error: null,
       installed_profile: profile,
       installed_version: version,
@@ -126,12 +123,44 @@ export async function updateEntry(source: LibrarySource, entry: LibraryEntry): P
   try {
     const { version } = await updateLibraryBot(profile)
 
-    patchEntry(source, entry.name, { error: null, installed_version: version, status: 'installed' })
+    patchEntry(source, entry.name, { can_rollback: true, error: null, installed_version: version, status: 'installed' })
     void refreshProfiles().catch(() => undefined)
 
     return true
   } catch (error) {
     notifyLibraryError(error, copy.updateFailed(entry.name))
+
+    return false
+  } finally {
+    setBusy(key, false)
+  }
+}
+
+/** Restore the snapshot taken before the last update; the source's newer version becomes an update again. */
+export async function rollbackEntry(source: LibrarySource, entry: LibraryEntry): Promise<boolean> {
+  const key = entryKey(source, entry)
+  const profile = entry.installed_profile
+
+  if (!profile) {
+    return false
+  }
+
+  setBusy(key, true)
+
+  try {
+    const { version } = await rollbackLibraryBot(profile)
+
+    patchEntry(source, entry.name, {
+      can_rollback: false,
+      error: null,
+      installed_version: version,
+      status: 'update'
+    })
+    void refreshProfiles().catch(() => undefined)
+
+    return true
+  } catch (error) {
+    notifyLibraryError(error, copy.rollbackFailed(entry.name))
 
     return false
   } finally {
@@ -150,5 +179,41 @@ export async function installAll(source: LibrarySource, entries: LibraryEntry[])
   return installed
 }
 
+/** Adopt the machine file's folder when localStorage lost it (a cleared profile, a fresh window). */
+export async function hydrateLibraryRoot(): Promise<void> {
+  if ($libraryRoot.get()) {
+    return
+  }
+
+  let saved: SecondBrainRoot | null = null
+
+  try {
+    saved = await getSecondBrainRoot()
+  } catch {
+    saved = null
+  }
+
+  if (saved?.ok && saved.root) {
+    setLibraryRoot(saved.root)
+  }
+}
+
 /** The entries an install can offer: those not installed yet. */
 export const installable = (entries: LibraryEntry[]): LibraryEntry[] => entries.filter(entry => entry.status === 'new')
+
+/** Names offered by more than one source: a profile name is unique, so neither can install until one is renamed. */
+export function duplicateNames(listings: SourceListing[]): ReadonlySet<string> {
+  const counts = new Map<string, number>()
+
+  for (const { state } of listings) {
+    if (state.status !== 'ready') {
+      continue
+    }
+
+    for (const entry of state.entries) {
+      counts.set(entry.name, (counts.get(entry.name) ?? 0) + 1)
+    }
+  }
+
+  return new Set([...counts].filter(([, count]) => count > 1).map(([name]) => name))
+}

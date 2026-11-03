@@ -1,49 +1,36 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { $botDepartment, $department, $departmentHiddenBots, recordBotDepartment, setDepartment } from './store'
-
-beforeEach(() => {
-  $botDepartment.set({})
-  $department.set(null)
-})
+import {
+  $libraryOnboardingDone,
+  $libraryOnboardingSkipped,
+  $libraryRoot,
+  finishLibraryOnboarding,
+  setLibraryRoot,
+  skipLibraryOnboarding
+} from './store'
 
 afterEach(() => {
   window.localStorage.clear()
 })
 
-describe('which bots a department switch hides', () => {
-  it('hides the bots installed for another department, not unmapped ones', () => {
-    recordBotDepartment('sales', 'Sales')
-    recordBotDepartment('hr-helper', 'HR')
-    setDepartment('HR')
+describe('the library settings', () => {
+  it('remembers the chosen organization folder across a restart', async () => {
+    setLibraryRoot('/Drive/Org')
 
-    expect([...$departmentHiddenBots.get()]).toEqual(['sales'])
-    // `default` (the ReQurv bot), a user-made bot and base-catalog bots have no entry: never hidden.
-    expect($departmentHiddenBots.get().has('default')).toBe(false)
-    expect($departmentHiddenBots.get().has('my-bot')).toBe(false)
-  })
-
-  it('follows the department: switching back brings the bots back, and nothing is hidden before a pick', () => {
-    recordBotDepartment('sales', 'Sales')
-
-    expect($departmentHiddenBots.get().size).toBe(0)
-
-    setDepartment('HR')
-    expect($departmentHiddenBots.get().has('sales')).toBe(true)
-
-    setDepartment('Sales')
-    expect($departmentHiddenBots.get().has('sales')).toBe(false)
-  })
-
-  it('remembers the choices across a restart', async () => {
-    recordBotDepartment('sales', 'Sales')
-    setDepartment('Sales')
+    expect($libraryRoot.get()).toBe('/Drive/Org')
 
     vi.resetModules()
 
     const fresh = await import('./store')
 
-    expect(fresh.$department.get()).toBe('Sales')
-    expect(fresh.$botDepartment.get()).toEqual({ sales: 'Sales' })
+    expect(fresh.$libraryRoot.get()).toBe('/Drive/Org')
+  })
+
+  it('remembers that onboarding finished or was skipped', () => {
+    finishLibraryOnboarding()
+    expect($libraryOnboardingDone.get()).toBe(true)
+
+    skipLibraryOnboarding()
+    expect($libraryOnboardingSkipped.get()).toBe(true)
   })
 })

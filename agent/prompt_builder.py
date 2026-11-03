@@ -1538,6 +1538,49 @@ def _omitted_headings(content: str, start: int, end: int, limit: int = 15) -> li
     return headings[:limit] + (["..."] if len(headings) > limit else [])
 
 
+def _load_operator_proposals(profile_home: Path, context_length: Optional[int]) -> str:
+    """The operator's local SOUL additions for this bot (pending IT review), or "".
+
+    ReAgent only: the file lives in the organization's shared folder, so a missing machine root,
+    an offline folder or no proposals all yield "" and the canonical SOUL stands alone. Read at
+    session start — the prompt prefix is cached, so an edit applies from the next session.
+    """
+    from agent.distribution_identity import active_distribution
+    from hermes_cli.profile_distribution import read_manifest
+    from hermes_cli.second_brain import SecondBrainError, operator_name, resolve_root
+    from hermes_platform.host.cloud_files import is_online_only
+
+    if active_distribution() != "reagent":
+        return ""
+    try:
+        root = resolve_root()
+        if root is None:
+            return ""
+        operator = operator_name()
+    except SecondBrainError:
+        return ""
+    if not operator or any(char in operator for char in ("/", "\\")):
+        return ""
+    try:
+        manifest = read_manifest(profile_home)
+    except Exception as e:  # health: allow BLE001 -- an unparseable manifest must not hide the operator's additions; the canonical SOUL still loads
+        logger.debug("Could not read the distribution manifest for operator proposals: %s", e)
+        manifest = None
+    bot = manifest.name if manifest is not None else (
+        "default" if profile_home.name.startswith(".") else profile_home.name)
+    path = root / "Operatori" / operator / "proposte" / f"{bot}.md"
+    try:
+        if not path.is_file() or is_online_only(path.stat()):
+            return ""
+        text = (_read_text_with_timeout(path) or "").strip()
+    except OSError:
+        return ""
+    if not text:
+        return ""
+    scanned = _scan_context_content(text, f"operator proposals ({path.name})", user_authored=True)
+    return _truncate_content(scanned, str(path), context_length=context_length, read_path=str(path))
+
+
 def load_soul_md(context_length: Optional[int] = None, home_override: Path | None = None) -> Optional[str]:
     """SOUL.md from HERMES_HOME (identity slot #1), or None.
 
@@ -1582,7 +1625,11 @@ def load_soul_md(context_length: Optional[int] = None, home_override: Path | Non
         except Exception as e:  # unparseable manifest is still a distribution: fail closed
             logger.debug("Could not read distribution manifest next to %s: %s", soul_path, e)
             user_authored = False
-        return _truncate_content(_scan_context_content(content, "SOUL.md", user_authored=user_authored), "SOUL.md",
+        scanned = _scan_context_content(content, "SOUL.md", user_authored=user_authored)
+        proposals = _load_operator_proposals(soul_path.parent, context_length)
+        if proposals:
+            scanned = f"{scanned}\n\n## Local operator additions (pending review)\n\n{proposals}"
+        return _truncate_content(scanned, "SOUL.md",
                                  context_length=context_length, read_path=str(soul_path))
     except Exception as e:
         logger.debug("Could not read SOUL.md from %s: %s", soul_path, e)

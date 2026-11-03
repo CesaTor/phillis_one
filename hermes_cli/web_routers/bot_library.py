@@ -58,11 +58,20 @@ async def _run(log_msg: str, fn: Callable[[], Any]) -> Any:
 
 
 @router.get("/api/bot-library")
-async def get_bot_library(source: str = Query(...)):
-    from hermes_cli.bot_library import scan_library
+async def get_bot_library(source: str = Query(...), organization_root: Optional[str] = Query(None)):
+    from hermes_cli.bot_library import scan_library, scan_library_with_allowlist
 
     source = require(source, "source is required")
-    return {"source": source, "entries": await _run("GET /api/bot-library failed", lambda: scan_library(source))}
+    if organization_root:
+        return {"source": source, **await _run(
+            "GET /api/bot-library failed",
+            lambda: scan_library_with_allowlist(source, organization_root),
+        )}
+    return {
+        "source": source,
+        "entries": await _run("GET /api/bot-library failed", lambda: scan_library(source)),
+        "allowlist": None,
+    }
 
 
 @router.post("/api/bot-library/install")

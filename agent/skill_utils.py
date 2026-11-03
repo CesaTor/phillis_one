@@ -371,6 +371,10 @@ def get_skill_create_dir() -> Optional[Path]:
     if not entry:
         return None
     p = _home_relative(_expand_path(entry))
+    if "${" in str(p):
+        # An unexpanded ${SECOND_BRAIN_ROOT} means the machine root is not set: writing skills
+        # into a literal "$..." folder would be worse than falling back to the local skills dir.
+        return None
     try:
         resolved = p.resolve()
     except OSError:

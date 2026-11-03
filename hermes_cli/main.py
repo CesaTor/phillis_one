@@ -45,6 +45,7 @@ _bootstrap_root = os.path.realpath(os.path.join(os.path.dirname(__file__), os.pa
 if _bootstrap_root not in sys.path:
     sys.path.insert(0, _bootstrap_root)
 from hermes_cli import _startup_fast
+from hermes_cli.main_chat_args import _promote_top_level_resume, _set_chat_arg_defaults
 import itertools
 
 # A literal ``~``/``$VAR`` in HERMES_HOME (fish, or any quoted value) must become absolute
@@ -3028,22 +3029,6 @@ def _guard_noninteractive_user_config(args) -> None:
     args._noninteractive_config_validated = True
 
 
-def _set_chat_arg_defaults(args) -> None:
-    """Fill the chat-parser attrs cmd_chat reads when chat was not parsed."""
-    for attr, default in [
-        ("query", None),
-        ("model", None),
-        ("provider", None),
-        ("toolsets", None),
-        ("verbose", False),
-        ("resume", None),
-        ("continue_last", None),
-        ("worktree", False),
-    ]:
-        if not hasattr(args, attr):
-            setattr(args, attr, default)
-
-
 def _run_oneshot_from_args(args) -> None:
     """Top-level --oneshot / -z: single-shot mode, stdout = final response only.
 
@@ -3060,12 +3045,6 @@ def _light_chat_parser():
     parser, _subparsers, chat_parser = build_top_level_parser()
     chat_parser.set_defaults(func=cmd_chat)
     return parser
-
-
-def _promote_top_level_resume(args) -> None:
-    """Top-level --resume/--continue with no subcommand is a chat shortcut."""
-    if (args.resume or args.continue_last) and args.command is None:
-        args.command = "chat"
 
 
 def _try_fast_serve_launch() -> bool:
@@ -3406,6 +3385,8 @@ def _build_cli_parser():
     build_uninstall_parser(subparsers, cmd_uninstall=cmd_uninstall)
     build_acp_parser(subparsers, cmd_acp=cmd_acp)
     build_profile_parser(subparsers, cmd_profile=cmd_profile)
+    from hermes_cli.subcommands.second_brain import build_second_brain_parser
+    build_second_brain_parser(subparsers)
     build_completion_parser(subparsers, cmd_completion=cmd_completion, parser=parser)
     build_dashboard_parser(
         subparsers,
@@ -3472,6 +3453,12 @@ def main():
     _set_process_title()
     _warn_if_unsupervised_pid1()
     _advertise_agent_env()
+
+    # Project the machine-scope organization folder into SECOND_BRAIN_ROOT before anything
+    # expands ${SECOND_BRAIN_ROOT} (skills.create_dir, skills, terminal commands). Fail-soft: a
+    # missing or corrupt setting leaves it unset and `second-brain check` reports it.
+    from hermes_cli.second_brain import export_env as _export_second_brain_env
+    _export_second_brain_env()
 
     # Force UTF-8 stdio on Windows before anything prints.  No-op elsewhere.
     try:

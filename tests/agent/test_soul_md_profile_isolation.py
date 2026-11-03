@@ -60,3 +60,28 @@ def test_soul_md_ambient_unchanged_without_override(tmp_path, monkeypatch):
     monkeypatch.setenv("HERMES_HOME", str(home))
 
     assert prompt_builder.load_soul_md() == "AMBIENT SOUL"
+
+
+def test_soul_includes_the_operators_pending_proposals(tmp_path, monkeypatch):
+    from agent import prompt_builder
+    from hermes_cli import second_brain
+
+    monkeypatch.delenv("SECOND_BRAIN_ROOT", raising=False)
+    monkeypatch.setenv("HERMES_DISTRIBUTION", "reagent")
+    bot_home = tmp_path / "profiles" / "vendite"
+    bot_home.mkdir(parents=True)
+    (bot_home / "SOUL.md").write_text("CANONICAL SOUL", encoding="utf-8")
+    monkeypatch.setenv("HERMES_HOME", str(bot_home))
+
+    root = tmp_path / "org"
+    (root / "Biblioteca-Agenti").mkdir(parents=True)
+    proposals = root / "Operatori" / "mario" / "proposte"
+    proposals.mkdir(parents=True)
+    (proposals / "vendite.md").write_text("## p-1 — Tono\nSii più diretto.", encoding="utf-8")
+    second_brain.set_root(str(root), operator="mario")
+
+    soul = prompt_builder.load_soul_md(home_override=bot_home)
+
+    assert "CANONICAL SOUL" in soul
+    assert "Sii più diretto." in soul
+    assert "pending review" in soul

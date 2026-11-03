@@ -112,6 +112,6 @@ describe('the Manage Profiles page and a library bot', () => {
 
     expect(render(<LibraryLockNotice profile={mine} />).container.firstChild).toBeNull()
     render(<LibraryLockNotice profile={locked} />)
-    expect(screen.getByText('Managed by your department library — duplicate to customise')).toBeTruthy()
+    expect(screen.getByText('Managed by your organization’s library — duplicate to customise')).toBeTruthy()
   })
 })

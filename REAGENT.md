@@ -86,20 +86,21 @@ gh run download <run-id> -R CesaTor/phillis_one -D out          # all artifacts 
   `git tag reagent-v0.1.0 && git push origin reagent-v0.1.0`, or run the workflow with `release_tag = v0.1.0`.
   It goes through `build-bundle --tag vX.Y.Z` (a local claim tag, deleted on exit; nothing is pushed), needs
   no match with `pyproject.toml`'s version and still has no update feed.
-- **Unsigned.** macOS: right-click Open, or `xattr -dr com.apple.quarantine <app>`. Windows: an unsigned
-  MSIX only installs through developer sideloading. Real distribution needs an Apple Developer ID plus
+- **Unsigned.** macOS: right-click Open, or `xattr -dr com.apple.quarantine <app>`. Windows: use the bundled
+  portable ZIP for private tests; the unsigned MSIX is not directly installable. Real distribution needs an Apple Developer ID plus
   notarization and a Windows signing certificate (Hermes uses Azure Trusted Signing); the MSIX publisher
   subject must then match the certificate.
 - **CLI links.** The packaged app links its CLI into `~/.local/bin` on first start (even with an isolated
   `HERMES_HOME`); ReAgent's are named after its CLI (`reagent-<sha7>` for commit builds, `reagent` for the
   final identity), so they never replace a Hermes `hermes`.
 - **No updates.** There is no ReAgent update feed: a new version is a reinstall.
-- Windows has no `.exe` or `.msi`: Hermes packages Windows as MSIX only.
+- Windows packages as MSIX; ReAgent CI also archives the complete unpacked app for private testing.
+  See [private test instructions](docs/testing/ReAgent-private-test.md) for selected-target builds and installation.
 
 ## Bot library
 
 Departments publish certified bots as Hermes **profile distributions** (a folder with `distribution.yaml`,
-`SOUL.md`, skills, `config.yaml`, scheduled jobs; never credentials, memories or chats) in a synced
+`SOUL.md`, skills and `config.yaml`; never credentials, memories or chats) in a synced
 Drive/Nextcloud folder; the standard catalog lives on GitHub. Drive/Nextcloud permissions decide who can
 read what: the app's department choice is only a filter.
 
@@ -112,11 +113,12 @@ read what: the app's department choice is only a filter.
 | Cloud placeholder detection | `hermes_platform/host/cloud_files.py` |
 | Screens, department pick, launch sync | `apps/desktop/src/distribution/bot-library/` |
 
-- **Folder convention** (policy `botLibrary` in `distribution/index.ts`): `<org folder>/Reparti/<Department>/Biblioteca agenti/<bot>/`.
-  The standard catalog is `baseCatalogUrl` (placeholder repo, not created yet).
+- **Folder convention:** `<organization root>/Biblioteca-Agenti/<bot>/`, one package per bot.
+  Each readable `<NN-Area>/bots.yaml` declares `bots: [bot-name, ...]`; the app shows their union,
+  without a department picker. The standard catalog is disabled (`baseCatalogUrl` is empty).
 - **Update model.** Every app start calls `POST /api/bot-library/sync`; a bot updates when its source offers a
   different version, never mid-conversation. The update replaces library-owned files (SOUL, shipped skills,
-  shipped jobs) and only the `config_managed` keys of `config.yaml`; user skills, jobs, memories, chats and every
+  package content) and only the `config_managed` keys of `config.yaml`; user skills, jobs, memories, chats and every
   other setting survive. The previous version is kept in `<profile>/.library-backup/<version>/`
   (`POST /api/bot-library/rollback`; a rolled-back version is not re-applied by the next sync).
 - **Locks.** In a ReAgent distribution (`HERMES_DISTRIBUTION=reagent`, exported by the desktop to the backend)
@@ -124,7 +126,9 @@ read what: the app's department choice is only a filter.
   Escape hatch: "Duplicate as personal bot". Not covered: shell writes and `hermes cron edit/remove`.
 - **Credentials.** Installed and duplicated bots get the default profile's provider key and model
   (copy at creation, the same as "New bot"); nothing else from `.env`.
-- **Switching department** hides the previous department's bots (not deleted); their chats stay in Sessions.
+- **Visibility:** readable area lists filter the library; filesystem/cloud permissions control access to data.
+- **Scheduled jobs:** the cron tool remains available to users. ReAgent currently strips a package's
+  `cron/` directory on install/update; hiding the scheduler UI does not disable the capability.
 - **Not built:** ReMem, certification/signing of bots, an in-app rollback button, per-job lock flags.
 
 ## Rules that keep upstream syncs cheap
@@ -201,3 +205,30 @@ statusbar item appeared.
   completions). The app keeps `@hermes` as a silent alias that routes to the default bot,
   folds the backend's `@default`/`@hermes` completion rows into `@requrv`, and hands
   `message_agent` the `hermes` target every backend resolver accepts.
+
+## Second brain configuration: current scope
+
+Use the packaged `reagent` command (`reagent-<sha7>` for commit builds; `hermes` in a source checkout):
+
+```bash
+reagent second-brain set "/absolute/path/SecondBrain-Azienda" --operator mario
+reagent second-brain root
+reagent second-brain check --json
+```
+
+Restart the app/bot after changing the root. The machine setting holds the root and operator;
+profiles remain local. `check` validates the root structure and online-only files, **not** document
+hashes, cloud ACLs, publication registers or permission-table age.
+
+Library install/update seeds `skills.create_dir` as
+`${SECOND_BRAIN_ROOT}/Operatori/<operator>/skills`. Setting the root alone does not retrofit
+existing profiles or the default bot. Verify those profiles separately before promising shared skills.
+
+The organization tree is a set of **islands**: every permission boundary is its own share root
+(`Riservato/<Area>/` beside `<Area>/`; `Operatori/<nome>` shared while `Operatori/` never is), to avoid depending on provider-specific inheritance exceptions (Google Drive limited-access folders,
+SharePoint unique permissions, or Nextcloud advanced ACLs). The local root is an assembly of the
+islands the user received, one sync pair per island; a single `root` is kept until the app accepts several.
+
+The operational walkthrough lives in the ROLLOUT project (`aree/03-GUIDA-OPERATIVA.md`). It is a
+validation checklist until an IT and operator pilot has been completed; publication rules, hash
+registers and IT aggregation still require the planned bot skills/scripts.

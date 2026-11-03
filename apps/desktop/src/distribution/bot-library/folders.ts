@@ -1,18 +1,20 @@
-import { readDesktopDir } from '@/lib/desktop-fs'
-
 import { botLibraryPolicy } from '..'
 
-// The folder convention (`BotLibraryPolicy` in distribution/index.ts) resolved to paths. The
-// backend scans one folder for bots; the renderer only has to name the right one and list the
-// department folders, which the existing local directory listing answers (no library route).
+import { copy } from './copy'
+
+// The flat library convention: one folder of certified bots, plus one `bots.yaml` per area folder
+// at the organization root. The sync is the permission filter — a person only reads the area files
+// shared with them, and the union of those files is what the library offers.
+// Layout: `<root>/<botsFolder>/<bot>/distribution.yaml` and `<root>/<NN-Area>/bots.yaml`.
 
 export interface LibrarySource {
+  /** The standard catalog is unfiltered; a local source carries the root whose allowlists apply. */
+  kind: 'catalog' | 'local'
+  label: string
   /** A folder on disk or a repository URL, as the backend's `source` parameter. */
   location: string
-  /** The name shown for it. */
-  label: string
-  /** The department its bots are installed for; null = every department (the base catalog). */
-  department: null | string
+  /** The organization root for a local source: the backend reads its `<NN-Area>/bots.yaml`. */
+  organizationRoot?: string
 }
 
 function separatorOf(root: string): string {
@@ -25,48 +27,32 @@ export function joinPath(root: string, ...parts: string[]): string {
   return [root.replace(/[\\/]+$/, ''), ...parts].join(sep)
 }
 
-/** The department names under `<root>/<departmentsFolder>/`; throws when the folder cannot be read. */
-export async function listDepartments(root: string): Promise<string[]> {
-  const policy = botLibraryPolicy()
-
-  if (!policy) {
-    return []
-  }
-
-  const { entries, error } = await readDesktopDir(joinPath(root, policy.departmentsFolder))
-
-  if (error) {
-    throw new Error(error)
-  }
-
-  return entries
-    .filter(entry => entry.isDirectory && !entry.name.startsWith('.'))
-    .map(entry => entry.name)
-    .sort((a, b) => a.localeCompare(b))
-}
-
-/** Where a department's certified bots live. */
-export function departmentSource(root: string, department: string): LibrarySource | null {
+/** The organization's flat library: every certified bot lives here once. */
+export function localSource(root: string): LibrarySource | null {
   const policy = botLibraryPolicy()
 
   return policy
     ? {
-        department,
-        label: department,
-        location: joinPath(root, policy.departmentsFolder, department, policy.botsFolder)
+        kind: 'local',
+        label: copy.localCatalogLabel,
+        location: joinPath(root, policy.botsFolder),
+        organizationRoot: root
       }
     : null
 }
 
+/** The standard bots ReQurv ships; absent until the catalog repository exists. */
 export function baseCatalogSource(): LibrarySource | null {
   const policy = botLibraryPolicy()
 
-  return policy ? { department: null, label: policy.baseCatalogLabel, location: policy.baseCatalogUrl } : null
+  return policy && policy.baseCatalogUrl
+    ? { kind: 'catalog', label: policy.baseCatalogLabel, location: policy.baseCatalogUrl }
+    : null
 }
 
-/** The sources the library lists for a department: its own folder (when a library root is set) and the base catalog. */
-export function librarySources(root: null | string, department: null | string): LibrarySource[] {
-  const own = root && department ? departmentSource(root, department) : null
-
-  return [own, baseCatalogSource()].filter((source): source is LibrarySource => source !== null)
+/** The sources the library lists: the organization's flat folder and the base catalog. */
+export function librarySources(root: null | string): LibrarySource[] {
+  return [root ? localSource(root) : null, baseCatalogSource()].filter(
+    (source): source is LibrarySource => source !== null
+  )
 }

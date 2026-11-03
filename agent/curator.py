@@ -211,6 +211,7 @@ def apply_automatic_transitions(now: Optional[datetime] = None) -> dict[str, int
     never touched. Built-ins are seeded with a baseline record on first sight so their inactivity clock starts NOW, not at epoch.
     Returns a counter dict."""
     from tools import skill_usage as _u
+    from hermes_cli.bot_library_locks import library_owned_skill
 
     now = now or datetime.now(UTC)
     stale_cutoff = now - timedelta(days=get_stale_after_days())
@@ -218,6 +219,7 @@ def apply_automatic_transitions(now: Optional[datetime] = None) -> dict[str, int
     # Cron-referenced skills are in use by definition (usage only bumps when a
     # job fires, so paused/rare jobs would age them out). Treat as pinned.
     protected = _cron_referenced_skills()
+    profile_home = get_hermes_home()
     counts = {"marked_stale": 0, "archived": 0, "reactivated": 0, "checked": 0, "seeded": 0}
 
     def _set(name: str, state: str, key: str) -> None:
@@ -227,6 +229,10 @@ def apply_automatic_transitions(now: Optional[datetime] = None) -> dict[str, int
     for row in _u.curated_report():
         counts["checked"] += 1
         name = row["name"]
+        # A library bot's shipped skills are the package's, not the agent's: aging them out would
+        # empty the bot until the next package update. The user's own skills still age normally.
+        if library_owned_skill(profile_home, name):
+            continue
         if row.get("pinned") or name in protected:
             continue
         # First sight with no persisted record: anchor its clock to now and defer.

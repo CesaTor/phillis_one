@@ -6,20 +6,22 @@ import { Loader2 } from '@/lib/icons'
 
 import { Pill } from '../../app/settings/primitives'
 
-import type { LibraryEntry, LibraryEntryStatus } from './api'
+import type { LibraryAllowlist, LibraryEntry, LibraryEntryStatus } from './api'
 import { copy } from './copy'
 import { librarySources } from './folders'
 import type { LibrarySource } from './folders'
 import {
   $busyEntries,
   $listings,
+  duplicateNames,
   entryKey,
   installEntry,
   loadLibrary,
+  rollbackEntry,
   type SourceListing,
   updateEntry
 } from './library'
-import { $department, $libraryRoot } from './store'
+import { $libraryRoot } from './store'
 
 const CAPTION = 'text-[length:var(--conversation-caption-font-size)] text-(--ui-text-tertiary)'
 
@@ -54,12 +56,31 @@ function EntryDetails({ entry }: { entry: LibraryEntry }): ReactElement {
 }
 
 interface EntryActionProps {
+  blocked: boolean
   busy: boolean
   entry: LibraryEntry
   source: LibrarySource
 }
 
-function EntryAction({ busy, entry, source }: EntryActionProps): ReactElement | null {
+function EntryAction({ blocked, busy, entry, source }: EntryActionProps): ReactElement | null {
+  if (blocked) {
+    return null
+  }
+
+  if (entry.status === 'installed' && entry.can_rollback) {
+    return (
+      <Button
+        disabled={busy}
+        onClick={() => void rollbackEntry(source, entry)}
+        size="sm"
+        variant="outline"
+      >
+        {busy && <Loader2 className="animate-spin" />}
+        {busy ? copy.rollingBack : copy.rollback}
+      </Button>
+    )
+  }
+
   if (entry.status === 'new' || entry.status === 'update') {
     const update = entry.status === 'update'
 
@@ -79,7 +100,7 @@ function EntryAction({ busy, entry, source }: EntryActionProps): ReactElement | 
   return null
 }
 
-export function EntryRow({ busy, entry, source }: EntryActionProps): ReactElement {
+export function EntryRow({ blocked, busy, entry, source }: EntryActionProps): ReactElement {
   return (
     <li className="grid grid-cols-[minmax(0,1fr)] gap-1.5 rounded-md bg-(--ui-bg-quaternary) px-3 py-2.5">
       <div className="flex items-center gap-2">
@@ -88,16 +109,43 @@ export function EntryRow({ busy, entry, source }: EntryActionProps): ReactElemen
         <span className="shrink-0">
           <StatusChip status={entry.status} />
         </span>
-        <EntryAction busy={busy} entry={entry} source={source} />
+        <EntryAction blocked={blocked} busy={busy} entry={entry} source={source} />
       </div>
       {entry.description && <p className="text-sm break-words text-(--ui-text-secondary)">{entry.description}</p>}
+      {blocked && <p className="text-xs break-words text-destructive">{copy.duplicateName}</p>}
+      {entry.has_cron && <p className="text-xs break-words text-(--ui-text-tertiary)">{copy.cronNotInstalled}</p>}
       {entry.status === 'error' && entry.error && <p className="text-xs break-words text-destructive">{entry.error}</p>}
       <EntryDetails entry={entry} />
     </li>
   )
 }
 
-function ListingSection({ busy, listing }: { busy: ReadonlySet<string>; listing: SourceListing }): ReactElement {
+/** What the backend read from the area allowlists: absent configuration, unreadable areas, bad names. */
+function AllowlistNotice({ allowlist }: { allowlist: LibraryAllowlist | null }): ReactElement | null {
+  if (!allowlist) {
+    return null
+  }
+
+  return (
+    <>
+      {!allowlist.configured && <p className={CAPTION}>{copy.libraryNotConfigured}</p>}
+      {allowlist.unreadable.length > 0 && (
+        <p className="text-sm break-words text-destructive">{copy.allowlistUnreadable(allowlist.unreadable)}</p>
+      )}
+      {allowlist.missing.length > 0 && (
+        <p className="text-sm break-words text-(--ui-text-tertiary)">{copy.allowlistMissing(allowlist.missing)}</p>
+      )}
+    </>
+  )
+}
+
+interface ListingSectionProps {
+  blocked: ReadonlySet<string>
+  busy: ReadonlySet<string>
+  listing: SourceListing
+}
+
+function ListingSection({ blocked, busy, listing }: ListingSectionProps): ReactElement {
   const { source, state } = listing
 
   return (
@@ -106,32 +154,45 @@ function ListingSection({ busy, listing }: { busy: ReadonlySet<string>; listing:
       {state.status === 'loading' && <p className={CAPTION}>{copy.loading}</p>}
       {state.status === 'error' && (
         <p className="text-sm break-words text-destructive">
-          {source.department === null ? copy.catalogUnreachable : copy.sourceFailed(source.label, state.message)}
+          {source.kind === 'catalog' ? copy.catalogUnreachable : copy.sourceFailed(source.label, state.message)}
         </p>
       )}
-      {state.status === 'ready' && state.entries.length === 0 && <p className={CAPTION}>{copy.noBots}</p>}
-      {state.status === 'ready' && state.entries.length > 0 && (
-        <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
-          {state.entries.map(entry => (
-            <EntryRow busy={busy.has(entryKey(source, entry))} entry={entry} key={entry.name} source={source} />
-          ))}
-        </ul>
+      {state.status === 'ready' && (
+        <>
+          <AllowlistNotice allowlist={state.allowlist} />
+          {state.entries.length === 0 && (
+            <p className={CAPTION}>{state.allowlist?.configured ? copy.noEnabledBots : copy.noBots}</p>
+          )}
+          {state.entries.length > 0 && (
+            <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
+              {state.entries.map(entry => (
+                <EntryRow
+                  blocked={blocked.has(entry.name)}
+                  busy={busy.has(entryKey(source, entry))}
+                  entry={entry}
+                  key={entry.name}
+                  source={source}
+                />
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </section>
   )
 }
 
-/** The current department's certified bots and the base catalog, with status and install/update. */
+/** The organization's flat library and the base catalog, with status and install/update. */
 export function BotLibraryView(): ReactElement {
   const root = useStore($libraryRoot)
-  const department = useStore($department)
   const listings = useStore($listings)
   const busy = useStore($busyEntries)
-  const sources = librarySources(root, department)
+  const sources = librarySources(root)
+  const blocked = duplicateNames(listings)
   const sourcesKey = sources.map(source => source.location).join('\n')
 
   useEffect(() => {
-    void loadLibrary(librarySources(root, department))
+    void loadLibrary(librarySources(root))
     // `sourcesKey` is the identity of the sources; the arrays are rebuilt every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sourcesKey])
@@ -140,7 +201,7 @@ export function BotLibraryView(): ReactElement {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       {!root && <p className={CAPTION}>{copy.noLibraryFolder}</p>}
       {listings.map(listing => (
-        <ListingSection busy={busy} key={listing.source.location} listing={listing} />
+        <ListingSection blocked={blocked} busy={busy} key={listing.source.location} listing={listing} />
       ))}
     </div>
   )

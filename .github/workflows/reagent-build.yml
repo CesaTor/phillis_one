@@ -5,7 +5,7 @@ name: ReAgent build
 #
 #   macOS arm64  (macos-15)        ReAgent-<version>-mac-arm64.dmg and .zip
 #   macOS x64    (macos-15-intel)  ReAgent-<version>-mac-x64.dmg and .zip
-#   Windows x64  (windows-2025)    sideload MSIX
+#   Windows x64  (windows-2025)    sideload MSIX + bundled portable ZIP
 #
 # Each leg runs the same script a developer runs locally (scripts/build-bundle.sh,
 # scripts/build-bundle.ps1), which packages HEAD of a clean checkout. Artifacts are
@@ -14,8 +14,8 @@ name: ReAgent build
 # Unsigned, on purpose:
 #   - macOS: Gatekeeper blocks the app on first launch. Right-click the app and
 #     choose Open, or run: xattr -dr com.apple.quarantine /Applications/ReAgent*.app
-#   - Windows: an unsigned MSIX installs only with developer sideloading turned on
-#     (Settings > System > For developers) and a package signed or trusted by you.
+#   - Windows: ordinary MSIX installation requires a signed package and a trusted
+#     package certificate. The portable ZIP can be extracted and launched directly.
 #
 # Release builds are the product identity: a run with a release tag builds HEAD through
 # Hermes's version-tag path (build-bundle --tag vX.Y.Z), so the app is plain "ReAgent"
@@ -30,7 +30,8 @@ name: ReAgent build
 # Trigger:
 #   git tag reagent-build-N && git push origin reagent-build-N
 # or Actions > ReAgent build > Run workflow (optional ref: branch, tag or full SHA;
-# empty builds the branch the run was started from).
+# empty builds the branch the run was started from). Manual target choices are
+# all (default), macos-arm64-windows-x64, macos-arm64, and windows-x64.
 #
 # Release build (clean ReAgent identity):
 #   git tag reagent-v0.1.0 && git push origin reagent-v0.1.0
@@ -58,6 +59,16 @@ on:
         required: false
         default: ''
         type: string
+      targets:
+        description: Build targets (pushes always build all targets)
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - macos-arm64-windows-x64
+          - macos-arm64
+          - windows-x64
 
 permissions:
   contents: read
@@ -70,6 +81,7 @@ concurrency:
 jobs:
   macos:
     name: macOS ${{ matrix.arch }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.targets != 'windows-x64' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 360
     permissions:
@@ -77,11 +89,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - arch: arm64
-            runner: macos-15
-          - arch: x64
-            runner: macos-15-intel
+        include: ${{ fromJSON((github.event_name != 'workflow_dispatch' || inputs.targets == 'all') && '[{"arch":"arm64","runner":"macos-15"},{"arch":"x64","runner":"macos-15-intel"}]' || '[{"arch":"arm64","runner":"macos-15"}]') }}
     env:
       HERMES_DISTRIBUTION: reagent
     steps:
@@ -196,6 +204,15 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Write SHA256 sums
+        shell: bash
+        run: |
+          cd apps/desktop/release
+          shopt -s nullglob
+          files=( *.dmg *.zip )
+          ((${#files[@]})) || { echo 'No macOS packages to hash' >&2; exit 1; }
+          shasum -a 256 "${files[@]}" > SHA256SUMS.txt
+
       - name: Disk at end
         if: always()
         shell: bash
@@ -210,6 +227,7 @@ jobs:
             apps/desktop/release/*.zip
             apps/desktop/release/*.blockmap
             apps/desktop/release/*.yml
+            apps/desktop/release/SHA256SUMS.txt
           retention-days: 14
           if-no-files-found: error
           compression-level: 0
@@ -233,6 +251,7 @@ jobs:
 
   windows:
     name: Windows x64
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.targets == 'all' || inputs.targets == 'macos-arm64-windows-x64' || inputs.targets == 'windows-x64' }}
     runs-on: windows-2025
     timeout-minutes: 360
     permissions:
@@ -350,6 +369,51 @@ jobs:
           & .\scripts\build-bundle.ps1 @buildArgs *>&1 | Tee-Object -FilePath (Join-Path $env:LOG_DIR 'build.log')
           exit $LASTEXITCODE
 
+      - name: Create portable ZIP and SHA256 sums
+        shell: pwsh
+        working-directory: C:\hsb
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $release = Join-Path $env:SRC 'apps\desktop\release'
+          $unpacked = Join-Path $release 'win-unpacked'
+          $payload = Join-Path $unpacked 'resources\agent-payload'
+          foreach ($required in @((Join-Path $unpacked 'resources\app.asar'), (Join-Path $payload 'manifest.json'))) {
+            if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "Bundled portable input is missing: $required" }
+          }
+          $zipPath = Join-Path $release 'ReAgent-portable-win-x64.zip'
+          @'
+          import json
+          import os
+          import pathlib
+          import subprocess
+          import sys
+          import tempfile
+          import zipfile
+
+          source = pathlib.Path(sys.argv[1])
+          archive = pathlib.Path(sys.argv[2])
+          apps = list(source.glob("ReAgent.exe")) + list(source.glob("reagent-*.exe"))
+          if len(apps) != 1:
+              raise SystemExit(f"Expected one ReAgent executable, found {apps}")
+          payload = source / "resources" / "agent-payload"
+          manifest = json.loads((payload / "manifest.json").read_text(encoding="utf-8"))
+          launcher = (payload / manifest["runtime"]["commands"]["hermes"]).resolve()
+          if not launcher.is_relative_to(payload.resolve()) or not launcher.is_file():
+              raise SystemExit(f"Invalid bundled launcher: {launcher}")
+          with tempfile.TemporaryDirectory(prefix="reagent-smoke-") as home:
+              env = {**os.environ, "HERMES_HOME": home, "HERMES_DISTRIBUTION": "reagent"}
+              subprocess.run([str(launcher), "second-brain", "--help"], env=env, check=True, timeout=120)
+          with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1, allowZip64=True) as output:
+              for path in sorted(source.rglob("*")):
+                  if path.is_file():
+                      output.write(path, path.relative_to(source).as_posix())
+          '@ | python - $unpacked $zipPath
+          if ($LASTEXITCODE -ne 0) { throw "Portable ZIP creation failed ($LASTEXITCODE)" }
+          $files = Get-ChildItem -LiteralPath $release -File | Where-Object { $_.Extension -in '.msix', '.zip', '.blockmap', '.yml', '.appinstaller' } | Sort-Object Name
+          if (-not $files) { throw 'No Windows packages found to hash' }
+          $hashes = foreach ($file in $files) { "$( (Get-FileHash -Algorithm SHA256 -LiteralPath $file.FullName).Hash.ToLowerInvariant() )  $($file.Name)" }
+          $hashes | Set-Content -LiteralPath (Join-Path $release 'SHA256SUMS.txt') -Encoding ascii
+
       - name: List the packages
         if: always()
         shell: pwsh
@@ -358,7 +422,7 @@ jobs:
           $lines = @('### Windows x64 packages', '', '| File | Size |', '| --- | --- |')
           if (Test-Path -LiteralPath $release) {
             $lines += Get-ChildItem -LiteralPath $release -File |
-              Where-Object { $_.Extension -in '.msix', '.blockmap', '.yml', '.appinstaller' } |
+              Where-Object { $_.Extension -in '.msix', '.zip', '.blockmap', '.yml', '.appinstaller', '.txt' } |
               ForEach-Object { '| {0} | {1:N1} MiB |' -f $_.Name, ($_.Length / 1MB) }
           }
           $lines | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
@@ -374,9 +438,11 @@ jobs:
           name: reagent-windows-x64
           path: |
             C:/hsb/apps/desktop/release/*.msix
+            C:/hsb/apps/desktop/release/*.zip
             C:/hsb/apps/desktop/release/*.appinstaller
             C:/hsb/apps/desktop/release/*.blockmap
             C:/hsb/apps/desktop/release/*.yml
+            C:/hsb/apps/desktop/release/SHA256SUMS.txt
           retention-days: 14
           if-no-files-found: error
           compression-level: 0
@@ -421,7 +487,7 @@ jobs:
           {
             echo "## ReAgent build"
             echo
-            echo "Unsigned installers, kept 14 days: [run page]($RUN_URL). macOS: right-click Open, or \`xattr -dr com.apple.quarantine\`. Windows: needs developer sideloading."
+            echo "Unsigned packages, kept 14 days: [run page]($RUN_URL). macOS: right-click Open, or \`xattr -dr com.apple.quarantine\`. Windows: use the portable ZIP, or sign the MSIX with a trusted matching certificate."
             echo
             echo "| Platform | Result |"
             echo "| --- | --- |"

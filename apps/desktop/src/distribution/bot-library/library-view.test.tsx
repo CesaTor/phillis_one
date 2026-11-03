@@ -1,43 +1,47 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { LibraryEntry } from './api'
+import type { LibraryAllowlist, LibraryEntry } from './api'
 import { libraryEntry, mockApi } from './test-support'
 
 vi.mock('@/store/notifications', () => ({ notifyError: vi.fn() }))
 vi.mock('@/store/profile', () => ({ refreshProfiles: vi.fn(async () => []) }))
 
-const SALES = '/Drive/Org/Reparti/Sales/Biblioteca agenti'
-const CATALOG = 'https://github.com/ReQurv/reagent-bots'
+const LOCAL = '/Drive/Org/Biblioteca agenti'
 
-const ENTRIES: Record<string, LibraryEntry[]> = {
-  [SALES]: [
-    libraryEntry({
-      description: 'Drafts proposals',
-      env_requires: [
-        { description: 'CRM access', name: 'CRM_TOKEN', required: true },
-        { description: 'Slack', name: 'SLACK_TOKEN', required: false }
-      ],
-      has_cron: true,
-      name: 'proposals',
-      skills: ['crm-lookup', 'pdf-export']
-    }),
-    libraryEntry({
-      installed_profile: 'quotes',
-      installed_version: '1.0',
-      name: 'quotes',
-      status: 'update',
-      version: '1.1'
-    })
-  ],
-  [CATALOG]: [libraryEntry({ installed_profile: 'writer', installed_version: '2.0', name: 'writer', status: 'installed', version: '2.0' })]
-}
+const ENTRIES: LibraryEntry[] = [
+  libraryEntry({
+    description: 'Drafts proposals',
+    env_requires: [
+      { description: 'CRM access', name: 'CRM_TOKEN', required: true },
+      { description: 'Slack', name: 'SLACK_TOKEN', required: false }
+    ],
+    has_cron: true,
+    name: 'proposals',
+    skills: ['crm-lookup', 'pdf-export']
+  }),
+  libraryEntry({
+    installed_profile: 'quotes',
+    installed_version: '1.0',
+    name: 'quotes',
+    status: 'update',
+    version: '1.1'
+  }),
+  libraryEntry({ can_rollback: true, installed_profile: 'archive', installed_version: '1.0', name: 'archive', status: 'installed' })
+]
+
+const allowlist: LibraryAllowlist = { areas: ['06-HR'], configured: true, missing: [], unreadable: [] }
+
+const listing = (entries: LibraryEntry[], scan: LibraryAllowlist = allowlist) => ({
+  allowlist: scan,
+  entries,
+  source: LOCAL
+})
 
 async function renderView() {
-  const { $department, $libraryRoot } = await import('./store')
+  const { $libraryRoot } = await import('./store')
 
   $libraryRoot.set('/Drive/Org')
-  $department.set('Sales')
 
   const { BotLibraryView } = await import('./library-view')
 
@@ -57,16 +61,12 @@ afterEach(() => {
 })
 
 describe('the Bot Library view', () => {
-  it('lists the department and the base catalog with a status chip per bot', async () => {
-    mockApi(request => ({
-      entries: ENTRIES[decodeURIComponent(request.path.split('source=')[1])] ?? [],
-      source: ''
-    }))
+  it('lists the organization library with a status chip per bot', async () => {
+    mockApi(() => listing(ENTRIES))
     await renderView()
 
     expect(await screen.findByText('proposals')).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Sales' })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Standard bots' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Organization bots' })).toBeTruthy()
     expect(screen.getByText('New')).toBeTruthy()
     expect(screen.getByText('Update available')).toBeTruthy()
     expect(screen.getByText('Installed')).toBeTruthy()
@@ -75,24 +75,22 @@ describe('the Bot Library view', () => {
   })
 
   it('shows skills, scheduled jobs and the credentials an entry needs before it is installed', async () => {
-    mockApi(request => ({
-      entries: ENTRIES[decodeURIComponent(request.path.split('source=')[1])] ?? [],
-      source: ''
-    }))
+    mockApi(() => listing(ENTRIES))
     await renderView()
 
     const row = (await screen.findByText('proposals')).closest('li') as HTMLElement
 
     expect(within(row).getByText('crm-lookup, pdf-export')).toBeTruthy()
     expect(within(row).getByText('Yes')).toBeTruthy()
+    expect(
+      within(row).getByText('This bot ships scheduled jobs; ReAgent installs it without them.')
+    ).toBeTruthy()
     expect(within(row).getByText('CRM_TOKEN (required), SLACK_TOKEN (optional)')).toBeTruthy()
   })
 
   it('installs an entry and flips it to installed', async () => {
     const api = mockApi(request =>
-      request.path.startsWith('/api/bot-library?')
-        ? { entries: ENTRIES[decodeURIComponent(request.path.split('source=')[1])] ?? [], source: '' }
-        : { profile: 'proposals', version: '1.0' }
+      request.path.startsWith('/api/bot-library?') ? listing(ENTRIES) : { profile: 'proposals', version: '1.0' }
     )
 
     await renderView()
@@ -100,36 +98,56 @@ describe('the Bot Library view', () => {
 
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Install' })).toBeNull())
     expect(api).toHaveBeenCalledWith(
-      expect.objectContaining({ body: { name: 'proposals', source: '/Drive/Reparti/Sales/Biblioteca agenti/proposals' }, path: '/api/bot-library/install' })
+      expect.objectContaining({ body: { name: 'proposals', source: `${LOCAL}/proposals` }, path: '/api/bot-library/install' })
     )
     expect(screen.getAllByText('Installed')).toHaveLength(2)
   })
 
-  it('says plainly when the standard catalog is unreachable, without hiding the others', async () => {
-    mockApi(request => {
-      if (request.path.includes('github.com')) {
-        throw new Error('offline')
-      }
+  it('offers a rollback for an installed bot with a previous version', async () => {
+    const api = mockApi(request =>
+      request.path.startsWith('/api/bot-library?') ? listing(ENTRIES) : { profile: 'archive', version: '0.9' }
+    )
 
-      return { entries: ENTRIES[SALES], source: '' }
-    })
+    await renderView()
+    fireEvent.click(await screen.findByRole('button', { name: 'Roll back' }))
+
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({ body: { profile: 'archive' }, path: '/api/bot-library/rollback' })
+      )
+    )
+    expect(await screen.findAllByRole('button', { name: 'Update' })).toHaveLength(2)
+  })
+
+  it('says when no area folder exists, and still shows every bot', async () => {
+    mockApi(() => listing(ENTRIES, { areas: [], configured: false, missing: [], unreadable: [] }))
     await renderView()
 
-    expect(await screen.findByText("The standard bots catalog isn\u2019t reachable right now.")).toBeTruthy()
+    expect(await screen.findByText('No area folder exists yet: showing every bot in the library.')).toBeTruthy()
     expect(screen.getByText('proposals')).toBeTruthy()
   })
 
-  it('shows the backend sentence, not the bridge wrapper, when the department folder cannot be read', async () => {
-    mockApi(request => {
-      if (request.path.includes('github.com')) {
-        return { entries: [], source: '' }
-      }
+  it('says when the allowlists enable nothing, with the area list', async () => {
+    mockApi(() => listing([], { areas: ['06-HR'], configured: true, missing: [], unreadable: [] }))
+    await renderView()
 
+    expect(await screen.findByText('No bots are enabled for your areas yet.')).toBeTruthy()
+  })
+
+  it('reports a name an area lists but the library does not have', async () => {
+    mockApi(() => listing(ENTRIES, { areas: ['06-HR'], configured: true, missing: ['ghost'], unreadable: [] }))
+    await renderView()
+
+    expect(await screen.findByText('Listed but not in the library: ghost.')).toBeTruthy()
+  })
+
+  it('shows the backend sentence, not the bridge wrapper, when the organization folder cannot be read', async () => {
+    mockApi(() => {
       throw new Error('Error invoking remote method \'hermes:api\': Error: 400: {"detail":"That folder has no bots."}')
     })
     await renderView()
 
-    expect(await screen.findByText('Could not read Sales: That folder has no bots.')).toBeTruthy()
+    expect(await screen.findByText('Could not read Organization bots: That folder has no bots.')).toBeTruthy()
     expect(screen.queryByText(/Error invoking/)).toBeNull()
   })
 })

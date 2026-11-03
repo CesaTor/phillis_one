@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { installLibraryBot, listBotLibrary, rollbackLibraryBot, syncLibraryBots, updateLibraryBot } from './api'
+import {
+  getSecondBrainRoot,
+  installLibraryBot,
+  listBotLibrary,
+  rollbackLibraryBot,
+  setSecondBrainRoot,
+  syncLibraryBots,
+  updateLibraryBot
+} from './api'
 import { mockApi } from './test-support'
 
 afterEach(() => {
@@ -8,15 +16,25 @@ afterEach(() => {
 })
 
 describe('the bot-library client', () => {
-  it('lists a source, encoded into the query', async () => {
-    const api = mockApi(() => ({ entries: [], source: 'x' }))
+  it('lists a local source with its organization root, both encoded into the query', async () => {
+    const api = mockApi(() => ({ allowlist: null, entries: [], source: 'x' }))
 
-    await listBotLibrary('/Drive/Reparti/Vendite/Biblioteca agenti')
+    await listBotLibrary('/Drive/Org/Biblioteca agenti', '/Drive/Org')
 
     expect(api).toHaveBeenCalledWith(
       expect.objectContaining({
-        path: '/api/bot-library?source=%2FDrive%2FReparti%2FVendite%2FBiblioteca%20agenti'
+        path: '/api/bot-library?source=%2FDrive%2FOrg%2FBiblioteca%20agenti&organization_root=%2FDrive%2FOrg'
       })
+    )
+  })
+
+  it('lists the standard catalog without an organization root', async () => {
+    const api = mockApi(() => ({ allowlist: null, entries: [], source: 'x' }))
+
+    await listBotLibrary('https://github.com/ReQurv/reagent-bots')
+
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({ path: '/api/bot-library?source=https%3A%2F%2Fgithub.com%2FReQurv%2Freagent-bots' })
     )
   })
 
@@ -46,5 +64,17 @@ describe('the bot-library client', () => {
       ['POST', '/api/bot-library/rollback', { profile: 'sales' }]
     ])
     expect(api.mock.calls.every(([request]) => !('profile' in request))).toBe(true)
+  })
+
+  it('reads and writes the machine-scope organization root', async () => {
+    const api = mockApi(() => ({ ok: true, problems: [], root: '/Drive/Org', warnings: [] }))
+
+    await getSecondBrainRoot()
+    await setSecondBrainRoot('/Drive/Org')
+
+    expect(api.mock.calls.map(([request]) => [request.method, request.path, request.body])).toEqual([
+      [undefined, '/api/second-brain/root', undefined],
+      ['POST', '/api/second-brain/root', { root: '/Drive/Org' }]
+    ])
   })
 })

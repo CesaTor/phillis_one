@@ -14,6 +14,7 @@ export function mockApi(api: (request: { body?: unknown; method?: string; path: 
 export function libraryEntry(overrides: Partial<LibraryEntry> = {}): LibraryEntry {
   return {
     author: 'Sales ops',
+    can_rollback: false,
     description: 'Drafts proposals',
     env_requires: [],
     error: null,
@@ -22,7 +23,7 @@ export function libraryEntry(overrides: Partial<LibraryEntry> = {}): LibraryEntr
     installed_version: null,
     name: 'proposals',
     skills: [],
-    source: '/Drive/Reparti/Sales/Biblioteca agenti/proposals',
+    source: '/Drive/Org/Biblioteca agenti/proposals',
     status: 'new',
     version: '1.0',
     ...overrides

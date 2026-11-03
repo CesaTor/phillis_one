@@ -130,6 +130,9 @@ class DistributionManifest:
     source: str = ""
     # ISO-8601 UTC timestamp written on install/update (empty in repo-shipped manifests).
     installed_at: str = ""
+    # Operator SOUL proposals this release incorporated or declined (``proposte/<bot>.md`` ids).
+    proposals_resolved: list[str] = field(default_factory=list)
+    proposals_rejected: list[str] = field(default_factory=list)
 
     @classmethod
     def from_dict(cls, data: Any) -> DistributionManifest:
@@ -144,6 +147,10 @@ class DistributionManifest:
         dist_owned_raw = data.get("distribution_owned") or []
         if dist_owned_raw and not isinstance(dist_owned_raw, list):
             raise DistributionError("distribution_owned must be a list")
+        resolved_raw = data.get("proposals_resolved") or []
+        rejected_raw = data.get("proposals_rejected") or []
+        if not isinstance(resolved_raw, list) or not isinstance(rejected_raw, list):
+            raise DistributionError("proposals_resolved and proposals_rejected must be lists")
         return cls(
             name=name, version=_str(data, "version", "0.1.0"), description=_str(data, "description"),
             hermes_requires=_str(data, "hermes_requires"), author=_str(data, "author"),
@@ -151,6 +158,8 @@ class DistributionManifest:
             distribution_owned=[str(p).strip().strip("/") for p in dist_owned_raw if str(p).strip()],
             config_managed=parse_config_managed(data.get("config_managed")),
             source=_str(data, "source"), installed_at=_str(data, "installed_at"),
+            proposals_resolved=[str(p).strip() for p in resolved_raw if str(p).strip()],
+            proposals_rejected=[str(p).strip() for p in rejected_raw if str(p).strip()],
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -163,6 +172,8 @@ class DistributionManifest:
             ("distribution_owned", self.distribution_owned), ("config_managed", self.config_managed),
             ("source", self.source),
             ("installed_at", self.installed_at),
+            ("proposals_resolved", self.proposals_resolved),
+            ("proposals_rejected", self.proposals_rejected),
         )
         out.update((k, v) for k, v in optional if v)
         return out

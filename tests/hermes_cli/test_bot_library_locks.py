@@ -86,6 +86,13 @@ def test_nothing_is_locked_without_the_distribution(bot):
     assert profile_lock_fields(bot) == {}
 
 
+def test_library_owned_skill_tells_the_packages_skills_from_the_users(bot, reagent, active):
+    from hermes_cli.bot_library_locks import library_owned_skill
+
+    assert library_owned_skill(bot, "alpha") is True
+    assert library_owned_skill(bot, "mine") is False
+
+
 # --- skills --------------------------------------------------------------------------------------
 
 def test_library_skill_is_refused_on_every_action_while_a_user_skill_is_editable(active, reagent):

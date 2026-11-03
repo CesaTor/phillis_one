@@ -49,7 +49,7 @@ const { AdvancedProfileConfig } = await import('./profile-config')
 const { RoutineRow } = await import('./cron')
 const { LibraryLockNotice, useBotLibraryLock } = await import('./library-lock')
 
-const NOTICE = 'Managed by your department library — duplicate to customise'
+const NOTICE = 'Managed by your organization’s library — duplicate to customise'
 
 function install(managedConfig: string[] = ['mcp_servers']) {
   setPluginCtx({
