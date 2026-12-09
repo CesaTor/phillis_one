@@ -17,6 +17,31 @@ interface ProductIdentity {
   cliName: string
   /** OS-level app identity w/ org prefix. e.g. "NousResearch.HermesLight" */
   msixAppIdWithOrg: string
+  /** Directory (relative to apps/desktop) holding this product's icons. */
+  iconDir: string
+  /** Windows exe version-info strings (set-exe-identity.mjs); null keeps upstream's. */
+  exeVersionStrings: null | {
+    ProductName: string
+    FileDescription: string
+    CompanyName: string
+    LegalCopyright: string
+  }
+  /** What the installers show a user: DMG window/volume, MSIX logos, store text. */
+  packaging: {
+    dmgTitle: string
+    dmgBackground: string
+    dmgVolumeIcon: string
+    appxDir: string
+    publisherDisplayName: string
+    /** null keeps package.json's */
+    description: null | string
+    /** null keeps upstream's */
+    copyright: null | string
+  }
+  /** Default home folder name (~/.reagent for ReAgent, ~/.hermes upstream). */
+  hermesHomeName: string
+  /** Exported as HERMES_DISTRIBUTION to every child; null for upstream Hermes. */
+  distribution: null | string
   /** R2 identity token on channel builds; absent on legacy products. */
   readonly token?: string
   /** Channel subscription for channel builds; legacy electron-updater label otherwise. Stable tags:

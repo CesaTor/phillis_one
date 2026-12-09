@@ -359,7 +359,8 @@ import { guardMacApplicationsLaunch, type MacApplicationsGuardResult } from './m
 import { resolveMacAppBundle } from './mac-bundle-location'
 import { resolvePosixGitBinary, runOptionalGit } from './mac-clt-git'
 import { registerMachineProfile } from './machine-profile'
-import { resolveMainHermesHome } from './main-hermes-home'
+import { claimProductHermesHome, productAdoptsLauncherInstalls } from './product-home'
+import { readWindowsUserEnvVar } from './windows-user-env'
 import { createMainProcessLagWatchdog } from './main-process-lag-watchdog'
 import { activateWindow, ensureMainWindow, handleSecondInstance, shouldQuitOnLastChatClosed } from './main-window-lifecycle'
 import { createManagedSshRecoveryJournal } from './managed-ssh-recovery-journal'
@@ -1263,7 +1264,11 @@ if (INSTALL_STAMP) {
 
 const DESKTOP_PROFILE_CONFIG_PATH: string = path.join(app.getPath('userData'), 'active-profile.json')
 
-const HERMES_HOME: string = resolveMainHermesHome(app.getPath('home'))
+const HERMES_HOME: string = claimProductHermesHome({
+  home: app.getPath('home'),
+  directoryExists,
+  readWindowsHome: (): string | null => readWindowsUserEnvVar('HERMES_HOME')
+})
 
 // #77311: `desktop.electron_flags` and the renderer heap ceiling
 // (`desktop.renderer_max_old_space_mb`) used to reach Chromium only through
@@ -1432,6 +1437,7 @@ const windowChrome = createWindowChromeBands<BrowserWindow>({
 const APP_ICON_PATHS = appIconCandidates({
   isWindows: IS_WINDOWS,
   appRoot: APP_ROOT,
+  iconDir: PRODUCT_IDENTITY.iconDir,
   resourcesPath: process.resourcesPath,
   unpackedPathFor
 })
@@ -4871,12 +4877,16 @@ async function resolveHermesBackend(backendArgs: string[], progress?: typeof adv
     rememberLog('[bootstrap] repair requested; bypassing the usable active runtime to re-run the installer')
   } else {
     // 5. A source install a launcher published at a fixed user-bin location (backend-resolution).
-    const userBackend: SourceBackend | null = await resolvePublishedLauncherInstall(installedRuntimeGate, backendArgs, {
-      activeRoot: ACTIVE_HERMES_ROOT,
-      hermesHome: HERMES_HOME,
-      isWindows: IS_WINDOWS,
-      log: rememberLog
-    })
+    //    A product with its own home (ReAgent's ~/.reagent) never adopts one: those launchers
+    //    belong to upstream Hermes.
+    const userBackend: SourceBackend | null = productAdoptsLauncherInstalls()
+      ? await resolvePublishedLauncherInstall(installedRuntimeGate, backendArgs, {
+          activeRoot: ACTIVE_HERMES_ROOT,
+          hermesHome: HERMES_HOME,
+          isWindows: IS_WINDOWS,
+          log: rememberLog
+        })
+      : null
 
     if (userBackend) {
       return userBackend
@@ -12911,7 +12921,7 @@ function createWindow(bootRenderer?: { index: string; missing: string[] } | null
     // Packaged builds keep the bundle icon so macOS can style it (#73195).
     if (icon && shouldOverrideDockIcon({ platform: process.platform, isPackaged: app.isPackaged })) {
       // The window icon is full-bleed for Linux; the Dock wants the mac grid.
-      app.dock?.setIcon(resolveAppIcon([path.join(APP_ROOT, 'assets', 'icon-mac.png')]) ?? icon)
+      app.dock?.setIcon(resolveAppIcon([path.join(APP_ROOT, PRODUCT_IDENTITY.iconDir, 'icon-mac.png')]) ?? icon)
     }
   }
 

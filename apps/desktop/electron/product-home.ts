@@ -1,0 +1,68 @@
+// product-home.ts — the Hermes home a desktop product owns.
+//
+// Upstream Hermes keeps its state in ~/.hermes (%LOCALAPPDATA%\hermes on
+// Windows). A distribution with its own `hermesHomeName` (ReAgent: ~/.reagent)
+// must never share config, memories, profiles, sessions or the gateway with a
+// Hermes install on the same machine, so its default home, the runtime it
+// installs under that home, and every child it spawns stay inside it. An
+// explicit HERMES_HOME still wins, exactly as upstream.
+import { type HermesHomeOptions, resolveDesktopHermesHome } from './data-paths'
+import { setSensitiveHermesHome } from './hardening'
+import { PRODUCT_IDENTITY, type ProductIdentity } from './product-identity'
+
+const UPSTREAM_HOME_NAME = 'hermes'
+
+type HomeIdentity = Pick<ProductIdentity, 'hermesHomeName'> & { distribution?: null | string }
+
+function ownsSeparateHome(identity: HomeIdentity): boolean {
+  return (identity.hermesHomeName ?? UPSTREAM_HOME_NAME) !== UPSTREAM_HOME_NAME
+}
+
+/** resolveDesktopHermesHome with this product's default home. */
+export function resolveProductHermesHome(
+  options: Omit<HermesHomeOptions, 'homeName'>,
+  identity: HomeIdentity = PRODUCT_IDENTITY
+): string {
+  return resolveDesktopHermesHome({ ...options, homeName: identity.hermesHomeName })
+}
+
+/**
+ * The main process's HERMES_HOME, with upstream's file-preview read guard
+ * registered for the resolved home (main-hermes-home.ts does the same for
+ * upstream). A product with its own home also exports it, so every child
+ * (backend, gateway, `--version` probes, installer, terminals) resolves the
+ * same home even where a spawn site passes no HERMES_HOME: a Hermes CLI
+ * without it falls back to ~/.hermes. Upstream leaves the environment
+ * untouched. A distribution also exports its id as HERMES_DISTRIBUTION (even
+ * when HERMES_HOME was given explicitly), so the backend speaks as that
+ * product rather than as Hermes.
+ */
+export function claimProductHermesHome(
+  options: Omit<HermesHomeOptions, 'homeName'>,
+  identity: HomeIdentity = PRODUCT_IDENTITY
+): string {
+  const env: NodeJS.ProcessEnv = options.env ?? process.env
+  const home: string = resolveProductHermesHome({ ...options, env }, identity)
+
+  setSensitiveHermesHome(home)
+
+  if (ownsSeparateHome(identity) && !env.HERMES_HOME) {
+    env.HERMES_HOME = home
+  }
+
+  if (identity.distribution) {
+    env.HERMES_DISTRIBUTION = identity.distribution
+  }
+
+  return home
+}
+
+/**
+ * Whether the app may adopt a source install a published user-bin `hermes`
+ * launcher reports (~/.local/bin, the default home's bin). Those launchers
+ * belong to upstream Hermes: a product with its own home runs only the runtime
+ * under that home, never an existing Hermes install.
+ */
+export function productAdoptsLauncherInstalls(identity: HomeIdentity = PRODUCT_IDENTITY): boolean {
+  return !ownsSeparateHome(identity)
+}
