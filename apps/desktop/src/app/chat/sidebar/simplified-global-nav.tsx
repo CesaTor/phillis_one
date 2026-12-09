@@ -79,6 +79,7 @@ import type { SidebarNavItem } from '../../types'
 import { INBOX_NAV_ITEM, inboxNavShown } from './inbox-nav-badge'
 import { useIaNavigationMetrics } from './use-ia-navigation-metrics'
 import { useSimplifiedPluginPages } from './use-simplified-plugin-pages'
+import { brandText } from '@/distribution/branding'
 
 interface SimplifiedGlobalNavProps {
   onNavigate: (item: SidebarNavItem) => void
@@ -921,7 +922,7 @@ export function SimplifiedGlobalNav({ onNavigate, footer }: SimplifiedGlobalNavP
     },
     {
       id: 'capabilities',
-      label: 'Hermes Market',
+      label: brandText('Hermes Market'),
       icon: 'plug',
       area: 'capabilities',
       route: CAPABILITIES_ROUTE,
@@ -1041,7 +1042,7 @@ export function SimplifiedGlobalNav({ onNavigate, footer }: SimplifiedGlobalNavP
     >
       <div className="portal-nav-header" data-slot="global-nav-header">
         <GlobalNavWingBadge collapsed={collapsed} compact={compact} navId={navId} onToggle={toggleNav} />
-        <span className="portal-nav-brand">Hermes Agent</span>
+        <span className="portal-nav-brand">{brandText('Hermes Agent')}</span>
         <Tip label={t.titlebar.search}>
           <Button
             aria-hidden={progress < 1 ? true : undefined}

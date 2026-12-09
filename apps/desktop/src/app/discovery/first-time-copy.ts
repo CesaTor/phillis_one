@@ -4,6 +4,7 @@ import type { FirstTimeSplashPlace } from '@/store/first-time-splash'
 import type { PortalAccent } from '@/store/portal-accent'
 
 import type { Artwork } from '../redesign/artwork'
+import { brandTranslations } from '@/distribution/branding'
 
 /** The redesign's first-run surfaces for someone new to Hermes (Figma "Prod - Desktop" › Onboarding,
  *  01 Discover & sign in): the first-time splash and its "Make it yours" step, its tray entries, the
@@ -1599,7 +1600,7 @@ const ar: FirstTimeCopy = {
   }
 }
 
-const COPY: Record<BundledLocale, FirstTimeCopy> = { en, fr, de, es, ja, zh, 'zh-hant': zhHant, ru, ar }
+const COPY: Record<BundledLocale, FirstTimeCopy> = brandTranslations({ en, fr, de, es, ja, zh, 'zh-hant': zhHant, ru, ar })
 
 export function firstTimeCopy(locale: string): FirstTimeCopy {
   return COPY[isBundledLocale(locale) ? locale : 'en']

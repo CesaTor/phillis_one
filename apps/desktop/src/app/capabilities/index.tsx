@@ -49,6 +49,7 @@ import { TOOLSETS_QUERY_KEY, toolsetSearchTerms, useToolsetsQuery, visibleToolse
 import { ToolsetsTab } from './toolsets/toolsets-tab'
 import { AgentCapabilitySkeleton } from './ui/agent-capability'
 import { CapabilitySearch } from './ui/capability-search'
+import { brandText } from '@/distribution/branding'
 
 // Skills Hub browsing lives inside the Skills tab. Legacy `?tab=hub` links resolve to
 // 'skills' through the tab aliases below, while a bare page opens on Plugins.
@@ -623,7 +624,7 @@ function capabilitiesShellMeta({
     // category page; the shell hides its header and tabs while it is open.
     hideHeader: catalogDrilldown,
     pageDescription: presentation.pageTitle && !catalogDrilldown ? description : undefined,
-    pageTitle: presentation.pageTitle && !catalogDrilldown ? 'Hermes Market' : undefined,
+    pageTitle: presentation.pageTitle && !catalogDrilldown ? brandText('Hermes Market') : undefined,
     tabs
   }
 }

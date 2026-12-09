@@ -7,8 +7,9 @@ import { useI18n } from '@/i18n'
 import { type CatalogEntry, type CatalogKind, catalogLabel } from './catalog-data'
 import type { CatalogFacets, CatalogSortChoice } from './catalog-query'
 import { categoryKey, categoryLabel, type SkillCategoryGrouping } from './skills-category-groups'
+import { brandText } from '@/distribution/branding'
 
-const MARKET_TITLE = 'Hermes Market'
+const MARKET_TITLE = brandText('Hermes Market')
 
 export interface CatalogDrilldown {
   category: string

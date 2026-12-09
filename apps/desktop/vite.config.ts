@@ -26,7 +26,11 @@ function distributionTouchIcon() {
       // After Vite's own base rewrite, so the href is whatever form `base` produced.
       order: 'post' as const,
       handler(html: string) {
-        return reagent ? html.replace(/(href=")(?:\.\/|\/)?apple-touch-icon\.png"/g, '$1reagent/apple-touch-icon.png"') : html
+        return reagent
+          ? html
+              .replace(/(href=")(?:\.\/|\/)?apple-touch-icon\.png"/g, '$1reagent/apple-touch-icon.png"')
+              .replace(/<title>[^<]*Hermes[^<]*<\/title>/, '<title>ReAgent</title>')
+          : html
       }
     }
   }
