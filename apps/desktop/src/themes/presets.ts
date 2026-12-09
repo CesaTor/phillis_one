@@ -20,6 +20,8 @@
 
 import { THEME_PRESET_PALETTES } from '@hermes/shared'
 
+import { distributionDefaultTheme, distributionThemes } from '@/distribution/theme'
+
 import { EMOJI_FALLBACK, THAI_SANS_FALLBACK } from './font-stacks'
 import { portalTheme } from './portal'
 import { skinToDesktopTheme } from './skin'
@@ -513,6 +515,8 @@ export const slateTheme: DesktopTheme = {
 }
 
 export const BUILTIN_THEMES: Record<string, DesktopTheme> = {
+  // A distribution's own built-in themes (ReQurv's `requrv`); upstream adds none.
+  ...distributionThemes(),
   portal: portalTheme,
   nous: nousTheme,
   github: githubTheme,
@@ -531,8 +535,9 @@ export const BUILTIN_THEMES: Record<string, DesktopTheme> = {
 
 export const BUILTIN_THEME_LIST = Object.values(BUILTIN_THEMES)
 
-/** Skin used when nothing is persisted or the persisted name is retired. */
-export const DEFAULT_SKIN_NAME = 'nous'
+/** Skin used when nothing is persisted or the persisted name is retired. A
+ *  distribution may name its own (ReAgent: `requrv`); upstream keeps `nous`. */
+export const DEFAULT_SKIN_NAME: string = distributionDefaultTheme() ?? 'nous'
 
 /** The redesigned shell's out-of-the-box skin: its Figma palette. */
 export const PORTAL_SKIN_NAME = 'portal'
@@ -541,7 +546,8 @@ export const PORTAL_SKIN_NAME = 'portal'
  *  shell, so flipping the redesign repaints an unchosen skin and leaves a chosen
  *  one alone; nothing is persisted by the flip itself. */
 export function defaultSkinName(portalShell: boolean): string {
-  return portalShell ? PORTAL_SKIN_NAME : DEFAULT_SKIN_NAME
+  // A distribution's default skin wins over both shells' upstream defaults.
+  return distributionDefaultTheme() ?? (portalShell ? PORTAL_SKIN_NAME : DEFAULT_SKIN_NAME)
 }
 
 /** Whether `name` belongs to this shell's skin set. The Portal skin is the redesign's own

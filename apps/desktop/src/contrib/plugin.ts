@@ -15,6 +15,7 @@
 import type { ReadableAtom } from 'nanostores'
 
 import { pluginRest, type PluginRestOptions, pluginSocket } from '@/hermes'
+import { brandPluginI18n } from '@/distribution/branding'
 import { createPluginI18n, type PluginI18n } from '@/i18n'
 import {
   listPluginAppActions,
@@ -402,6 +403,6 @@ export function createPluginContext(
     preview: createPluginPreview(pluginId, capabilities),
     storage: createPluginStorage(pluginId),
     files: createPluginFiles(pluginId),
-    i18n: createPluginI18n(pluginId, track)
+    i18n: brandPluginI18n(createPluginI18n(pluginId, track))
   }
 }

@@ -30,6 +30,8 @@ import { atom } from 'nanostores'
 
 import { portalPresentation } from '@/store/shell-presentation'
 
+import { brandTranslations } from '@/distribution/branding'
+
 import { isBundledLocale, TRANSLATIONS } from './catalog'
 import { redesignCatalog } from './redesign'
 import type { Locale, Translations } from './types'
@@ -265,6 +267,10 @@ export function resolveTranslations(locale: Locale, shell: ShellWording = curren
       )
     }
   }
+
+  // The distribution's product names, applied to the RESOLVED catalog (every
+  // locale, every overlay) instead of editing the catalogs upstream churns.
+  value = brandTranslations(value)
 
   resolved.set(cacheKey, { version, value })
 
