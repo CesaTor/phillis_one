@@ -1,0 +1,36 @@
+# Machine-readable license map (https://reuse.software). It covers ReQurv's own
+# files; everything else in this repository keeps the license stated by its
+# upstream (see LICENSING.md). Annotating by path avoids editing any file
+# header, so upstream syncs never conflict with it.
+version = 1
+SPDX-PackageName = "ReAgent"
+SPDX-PackageDownloadLocation = "https://github.com/CesaTor/phillis_one"
+
+[[annotations]]
+path = [
+  "REAGENT.md",
+  ".github/workflows/reagent-build.yml",
+  "LICENSING.md",
+  "apps/desktop/src/distribution/**",
+  "apps/desktop/assets/reagent/**",
+  "apps/desktop/public/reagent/*.png",
+  "apps/desktop/public/reagent/*.webp",
+  "apps/desktop/electron/product-home.ts",
+  "apps/desktop/electron/product-home.test.ts",
+  "apps/desktop/electron/app-icon.distribution.test.ts",
+  "plugins/model-providers/requrv-hive/**",
+  "apps/desktop/scripts/set-exe-identity.reagent.test.mjs",
+  "apps/desktop/scripts/packaging-identity.reagent.test.mjs",
+  "apps/desktop/packaging/reagent/**",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 ReQurv"
+SPDX-License-Identifier = "LicenseRef-ReQurv-Proprietary"
+
+# Third-party files inside ReQurv's directories keep their own license.
+[[annotations]]
+path = ["apps/desktop/public/reagent/fonts/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "The Syne Project Authors"
+SPDX-License-Identifier = "OFL-1.1"
+
