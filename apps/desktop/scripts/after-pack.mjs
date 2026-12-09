@@ -14,10 +14,12 @@
 import path from 'node:path'
 import fs from 'node:fs'
 import { copyFile, mkdir, readdir } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { runPython } from '../../../scripts/build/python.mjs'
 
 import { assertPackagedBackendReadyArtifact, resolvePackagedAsarPath } from './backend-ready-artifact.mjs'
 import { batchSignAppTree } from './batch-sign-binaries.mjs'
+import { restoreMacHelperNames } from './after-pack-helper-names.mjs'
 import { assertPackagedPayload, preparedPayloadSource } from './packaged-payload.mjs'
 import { rehashPayloadDigests } from './payload-digests.mjs'
 import { resolveSigningIdentity, signNestedChromium } from './sign-nested-chromium.mjs'
@@ -33,7 +35,8 @@ import { sanitizeTree } from './sanitize-pe-signatures.mjs'
  * @param {string} [appDir] the apps/desktop directory
  */
 export async function restoreLegacyMacIcon({ appOutDir, packager }, appDir = path.resolve(import.meta.dirname, '..')) {
-  await copyFile(path.join(appDir, 'assets', 'icon.icns'), path.join(packager.getResourcesDir(appOutDir), 'icon.icns'))
+  const { iconDir } = createRequire(import.meta.url)('../product-identity.cjs')
+  await copyFile(path.join(appDir, iconDir, 'icon.icns'), path.join(packager.getResourcesDir(appOutDir), 'icon.icns'))
 }
 
 /**
@@ -92,6 +95,7 @@ async function packPlatform(context, payload) {
   if (platform === 'darwin') {
     await restoreLegacyMacIcon(context)
     await restoreMacLocaleMarkers(context)
+    restoreMacHelperNames(context)
     if (fs.existsSync(payload)) {
       const entitlements = path.join(import.meta.dirname, '..', 'electron', 'entitlements.mac.inherit.plist')
       const { identity, keychain } = await resolveSigningIdentity(context.packager)

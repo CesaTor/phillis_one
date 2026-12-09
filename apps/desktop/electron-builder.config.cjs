@@ -26,7 +26,9 @@ const {
   windowsExecutableName,
   channel,
   msixAppIdWithOrg,
-  token
+  token,
+  iconDir,
+  packaging
 } = require('./product-identity.cjs')
 
 // `storeMsix` is optional on the identity type but guaranteed present when
@@ -118,7 +120,8 @@ module.exports = {
   // so it can't collide with the out-of-store MSIX of the same tag/arch, and
   // the release pipeline can keep the two apart.
   artifactName: `${store ? 'Store-' : ''}${artifactNamePascal}-${artifactVersionPattern}-\${os}-\${arch}.\${ext}`,
-  icon: 'assets/icon',
+  icon: `${iconDir}/icon`,
+  ...(packaging.copyright ? { copyright: packaging.copyright } : {}),
   // The electron-updater feed. CI builds set CLOUDFLARE_R2_PUBLIC_URL (the R2
   // public bucket / custom domain) and publish there — the feed yml, blockmaps
   // and installers all live in the same flat R2 bucket, and electron-updater
@@ -135,6 +138,7 @@ module.exports = {
       ],
   extraMetadata: {
     name: appNamePascal,
+    ...(packaging.description ? { description: packaging.description } : {}),
     // Electron bootstrap reads package.productName before main.ts. Keep the
     // shipped stable default, but isolate nonstable userData from first access.
     // A stable-branded channel has no token and keeps stable's userData.
@@ -172,7 +176,7 @@ module.exports = {
       ? [{ from: 'build/agent-payload', to: 'agent-payload' }]
       : []),
     {
-      from: 'assets/icon.ico',
+      from: `${iconDir}/icon.ico`,
       to: 'icon.ico'
     }
   ],
@@ -186,7 +190,8 @@ module.exports = {
     // electron-builder compiles `.icon` with actool >= 26 only, so hosts
     // without Xcode 26 fall back to the .icns alone (see scripts/mac-icon.cjs);
     // after-pack.mjs restores our full-resolution .icns either way.
-    icon: macIconResource(__dirname),
+    // A distribution's own artwork has no Icon Composer package: its .icns serves every macOS.
+    icon: iconDir === 'assets' ? macIconResource(__dirname) : `${iconDir}/icon.icns`,
     // The afterSign hook owns notarization, including keychain-profile builds.
     notarize: false,
     // Electron 44 no longer supports macOS 11 or 12.
@@ -243,14 +248,14 @@ module.exports = {
     // drive-with-the-girl artwork instead (dmgbuild's badge option can only
     // paste onto the stock removable-drive icon). It lives in packaging/ with
     // the background so the `files` whitelist keeps it out of the app bundle.
-    icon: 'packaging/dmg-volume.icns',
-    title: 'Hermes Agent Installer',
+    icon: packaging.dmgVolumeIcon,
+    title: packaging.dmgTitle,
     // A prebuilt .tiff on purpose, not a PNG plus a @2x sibling: dmg-builder's
     // PNG path runs `tiffutil -cathidpicheck`, which on macOS 26 rewrites both
     // frames to 72 dpi and silently drops the 2x representation. A .tiff is
     // handed to dmgbuild untouched (dmg-builder/dist/dmgUtil.js), and living
     // outside assets/ keeps it out of the app bundle via the `files` whitelist.
-    background: 'packaging/nous-dmg-2b.tiff',
+    background: packaging.dmgBackground,
     iconSize: 96,
     iconTextSize: 11,
     window: {
@@ -293,7 +298,7 @@ module.exports = {
     applicationId: appNamePascal,
     displayName,
     publisher: store ? mustStoreMsix(storeMsixWhenStore).publisher : OUT_OF_STORE_PUBLISHER,
-    publisherDisplayName: store ? mustStoreMsix(storeMsixWhenStore).publisherDisplayName : 'Nous Research',
+    publisherDisplayName: store ? mustStoreMsix(storeMsixWhenStore).publisherDisplayName : packaging.publisherDisplayName,
     // The native quad is the build time (scripts/msix-shared.mjs::nativeQuad),
     // baked into the manifest template, so the builder's own build-number
     // override would stamp a second, conflicting version.

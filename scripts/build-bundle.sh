@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Build the desktop bundle for the commit checked out here, on this machine.
 #
-#   scripts/build-bundle.sh [--variant bundled|light] [-- <electron-builder args>]
+#   scripts/build-bundle.sh [--variant bundled|light] [--tag vX.Y.Z] [-- <electron-builder args>]
+#
+# --tag builds HEAD as the release vX.Y.Z (the plain product identity, not a
+# commit build). The tag need not exist: --release-commit admits this checkout.
+# The bundled variant only.
 #
 # macOS gets a DMG and ZIP, Linux an AppImage, in apps/desktop/release/.
 # The commit does not need to be pushed. The build is not notarized, and the
@@ -11,15 +15,24 @@
 set -euo pipefail
 
 variant=bundled
+tag=
 while [ $# -gt 0 ]; do
   case "$1" in
     --variant) variant="${2:?--variant needs bundled or light}"; shift 2 ;;
+    --tag) tag="${2:?--tag needs vX.Y.Z}"; shift 2 ;;
     --) shift; break ;;
-    -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "build-bundle: unknown argument $1 (see --help)" >&2; exit 2 ;;
   esac
 done
 case "$variant" in bundled|light) ;; *) echo "build-bundle: --variant must be bundled or light" >&2; exit 2 ;; esac
+if [ -n "$tag" ]; then
+  [ "$variant" = bundled ] || { echo "build-bundle: --tag needs the bundled variant" >&2; exit 2; }
+  case "$tag" in
+    v[0-9]*.[0-9]*.[0-9]*) ;;
+    *) echo "build-bundle: --tag must look like vX.Y.Z" >&2; exit 2 ;;
+  esac
+fi
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo"
@@ -51,8 +64,14 @@ export CSC_IDENTITY_AUTO_DISCOVERY=false
 # --clean removes the previous outputs after the driver holds the checkout lock, so a
 # second invocation cannot delete the files of a build that is still running.
 # .cache stays: it holds downloaded tools and is safe to reuse.
-echo "build-bundle: building $commit ($variant)"
-"$python" scripts/bundles/desktop.py --commit "$commit" --variant "$variant" --clean ${1+-- "$@"}
+if [ -n "$tag" ]; then
+  echo "build-bundle: building $commit as release $tag ($variant)"
+  "$python" scripts/bundles/desktop.py --tag "$tag" --release-commit "$commit" \
+    --variant "$variant" --clean ${1+-- "$@"}
+else
+  echo "build-bundle: building $commit ($variant)"
+  "$python" scripts/bundles/desktop.py --commit "$commit" --variant "$variant" --clean ${1+-- "$@"}
+fi
 
 echo "build-bundle: done. Artifacts in $repo/apps/desktop/release:"
 ls -lh apps/desktop/release | sed 's/^/  /'

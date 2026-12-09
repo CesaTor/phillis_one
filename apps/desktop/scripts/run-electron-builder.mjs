@@ -153,6 +153,7 @@ export function runElectronBuilder(args, { spawn = spawnSync } = {}) {
   // --import reads a bare Windows path's drive letter as a URL scheme.
   const preloads = ['--import', pathToFileURL(path.join(import.meta.dirname, 'patch-electron-builder-copy.mjs')).href]
   if (process.platform === 'darwin') {
+    preloads.push('--import', path.join(import.meta.dirname, 'patch-electron-builder-mac-adhoc.mjs'))
     preloads.push('--import', path.join(import.meta.dirname, 'patch-electron-builder-mac-binary.mjs'))
     preloads.push('--require', path.join(import.meta.dirname, 'dmgbuild-diagnostics.cjs'))
   }
