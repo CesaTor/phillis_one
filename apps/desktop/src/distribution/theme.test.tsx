@@ -95,11 +95,12 @@ describe('upstream Hermes (no distribution)', () => {
     expect(resolveTheme('requrv')).toBeUndefined()
   })
 
-  it('keeps Nous as the default and the stored pick as the choice', async () => {
-    const { DEFAULT_SKIN_NAME, skinPref } = await loadThemes(null)
+  it('keeps Nous as the classic default, Portal as the redesign default, and the stored pick as the choice', async () => {
+    const { DEFAULT_SKIN_NAME, defaultSkinName, skinPref } = await loadThemes(null)
 
     expect(DEFAULT_SKIN_NAME).toBe('nous')
-    expect(skinPref.resolve('default')).toBe('nous')
+    expect(defaultSkinName(false)).toBe('nous')
+    expect(defaultSkinName(true)).toBe('portal')
 
     skinPref.assign('default', 'github')
 

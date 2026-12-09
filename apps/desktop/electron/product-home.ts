@@ -8,11 +8,11 @@
 // explicit HERMES_HOME still wins, exactly as upstream.
 import { type HermesHomeOptions, resolveDesktopHermesHome } from './data-paths'
 import { setSensitiveHermesHome } from './hardening'
-import { PRODUCT_IDENTITY, type ProductIdentity } from './product-identity'
+import { PRODUCT_IDENTITY } from './product-identity'
 
 const UPSTREAM_HOME_NAME = 'hermes'
 
-type HomeIdentity = Pick<ProductIdentity, 'hermesHomeName'> & { distribution?: null | string }
+type HomeIdentity = { distribution?: null | string; hermesHomeName?: string }
 
 function ownsSeparateHome(identity: HomeIdentity): boolean {
   return (identity.hermesHomeName ?? UPSTREAM_HOME_NAME) !== UPSTREAM_HOME_NAME
