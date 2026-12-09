@@ -9,12 +9,12 @@ import { distribution } from '.'
 // command or a path (`hermes model`, `~/.hermes`) and must stay as written;
 // `\b` keeps env names (`HERMES_HOME`) out of the uppercase rule.
 const REAGENT_NAMES: readonly (readonly [RegExp, string])[] = [
-  [/Nous ?Research/g, 'ReQurv Hive'],
-  [/\bHermes (Desktop|Agent)\b/g, 'ReAgent'],
-  // "Hermes' service" is the possessive of a name ending in s; ReAgent's isn't.
-  [/\bHermes(['’])(?!s)/g, 'ReAgent$1s'],
-  [/\bHermes\b/g, 'ReAgent'],
-  [/\bHERMES( AGENT)?\b/g, 'REAGENT']
+  [/Nous ?Research/g, 'ReQurv'],
+  [/\bHermes (Desktop|Agent)\b/g, 'ReQurv One'],
+  // "Hermes' service" is the possessive of a name ending in s; "ReQurv One's" isn't.
+  [/\bHermes(['’])(?!s)/g, 'ReQurv One$1s'],
+  [/\bHermes\b/g, 'ReQurv One'],
+  [/\bHERMES( AGENT)?\b/g, 'REQURV ONE']
 ]
 
 const rename = (text: string) => REAGENT_NAMES.reduce((out, [pattern, name]) => out.replace(pattern, name), text)

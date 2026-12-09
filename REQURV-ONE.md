@@ -1,10 +1,10 @@
-# ReAgent — ReQurv's distribution of Hermes
+# ReQurv One — ReQurv's distribution of Hermes
 
 > **Licensing.** The ReQurv parts of this repository are **All Rights Reserved**; Hermes files
 > stay MIT. See [LICENSING.md](LICENSING.md) before reusing, forking or publishing anything from it.
 
-ReAgent is upstream Hermes (v1) with ReQurv's identity: its name, icons, logo, palette and
-type, its own home (`~/.reagent`), its own app/packaging identity, and ReQurv Hive as its
+ReQurv One is upstream Hermes (v1) with ReQurv's identity: its name, icons, logo, palette and
+type, its own home (`~/.requrv-one`), its own app/packaging identity, and ReQurv Hive as its
 model provider. It lives on the `reagent` branch as a small stack of commits over upstream
 `main`.
 
@@ -17,16 +17,16 @@ below is keyed on that one variable and returns upstream's value when it is unse
 |---|---|---|
 | Product identity (build) | `apps/desktop/product-identity.cjs` | name, `appId ai.requrv.*`, CLI `reagent`, no Nous release feed, `iconDir`, `hermesHomeName`, `packaging` |
 | Typed accessor | `apps/desktop/electron/product-identity.ts` | `PRODUCT_IDENTITY` (baked at build; derived live in dev) |
-| Own home (`~/.reagent`, `%LOCALAPPDATA%\reagent`) | `apps/desktop/electron/product-home.ts` | default home from `hermesHomeName`, exported as `HERMES_HOME` to every child; never adopts a Hermes install's runtime or `~/.local/bin/hermes` launcher |
+| Own home (`~/.requrv-one`, `%LOCALAPPDATA%\requrv-one`) | `apps/desktop/electron/product-home.ts` | default home from `hermesHomeName`, exported as `HERMES_HOME` to every child; never adopts a Hermes install's runtime or `~/.local/bin/hermes` launcher |
 | Distribution module (identity) | `apps/desktop/src/distribution/index.ts` | product name, handle, theme, logo, asset/link swaps |
 | Product names in copy | `apps/desktop/src/distribution/branding.ts` | applied to the resolved i18n catalog and to plugin bundles |
-| ReQurv theme (Syne, near-black + neon purple) | `apps/desktop/src/distribution/theme.ts` | registered in `themes/presets.ts`, default skin |
+| ReQurv theme (Manrope, near-black + neon purple) | `apps/desktop/src/distribution/theme.ts` | registered in `themes/presets.ts`, default skin |
 | Logo where upstream letters its wordmark | `apps/desktop/src/distribution/logo.tsx`, `components/chat/wing.tsx` | one transparent artwork, every theme |
-| First-run seeds | `apps/desktop/src/distribution/seed.ts`, `seed-soul.ts` | names the unnamed `default` bot "ReQurv"; rewrites only an untouched upstream SOUL |
+| First-run seeds | `apps/desktop/src/distribution/seed.ts`, `seed-soul.ts` | names the unnamed `default` bot "R1"; rewrites only an untouched upstream SOUL |
 | Brand assets | `apps/desktop/assets/reagent/` (app icons, Windows appx, sources, generators), `apps/desktop/public/reagent/` (in-app mark, logo, fonts) | swapped in by `iconDir`, `distributionAsset`, `distributionLogo` |
 | Installer identity | `apps/desktop/electron-builder.config.cjs`, `scripts/{before-build,after-pack,set-exe-identity,gen-msix-manifest,run-electron-builder}.mjs` | DMG window/volume, MSIX logos and publisher, exe version strings, helper-app names |
 | ReQurv Hive provider | `plugins/model-providers/requrv-hive/` | OpenAI-compatible, `REQURV_HIVE_API_KEY`, `requrv-small-3.8` (256k) |
-| Backend identity | `agent/distribution_identity.py` + hooks in `agent/system_prompt.py` | identity opening and self-help guidance say ReAgent/ReQurv Hive; unset, byte-identical to upstream |
+| Backend identity | `agent/distribution_identity.py` + hooks in `agent/system_prompt.py` | identity opening and self-help guidance say ReQurv One/ReQurv Hive; unset, byte-identical to upstream |
 | CI | `.github/workflows/reagent-build.yml` | unsigned macOS DMG and Windows MSIX/ZIP on GitHub runners |
 | Tests | `apps/desktop/src/distribution/*.test.ts`, `apps/desktop/electron/product-home.test.ts`, `apps/desktop/electron/app-icon.distribution.test.ts`, `apps/desktop/scripts/*.reagent.test.mjs` | identity contract tests |
 
@@ -54,25 +54,25 @@ the bootstrap Python first), then `pnpm install --frozen-lockfile` at the reposi
 ```bash
 # dev, isolated from any installed Hermes (own HERMES_HOME, userData, app name)
 cd apps/desktop
-HERMES_DISTRIBUTION=reagent HERMES_DEV_SANDBOX_NAME=ReAgentDev \
+HERMES_DISTRIBUTION=reagent HERMES_DEV_SANDBOX_NAME=ReQurv OneDev \
   ../../scripts/dev-sandbox.sh --persistent -- pnpm dev
 
 # packaged, unsigned
 HERMES_DISTRIBUTION=reagent ./scripts/build-bundle.sh
 ```
 
-A ReAgent build must be the **bundled** variant (`HERMES_DESKTOP_VARIANT=bundled`): the app
+A ReQurv One build must be the **bundled** variant (`HERMES_DESKTOP_VARIANT=bundled`): the app
 ships its own Python payload. `HERMES_DISTRIBUTION=reagent` with the `store` variant is refused
-(no Store identity yet) and ReAgent publishes no update feed.
+(no Store identity yet) and ReQurv One publishes no update feed.
 
 ## Its own home
 
-ReAgent never shares state with a Hermes install on the same machine. Its home is `~/.reagent`
-(`%LOCALAPPDATA%\reagent` on Windows), from the identity's `hermesHomeName`: config, memories,
-profiles, sessions, logs, the gateway and the installed runtime (`~/.reagent/hermes-agent`). The
+ReQurv One never shares state with a Hermes install on the same machine. Its home is `~/.requrv-one`
+(`%LOCALAPPDATA%\requrv-one` on Windows), from the identity's `hermesHomeName`: config, memories,
+profiles, sessions, logs, the gateway and the installed runtime (`~/.requrv-one/hermes-agent`). The
 desktop exports that home as `HERMES_HOME` to every child (backend, gateway, `--version` probes,
 installer, terminals) and exports its own id as `HERMES_DISTRIBUTION`, so the backend speaks as
-ReAgent. An explicit `HERMES_HOME` still wins.
+ReQurv One. An explicit `HERMES_HOME` still wins.
 
 ## Building installers
 
@@ -80,14 +80,14 @@ ReAgent. An explicit `HERMES_HOME` still wins.
 
 ```bash
 git tag reagent-build-N && git push origin reagent-build-N      # starts the run
-gh run list -R CesaTor/phillis_one -w "ReAgent build"           # find it
+gh run list -R CesaTor/phillis_one -w "ReQurv One build"           # find it
 gh run download <run-id> -R CesaTor/phillis_one -D out          # all artifacts
 ```
 
-- **Identity.** A commit build is named `ReAgent <sha7>` (id `ai.requrv.reagent-<sha7>`,
-  version `0.0.0`) and installs beside other builds. A **release build** is plain `ReAgent`
-  (id `ai.requrv.reagent`, the tag's version, MSIX `ReQurv.ReAgent`) and replaces any other
-  plain-ReAgent install: `git tag reagent-v0.1.0 && git push origin reagent-v0.1.0`, or run the
+- **Identity.** A commit build is named `ReQurv One <sha7>` (id `ai.requrv.reagent-<sha7>`,
+  version `0.0.0`) and installs beside other builds. A **release build** is plain `ReQurv One`
+  (id `ai.requrv.reagent`, the tag's version, MSIX `ReQurv.ReQurv One`) and replaces any other
+  plain-ReQurv One install: `git tag reagent-v0.1.0 && git push origin reagent-v0.1.0`, or run the
   workflow with `release_tag = v0.1.0`. It goes through `build-bundle --tag vX.Y.Z`
   (`--release-commit` admits this checkout, so the tag need not exist), needs no match with
   `pyproject.toml`'s version, and still has no update feed.
@@ -95,19 +95,19 @@ gh run download <run-id> -R CesaTor/phillis_one -D out          # all artifacts
   the portable ZIP for private tests; the unsigned MSIX is not directly installable. Real
   distribution needs an Apple Developer ID plus notarization and a Windows signing certificate;
   the MSIX publisher subject must then match the certificate.
-- **macOS icons.** ReAgent's icon is the finished `.icns` in `assets/reagent`, so packaging needs
+- **macOS icons.** ReQurv One's icon is the finished `.icns` in `assets/reagent`, so packaging needs
   no Icon Composer package and no Xcode 26 (`actool`).
 - **No updates.** A new version is a reinstall.
 
 ## Rules that keep upstream syncs cheap
 
-- **New ReAgent code goes in new files**; a hook in an upstream file stays small and greppable:
+- **New ReQurv One code goes in new files**; a hook in an upstream file stays small and greppable:
   `git grep -n "HERMES_DISTRIBUTION\|@/distribution"`.
 - **Never rewrite the i18n catalogs** — they are upstream's hottest files. New product names go
   through `brandTranslations` / `brandText`.
 - **Never fork upstream's defaults** (SOUL text, theme palettes): rename at seed time and register
   an extra built-in theme instead.
-- Upstream's own release workflow is tied to Nous's infrastructure and is not used; ReAgent has
+- Upstream's own release workflow is tied to Nous's infrastructure and is not used; ReQurv One has
   its own.
 
 ## Syncing with upstream
@@ -127,10 +127,10 @@ pnpm -C apps/desktop vitest run --project ui src/distribution
 - **First-run installer still fetches upstream Hermes**: `bootstrap-runner.ts` downloads
   `install.sh`/`install.ps1` from NousResearch at the build's commit and the script clones
   NousResearch/hermes-agent, so it would put upstream Hermes (no Hive plugin) into
-  `~/.reagent/hermes-agent`. Ship ReAgent as a bundled payload built from this branch, or give
+  `~/.requrv-one/hermes-agent`. Ship ReQurv One as a bundled payload built from this branch, or give
   the identity an installer source (fork URL + branch, no user-bin publish).
 - **The Python backend has no distribution concept**: without `HERMES_HOME` it resolves
-  `~/.hermes`. Every desktop-spawned child gets ReAgent's home; a `hermes` CLI run from a user's
+  `~/.hermes`. Every desktop-spawned child gets ReQurv One's home; a `hermes` CLI run from a user's
   own terminal would not.
 - **On Linux** the pre-launch read of `desktop.electron_flags` (`electron/entry.ts`) still looks in
   `~/.hermes/config.yaml` when `HERMES_HOME` is unset.

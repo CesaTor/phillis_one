@@ -8,7 +8,7 @@ import { afterEach, test, vi } from 'vitest'
 import { claimProductHermesHome, productAdoptsLauncherInstalls, resolveProductHermesHome } from './product-home'
 import { resolveSourceInstallationBackend } from './source-backend'
 
-const REAGENT = { hermesHomeName: 'reagent', distribution: 'reagent' }
+const REAGENT = { hermesHomeName: 'requrv-one', distribution: 'reagent' }
 const UPSTREAM = { hermesHomeName: 'hermes' }
 
 afterEach((): void => {
@@ -19,14 +19,14 @@ test('ReAgent defaults to ~/.reagent on macOS/Linux and %LOCALAPPDATA%\\reagent 
   for (const platform of ['darwin', 'linux'] as const) {
     const home = resolveProductHermesHome({ home: '/Users/test', env: {}, platform }, REAGENT)
 
-    assert.equal(home, '/Users/test/.reagent')
+    assert.equal(home, '/Users/test/.requrv-one')
   }
 
   const local = 'C:\\Users\\test\\AppData\\Local'
 
   assert.equal(
     resolveProductHermesHome({ home: 'C:\\Users\\test', env: { LOCALAPPDATA: local }, platform: 'win32' }, REAGENT),
-    'C:\\Users\\test\\AppData\\Local\\reagent'
+    'C:\\Users\\test\\AppData\\Local\\requrv-one'
   )
 })
 
@@ -53,7 +53,7 @@ test('ReAgent on Windows never migrates into a legacy Hermes home at ~\\.hermes'
     directoryExists: (dir: string): boolean => dir === 'C:\\Users\\test\\.hermes'
   }
 
-  assert.equal(resolveProductHermesHome(options, REAGENT), 'C:\\Users\\test\\AppData\\Local\\reagent')
+  assert.equal(resolveProductHermesHome(options, REAGENT), 'C:\\Users\\test\\AppData\\Local\\requrv-one')
   // The fixture is real: upstream does adopt that legacy home.
   assert.equal(resolveProductHermesHome(options, UPSTREAM), 'C:\\Users\\test\\.hermes')
 })
@@ -71,9 +71,9 @@ test('ReAgent exports its home to children; upstream leaves the environment alon
 
   assert.equal(
     claimProductHermesHome({ home: '/home/test', env: reagentEnv, platform: 'linux' }, REAGENT),
-    '/home/test/.reagent'
+    '/home/test/.requrv-one'
   )
-  assert.equal(reagentEnv.HERMES_HOME, '/home/test/.reagent')
+  assert.equal(reagentEnv.HERMES_HOME, '/home/test/.requrv-one')
 
   assert.equal(
     claimProductHermesHome({ home: '/home/test', env: upstreamEnv, platform: 'linux' }, UPSTREAM),

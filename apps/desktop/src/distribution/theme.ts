@@ -2,82 +2,62 @@ import type { DesktopTheme } from '@/themes/types'
 
 import { defaultThemeName, themeAllowed } from '.'
 
-// ReQurv's look, from requrv.io. The site is a near-black stage (#000 body,
-// #06050e overlay) with neon purple #B81DF5, electric blue #2234DA and lavender
-// #B392EF, set in Syne for running text. The dark palette is the site's own.
-// The site has no light mode, so the light palette is derived: the same hues on a
-// lavender-tinted off-white, with purple deepened to #9316D6 so white text on
-// it clears 4.5:1, and blue as the accent.
+// ReQurv One's look, from its own design tokens (`requrv-one/DESIGN.md` and
+// `app/assets/css/main.css`): a graphite ground, ONE violet signal, Manrope
+// only, dark by decision — the product has no light mode, so both palettes are
+// the dark one and the theme never renders light.
+//
+// Palette (verbatim from the tokens): graphite-950 #0e0e11 ground, #08080a
+// muted ground, #17171b elevated, #232329 accented; violet-500 #bb4bff is the
+// live signal and violet-600 #aa28f5 the solid fill (violet-500 with white text
+// is 3.77:1, violet-600 is 4.85:1 and clears AA); fuchsia #ff27dc is the
+// declared second signal, held back; text #ececf1 / #a3a3ae / #7a7a84.
 const DARK: DesktopTheme['colors'] = {
-  background: '#06050e',
-  foreground: '#ffffff',
-  card: '#0f0d1f',
-  cardForeground: '#ffffff',
-  muted: '#1b1e34',
-  mutedForeground: '#9da5ae',
-  popover: '#14122a',
-  popoverForeground: '#ffffff',
-  primary: '#b81df5',
+  background: '#0e0e11',
+  foreground: '#ececf1',
+  card: '#17171b',
+  cardForeground: '#ececf1',
+  muted: '#232329',
+  mutedForeground: '#a3a3ae',
+  popover: '#17171b',
+  popoverForeground: '#ececf1',
+  primary: '#aa28f5',
   primaryForeground: '#ffffff',
-  secondary: '#343451',
-  secondaryForeground: '#ffffff',
-  accent: '#241b45',
-  accentForeground: '#ffffff',
-  border: '#252529',
-  input: '#343451',
-  ring: '#b392ef',
-  midground: '#b392ef',
-  midgroundForeground: '#06050e',
-  destructive: '#d9534f',
-  destructiveForeground: '#06050e',
-  sidebarBackground: '#0a0914',
-  sidebarBorder: '#252529',
-  userBubble: '#1b1e34',
-  userBubbleBorder: '#343451'
-}
-
-const LIGHT: DesktopTheme['colors'] = {
-  background: '#f6f5fb',
-  foreground: '#06050e',
-  card: '#ffffff',
-  cardForeground: '#06050e',
-  muted: '#ebe8f6',
-  mutedForeground: '#4d4f63',
-  popover: '#ffffff',
-  popoverForeground: '#06050e',
-  primary: '#9316d6',
-  primaryForeground: '#ffffff',
-  secondary: '#e3dff3',
-  secondaryForeground: '#2b2250',
-  accent: '#ece8fa',
-  accentForeground: '#2b2250',
-  border: '#d6d1e6',
-  input: '#d6d1e6',
-  ring: '#2234da',
-  midground: '#2234da',
-  midgroundForeground: '#ffffff',
+  secondary: '#232329',
+  secondaryForeground: '#ececf1',
+  accent: '#232329',
+  accentForeground: '#ececf1',
+  border: '#2a2a31',
+  input: '#2a2a31',
+  ring: '#bb4bff',
+  midground: '#bb4bff',
+  midgroundForeground: '#0e0e11',
   destructive: '#b3261e',
   destructiveForeground: '#ffffff',
-  sidebarBackground: '#efecf8',
-  sidebarBorder: '#d6d1e6',
-  userBubble: '#e9e5f7',
-  userBubbleBorder: '#d6d1e6'
+  sidebarBackground: '#08080a',
+  sidebarBorder: '#232329',
+  userBubble: '#232329',
+  userBubbleBorder: '#2a2a31'
 }
 
-// Syne ships in the app bundle (public/reagent/fonts, OFL 1.1), so the theme
-// never waits on the network. Menda, the site's display face, is not bundled:
-// its licence (Yukita Creative, all rights reserved) does not allow it.
+// Dark-only by design: `colors` (the light slot) carries the same palette, so a
+// machine set to light still paints ReQurv One's ground rather than inventing a
+// light mode the product does not have.
+const LIGHT: DesktopTheme['colors'] = DARK
+
+// Manrope ships in the app bundle (public/reagent/fonts, OFL 1.1) as the
+// self-hosted variable font, so the theme never waits on the network.
 export const REQURV_THEME: DesktopTheme = {
   name: 'requrv',
-  label: 'ReQurv',
-  description: 'ReQurv brand: near-black stage, neon purple and blue',
+  label: 'ReQurv One',
+  description: 'ReQurv One: graphite ground, one violet signal, Manrope',
   colors: LIGHT,
   darkColors: DARK,
   typography: {
     fontSans:
-      '"Syne", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif, ' +
+      '"Manrope", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif, ' +
       '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", emoji',
-    fontUrl: `${import.meta.env.BASE_URL}reagent/fonts/syne.css`
+    fontUrl: `${import.meta.env.BASE_URL}reagent/fonts/manrope.css`
   }
 }
 

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { contrastRatio } from '@hermes/shared/color'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// The ReQurv theme: registered and default in ReAgent only. Each test loads the
+// The ReQurv One theme: registered and default in the distribution only. Each test loads the
 // theme modules fresh so the distribution is read the way a build reads it.
 async function loadThemes(distribution: 'reagent' | null) {
   vi.resetModules()
@@ -30,26 +30,26 @@ afterEach(() => {
 })
 
 describe('ReAgent theme (HERMES_DISTRIBUTION=reagent)', () => {
-  it('registers ReQurv as a built-in theme with light and dark palettes', async () => {
+  it('registers ReQurv One as a built-in theme with its palettes', async () => {
     const { BUILTIN_THEMES, listAllThemes, resolveTheme } = await loadThemes('reagent')
     const requrv = BUILTIN_THEMES.requrv
 
     expect(requrv).toBeDefined()
-    expect(requrv.label).toBe('ReQurv')
+    expect(requrv.label).toBe('ReQurv One')
     expect(requrv.colors).toBeDefined()
     expect(requrv.darkColors).toBeDefined()
     expect(resolveTheme('requrv')).toBe(requrv)
     expect(listAllThemes().map(theme => theme.name)).toContain('requrv')
   })
 
-  it('makes ReQurv the default theme for a profile that never chose one', async () => {
+  it('makes ReQurv One the default theme for a profile that never chose one', async () => {
     const { DEFAULT_SKIN_NAME, skinPref } = await loadThemes('reagent')
 
     expect(DEFAULT_SKIN_NAME).toBe('requrv')
     expect(skinPref.resolve('default')).toBe('requrv')
   })
 
-  it('keeps the theme a user picked over the ReQurv default', async () => {
+  it('keeps the theme a user picked over the ReQurv One default', async () => {
     const { skinPref } = await loadThemes('reagent')
 
     skinPref.assign('default', 'nous')
@@ -77,7 +77,7 @@ describe('ReAgent theme (HERMES_DISTRIBUTION=reagent)', () => {
     const { BUILTIN_THEMES } = await loadThemes('reagent')
     const { fontSans, fontUrl } = BUILTIN_THEMES.requrv.typography ?? {}
 
-    expect(fontSans).toMatch(/^"Syne"/)
+    expect(fontSans).toMatch(/^"Manrope"/)
     expect(fontUrl).toBeDefined()
     expect(fontUrl).not.toMatch(/^[a-z]+:\/\//i)
 
@@ -88,7 +88,7 @@ describe('ReAgent theme (HERMES_DISTRIBUTION=reagent)', () => {
 })
 
 describe('upstream Hermes (no distribution)', () => {
-  it('registers no ReQurv theme', async () => {
+  it('registers no ReQurv One theme', async () => {
     const { BUILTIN_THEMES, resolveTheme } = await loadThemes(null)
 
     expect(BUILTIN_THEMES.requrv).toBeUndefined()

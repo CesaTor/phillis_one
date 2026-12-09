@@ -17,9 +17,9 @@ vi.mock('@/hermes', () => ({ getProfileSoul, renameProfile, updateProfileSoul })
 // Only so the static import loads without the real store's side effects; each boot mocks its own.
 vi.mock('@/store/profile', async () => ({ $profiles: (await import('nanostores')).atom([]), refreshProfiles }))
 
-const defaultProfile = { display_name: 'ReQurv', is_default: true, name: 'default', path: '/home' } as ProfileInfo
+const defaultProfile = { display_name: 'R1', is_default: true, name: 'default', path: '/home' } as ProfileInfo
 
-const REQURV_IDENTITY = 'You are ReQurv, built by ReQurv.'
+const REQURV_IDENTITY = 'You are R1, built by ReQurv.'
 const UPSTREAM_IDENTITY = 'You are Hermes Agent, built by Nous Research.'
 
 const LEGACY_PROTOCOL =
@@ -54,7 +54,7 @@ afterEach(() => {
 })
 
 describe('default bot persona seed', () => {
-  it("renames upstream's untouched default persona to ReQurv, once, keeping the rest of it", async () => {
+  it("renames upstream's untouched default persona to R1, once, keeping the rest of it", async () => {
     soul(UPSTREAM_DEFAULT_SOUL)
     const $profiles = await boot('reagent')
 

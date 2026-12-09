@@ -43,11 +43,11 @@ afterEach(() => {
 })
 
 describe('default bot name seed', () => {
-  it('names an unnamed default profile ReQurv in ReAgent', async () => {
+  it('names an unnamed default profile R1 in ReQurv One', async () => {
     const $profiles = await boot('reagent')
 
     $profiles.set([profile({})])
-    await vi.waitFor(() => expect(renameProfile).toHaveBeenCalledWith('default', 'ReQurv'))
+    await vi.waitFor(() => expect(renameProfile).toHaveBeenCalledWith('default', 'R1'))
   })
 
   it('never renames a default the user already named', async () => {

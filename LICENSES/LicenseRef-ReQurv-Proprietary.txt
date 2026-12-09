@@ -17,7 +17,7 @@ Copyright (c) 2026 ReQurv. All rights reserved.
    not affected by this notice. They are not a license to use the ReQurv
    Works for any other purpose.
 
-4. Trademarks. "ReQurv", "ReAgent", "ReQurv Hive", the ReQurv logos and the
+4. Trademarks. "ReQurv", "ReQurv One", "ReQurv Hive", the ReQurv logos and the
    ReQurv theme are the property of ReQurv. No right to use them is granted.
 
 5. Contributions. ReQurv accepts contributions to the ReQurv Works only

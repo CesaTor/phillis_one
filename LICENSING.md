@@ -13,13 +13,13 @@ on the file**, not on the repository.
 
 Machine-readable and authoritative: [`REUSE.toml`](REUSE.toml). In short:
 
-- the ReAgent distribution layer: `apps/desktop/src/distribution/`
+- the ReQurv One distribution layer: `apps/desktop/src/distribution/`
 - the Hive provider plugin: `plugins/model-providers/requrv-hive/`
 - ReQurv brand assets: `apps/desktop/assets/reagent/` and the images in
   `apps/desktop/public/reagent/` (logo, mark, icons)
-- ReAgent-only files added next to Hermes code (home resolution, the default
+- ReQurv One-only files added next to Hermes code (home resolution, the default
   bot's handle, and their tests)
-- this documentation (`REAGENT.md`, `LICENSING.md`)
+- this documentation (`REQURV-ONE.md`, `LICENSING.md`)
 
 Anything the ReQurv team adds later (the department bot catalog, in
 particular) is a ReQurv Work unless a file or directory says otherwise.

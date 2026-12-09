@@ -80,6 +80,7 @@ import { INBOX_NAV_ITEM, inboxNavShown } from './inbox-nav-badge'
 import { useIaNavigationMetrics } from './use-ia-navigation-metrics'
 import { useSimplifiedPluginPages } from './use-simplified-plugin-pages'
 import { brandText } from '@/distribution/branding'
+import { distributionMark } from '@/distribution'
 
 interface SimplifiedGlobalNavProps {
   onNavigate: (item: SidebarNavItem) => void
@@ -238,7 +239,12 @@ function GlobalNavWingBadge({
   onToggle: () => void
 }) {
   const { t } = useI18n()
-  const glyph = (
+  // A distribution supplies its own mark: the rail badge is the product's badge,
+  // not upstream's wing. Upstream keeps its masked SVG glyph.
+  const mark = distributionMark()
+  const glyph = mark ? (
+    <img alt="" aria-hidden className="portal-nav-wing-mark" draggable={false} src={`${import.meta.env.BASE_URL}${mark}`} />
+  ) : (
     <span
       aria-hidden
       className="portal-nav-wing-glyph"
@@ -251,7 +257,12 @@ function GlobalNavWingBadge({
 
   if (compact) {
     return (
-      <span aria-hidden className="portal-nav-wing-badge" data-slot="global-nav-badge">
+      <span
+        aria-hidden
+        className="portal-nav-wing-badge"
+        data-slot="global-nav-badge"
+        {...(mark ? { 'data-distribution-mark': '' } : {})}
+      >
         {glyph}
       </span>
     )
@@ -265,6 +276,7 @@ function GlobalNavWingBadge({
         aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         className="portal-nav-wing-badge"
         data-slot="global-nav-badge"
+        {...(mark ? { 'data-distribution-mark': '' } : {})}
         onClick={onToggle}
         type="button"
       >

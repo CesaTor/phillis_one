@@ -28,7 +28,7 @@ if (!['', 'light', 'bundled', 'store'].includes(variant)) {
 }
 
 // HERMES_DISTRIBUTION is the product, orthogonal to the variant (the payload
-// shape): `reagent` is ReQurv's distribution — its own name, app identity and
+// shape): `reagent` is ReQurv One's distribution — its own name, app identity and
 // state, and no Nous release feed. The renderer reads the same variable
 // (src/distribution) to curate its surface.
 const distribution = process.env.HERMES_DISTRIBUTION || ''
@@ -45,7 +45,7 @@ const reagent = distribution === 'reagent'
 const store = variant === 'store'
 const light = variant === 'light'
 const name = reagent
-  ? { display: 'ReAgent', kebab: 'reagent', pascal: 'ReAgent' }
+  ? { display: 'ReQurv One', kebab: 'requrv-one', pascal: 'ReQurvOne' }
   : variants[store ? 'bundled' : (variant || '')]
 
 // The electron-updater feed channel this build PUBLISHES to. A canary
@@ -72,9 +72,9 @@ const displayName = buildCommit
 
 const kebabSuffix = buildCommit ? `-${buildCommit}` : canary ? '-canary' : ''
 const pascalSuffix = buildCommit ? `Commit${buildCommit}` : canary ? 'Canary' : ''
-const cliName = `${reagent ? 'reagent' : light ? 'hermes-light' : 'hermes'}${kebabSuffix}`
+const cliName = `${reagent ? 'requrv-one' : light ? 'hermes-light' : 'hermes'}${kebabSuffix}`
 if (reagent && store) {
-  throw new Error('ReAgent has no Store identity yet')
+  throw new Error('ReQurv One has no Store identity yet')
 }
 // A canary builds the Store package too (the canary runs every stable lane), but only stable
 // releases ever submit one: canary publication never reaches the Store job.
@@ -90,7 +90,7 @@ const identity = {
   light,
   displayName,
   appId: `${reagent ? 'ai.requrv' : 'com.nousresearch'}.${name.kebab}${kebabSuffix}`,
-  // Store, commit and ReAgent builds do not publish a release feed.
+  // Store, commit and ReQurv One builds do not publish a release feed.
   channel: store || buildCommit || reagent ? null : light ? (canary ? 'light-canary' : 'light') : (canary ? 'canary' : 'latest'),
   appNamePascal: `${name.pascal}${pascalSuffix}`,
   artifactNamePascal: name.pascal,
@@ -101,8 +101,8 @@ const identity = {
   // Windows exe version-info strings; null keeps upstream's (set-exe-identity.mjs).
   exeVersionStrings: reagent
     ? {
-        ProductName: 'ReAgent',
-        FileDescription: 'ReAgent',
+        ProductName: 'ReQurv One',
+        FileDescription: 'ReQurv One',
         CompanyName: 'ReQurv',
         LegalCopyright: 'Copyright (c) 2026 ReQurv'
       }
@@ -111,12 +111,12 @@ const identity = {
   // relative to apps/desktop; null `description`/`copyright` keep upstream's (package.json / default).
   packaging: reagent
     ? {
-        dmgTitle: 'ReAgent Installer',
+        dmgTitle: 'ReQurv One Installer',
         dmgBackground: 'packaging/reagent/dmg-background.tiff',
         dmgVolumeIcon: 'packaging/reagent/dmg-volume.icns',
         appxDir: 'assets/reagent/appx',
         publisherDisplayName: 'ReQurv',
-        description: 'ReAgent by ReQurv: a personal AI agent that runs on your own machine.',
+        description: 'ReQurv One by ReQurv: a personal AI agent that runs on your own machine.',
         copyright: 'Copyright (c) 2026 ReQurv'
       }
     : {
@@ -128,9 +128,9 @@ const identity = {
         description: null,
         copyright: null
       },
-  // ReAgent keeps its own state (~/.reagent): it must never share config,
+  // ReQurv One keeps its own state (~/.requrv-one): it must never share config,
   // memories, sessions or the gateway with a Hermes install on the machine.
-  hermesHomeName: reagent ? 'reagent' : 'hermes',
+  hermesHomeName: reagent ? 'requrv-one' : 'hermes',
   // Exported as HERMES_DISTRIBUTION to every child the app spawns, so the backend speaks as this product.
   distribution: reagent ? 'reagent' : null,
   ...(store

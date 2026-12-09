@@ -43,11 +43,11 @@ async function stampedWith(identity) {
   }
 }
 
-test("ReAgent's exe gets ReAgent's icon and version strings, not Hermes's", async () => {
+test("ReQurv One's exe gets ReQurv One's icon and version strings, not Hermes's", async () => {
   const { options, root } = await stampedWith(identityFor('reagent'))
 
   assert.equal(options.icon, path.join(root, 'assets/reagent', 'icon.ico'))
-  assert.equal(options['version-string'].ProductName, 'ReAgent')
+  assert.equal(options['version-string'].ProductName, 'ReQurv One')
   assert.equal(options['version-string'].CompanyName, 'ReQurv')
 })
 

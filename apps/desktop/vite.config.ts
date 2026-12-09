@@ -29,7 +29,7 @@ function distributionTouchIcon() {
         return reagent
           ? html
               .replace(/(href=")(?:\.\/|\/)?apple-touch-icon\.png"/g, '$1reagent/apple-touch-icon.png"')
-              .replace(/<title>[^<]*Hermes[^<]*<\/title>/, '<title>ReAgent</title>')
+              .replace(/<title>[^<]*Hermes[^<]*<\/title>/, '<title>ReQurv One</title>')
           : html
       }
     }

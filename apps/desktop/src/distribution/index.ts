@@ -20,6 +20,8 @@ interface DistributionIdentity {
   defaultBotName: string
   /** The theme a profile paints until it picks one (`DEFAULT_SKIN_NAME`). */
   defaultTheme: string
+  /** In-app mark (badge, avatars): the product's own artwork. */
+  mark: null | string
   /** Full logo shown where upstream letters its wordmark (empty chat). */
   logo: null | string
   /** Upstream URLs this distribution answers itself (release notes, docs). */
@@ -34,10 +36,11 @@ const REAGENT: DistributionIdentity = {
     'nous-girl-dark.png': 'reagent/mark.png',
     'apple-touch-icon.png': 'reagent/apple-touch-icon.png'
   },
-  defaultBotHandle: 'requrv',
-  defaultBotName: 'ReQurv',
+  defaultBotHandle: 'r1',
+  defaultBotName: 'R1',
   defaultTheme: 'requrv',
-  logo: 'reagent/logo-dark.webp',
+  mark: 'reagent/mark.png',
+  logo: 'reagent/logo.png',
   links: {
     // ReAgent ships from its fork's branch, not tagged releases: its commits are its notes.
     'https://github.com/NousResearch/hermes-agent/releases': 'https://github.com/CesaTor/phillis_one/commits/reagent'
@@ -61,6 +64,11 @@ export function distributionAsset(path: string): string {
 /** The full logo; null where upstream's lettering stays. */
 export function distributionLogo(): null | string {
   return identity()?.logo ?? null
+}
+
+/** The in-app mark (rail badge, brand badge); null keeps upstream's artwork. */
+export function distributionMark(): null | string {
+  return identity()?.mark ?? null
 }
 
 /** `url`, or the page this distribution puts in its place. */

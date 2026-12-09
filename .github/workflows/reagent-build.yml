@@ -1,10 +1,10 @@
-name: ReAgent build
+name: ReQurv One build
 
-# Builds ReAgent development installers on GitHub-hosted runners. No cloud storage,
+# Builds ReQurv One development installers on GitHub-hosted runners. No cloud storage,
 # no signing secrets: the only credential is the workflow's own read-only token.
 #
-#   macOS arm64  (macos-15)        ReAgent-<version>-mac-arm64.dmg
-#   macOS x64    (macos-15-intel)  ReAgent-<version>-mac-x64.dmg
+#   macOS arm64  (macos-15)        ReQurv One-<version>-mac-arm64.dmg
+#   macOS x64    (macos-15-intel)  ReQurv One-<version>-mac-x64.dmg
 #   Windows x64  (windows-2025)    sideload MSIX + bundled portable ZIP
 #
 # Each leg runs the same script a developer runs locally (scripts/build-bundle.sh,
@@ -18,24 +18,24 @@ name: ReAgent build
 #     package certificate. The portable ZIP can be extracted and launched directly.
 #
 # Release builds are the product identity: a run with a release tag builds HEAD through
-# Hermes's version-tag path (build-bundle --tag vX.Y.Z), so the app is plain "ReAgent"
-# (appId ai.requrv.reagent, version X.Y.Z, MSIX ReQurv.ReAgent) and still has no
+# Hermes's version-tag path (build-bundle --tag vX.Y.Z), so the app is plain "ReQurv One"
+# (appId ai.requrv.reagent, version X.Y.Z, MSIX ReQurv.ReQurv One) and still has no
 # update feed. Nothing is pushed: the script makes a local claim tag and deletes it.
 #
 # Commit builds are not the final product identity. The driver names a build of a
-# bare commit "ReAgent <sha7>" (apps/desktop/product-identity.cjs: buildCommit):
+# bare commit "ReQurv One <sha7>" (apps/desktop/product-identity.cjs: buildCommit):
 # its own app id, MSIX family and CLI name, so it installs side by side with
-# ReAgent and with other commit builds, and it has no update feed.
+# ReQurv One and with other commit builds, and it has no update feed.
 #
 # Trigger:
 #   git tag reagent-build-N && git push origin reagent-build-N
-# or Actions > ReAgent build > Run workflow (optional ref: branch, tag or full SHA;
+# or Actions > ReQurv One build > Run workflow (optional ref: branch, tag or full SHA;
 # empty builds the branch the run was started from). Manual target choices are
 # all (default), macos-arm64-windows-x64, macos-arm64, and windows-x64.
 #
-# Release build (clean ReAgent identity):
+# Release build (clean ReQurv One identity):
 #   git tag reagent-v0.1.0 && git push origin reagent-v0.1.0
-# or Actions > ReAgent build > Run workflow with release_tag = v0.1.0.
+# or Actions > ReQurv One build > Run workflow with release_tag = v0.1.0.
 # The release tag is vX.Y.Z (no canary form). It need not exist as a git tag and need not
 # match pyproject.toml's version (the app version comes from the tag).
 #
@@ -55,7 +55,7 @@ on:
         default: ''
         type: string
       release_tag:
-        description: Release tag vX.Y.Z to build as the clean ReAgent identity (empty = a commit build, unless a reagent-v* tag started this run)
+        description: Release tag vX.Y.Z to build as the clean ReQurv One identity (empty = a commit build, unless a reagent-v* tag started this run)
         required: false
         default: ''
         type: string
@@ -103,7 +103,7 @@ jobs:
         shell: bash
         run: sudo mdutil -a -i off || true
 
-      # ReAgent's macOS icon is the finished .icns in assets/reagent (electron-builder's
+      # ReQurv One's macOS icon is the finished .icns in assets/reagent (electron-builder's
       # `mac.icon` is that file for a distribution), so this build needs no actool and
       # no Icon Composer package: any runner image's Xcode is fine.
 
@@ -367,7 +367,7 @@ jobs:
           foreach ($required in @((Join-Path $unpacked 'resources\app.asar'), (Join-Path $payload 'manifest.json'))) {
             if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "Bundled portable input is missing: $required" }
           }
-          $zipPath = Join-Path $release 'ReAgent-portable-win-x64.zip'
+          $zipPath = Join-Path $release 'ReQurv One-portable-win-x64.zip'
           @'
           import json
           import os
@@ -379,9 +379,9 @@ jobs:
 
           source = pathlib.Path(sys.argv[1])
           archive = pathlib.Path(sys.argv[2])
-          apps = list(source.glob("ReAgent.exe")) + list(source.glob("reagent-*.exe"))
+          apps = list(source.glob("ReQurv One.exe")) + list(source.glob("reagent-*.exe"))
           if len(apps) != 1:
-              raise SystemExit(f"Expected one ReAgent executable, found {apps}")
+              raise SystemExit(f"Expected one ReQurv One executable, found {apps}")
           payload = source / "resources" / "agent-payload"
           manifest = json.loads((payload / "manifest.json").read_text(encoding="utf-8"))
           launcher = (payload / manifest["runtime"]["commands"]["hermes"]).resolve()
@@ -472,7 +472,7 @@ jobs:
           RESULT_WINDOWS: ${{ needs.windows.result }}
         run: |
           {
-            echo "## ReAgent build"
+            echo "## ReQurv One build"
             echo
             echo "Unsigned packages, kept 14 days: [run page]($RUN_URL). macOS: right-click Open, or \`xattr -dr com.apple.quarantine\`. Windows: use the portable ZIP, or sign the MSIX with a trusted matching certificate."
             echo

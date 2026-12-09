@@ -1742,3 +1742,12 @@
   [data-slot='composer-surface'] {
   --composer-input-max-height: var(--composer-input-max-height-tight);
 }
+
+/* A distribution with ONE brand signal paints the composer's spectrum edge (and the
+   voice glow it feeds) in that signal alone — the Figma spectrum is upstream's artwork.
+   `data-custom-skin` marks a palette that is not the Portal skin, so upstream keeps its
+   own spectrum untouched. */
+:root[data-shell='portal'][data-custom-skin] .portal-composer-edge,
+:root[data-shell='portal'][data-custom-skin] [data-portal-composer] .portal-voice-glow {
+  background: linear-gradient(to right, var(--theme-primary), var(--theme-ring));
+}

@@ -3,12 +3,12 @@
 # upstream (see LICENSING.md). Annotating by path avoids editing any file
 # header, so upstream syncs never conflict with it.
 version = 1
-SPDX-PackageName = "ReAgent"
+SPDX-PackageName = "ReQurv One"
 SPDX-PackageDownloadLocation = "https://github.com/CesaTor/phillis_one"
 
 [[annotations]]
 path = [
-  "REAGENT.md",
+  "REQURV-ONE.md",
   ".github/workflows/reagent-build.yml",
   "LICENSING.md",
   "apps/desktop/src/distribution/**",

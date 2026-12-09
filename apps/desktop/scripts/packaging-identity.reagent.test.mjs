@@ -38,7 +38,7 @@ describe('ReAgent installer packaging', () => {
   const reagent = resolvedConfig('reagent')
 
   test('the DMG window is titled, drawn and iconned as ReAgent, never as Hermes or Nous', () => {
-    assert.equal(reagent.dmg.title, 'ReAgent Installer')
+    assert.equal(reagent.dmg.title, 'ReQurv One Installer')
     assert.equal(reagent.dmg.background, 'packaging/reagent/dmg-background.tiff')
     assert.equal(reagent.dmg.icon, 'packaging/reagent/dmg-volume.icns')
     for (const file of [reagent.dmg.background, reagent.dmg.icon]) {
@@ -60,8 +60,8 @@ describe('ReAgent installer packaging', () => {
 
   test('the store listing names ReQurv as publisher, with its own description and copyright', () => {
     assert.equal(reagent.msix.publisherDisplayName, 'ReQurv')
-    assert.equal(reagent.msix.displayName, 'ReAgent')
-    assert.match(reagent.description, /ReAgent/)
+    assert.equal(reagent.msix.displayName, 'ReQurv One')
+    assert.match(reagent.description, /ReQurv One/)
     assert.equal(reagent.copyright, 'Copyright (c) 2026 ReQurv')
     for (const text of [reagent.msix.publisherDisplayName, reagent.description, reagent.copyright, reagent.dmg.title]) {
       assert.doesNotMatch(text, /hermes|nous/i)

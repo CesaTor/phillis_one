@@ -382,6 +382,20 @@ html[data-hermes-desktop-host='browser']:root[data-shell='portal'] [data-slot='g
   transform-origin: center;
 }
 
+:root[data-shell='portal'] .portal-nav-wing-badge[data-distribution-mark] {
+  /* A distribution's own artwork is the badge: no brand fill, no masked glyph. */
+  background-color: transparent;
+  color: inherit;
+}
+
+:root[data-shell='portal'] .portal-nav-wing-mark {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
 :root[data-shell='portal'] .portal-nav-brand {
   min-width: 0;
   flex: 1 1 0;
