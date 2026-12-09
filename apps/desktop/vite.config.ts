@@ -14,6 +14,24 @@ function compilerPreset() {
   return preset
 }
 
+/** A distribution's favicon/apple-touch-icon: index.html is upstream's hottest markup, so the
+ *  swap happens at build time here instead of in the file. `.png` hrefs become the product's own
+ *  180px artwork under public/reagent. */
+function distributionTouchIcon() {
+  const reagent = process.env.HERMES_DISTRIBUTION === 'reagent'
+
+  return {
+    name: 'distribution-touch-icon',
+    transformIndexHtml: {
+      // After Vite's own base rewrite, so the href is whatever form `base` produced.
+      order: 'post' as const,
+      handler(html: string) {
+        return reagent ? html.replace(/(href=")(?:\.\/|\/)?apple-touch-icon\.png"/g, '$1reagent/apple-touch-icon.png"') : html
+      }
+    }
+  }
+}
+
 /** The production renderer build memoizes this pass on disk (scripts/compiler-cache.mjs); the
  *  lockfile and this config (the preset and its filter) pin the toolchain it keys on. The
  *  cache lives under node_modules: ignored, and outside every freshness hash. */
@@ -139,7 +157,7 @@ export default defineConfig(({ command }) => ({
   base: './',
   // HERMES_DISTRIBUTION picks the product (src/distribution); VITE_ stays Vite's default.
   envPrefix: ['VITE_', 'HERMES_DISTRIBUTION'],
-  plugins: [react(), cachedCompilerPass(command), tailwindcss(), emojibaseAssets()],
+  plugins: [react(), cachedCompilerPass(command), tailwindcss(), emojibaseAssets(), distributionTouchIcon()],
   css: {
     // Pin an explicit (empty) PostCSS config. Tailwind is handled entirely by
     // `@tailwindcss/vite`, so the renderer needs no PostCSS plugins — and

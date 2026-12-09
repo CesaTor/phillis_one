@@ -29,7 +29,11 @@ interface DistributionIdentity {
 }
 
 const REAGENT: DistributionIdentity = {
-  assets: { 'nous-girl.png': 'reagent/mark.png', 'nous-girl-dark.png': 'reagent/mark.png' },
+  assets: {
+    'nous-girl.png': 'reagent/mark.png',
+    'nous-girl-dark.png': 'reagent/mark.png',
+    'apple-touch-icon.png': 'reagent/apple-touch-icon.png'
+  },
   defaultBotHandle: 'requrv',
   defaultBotName: 'ReQurv',
   defaultTheme: 'requrv',
