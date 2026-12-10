@@ -71,7 +71,10 @@ const REAGENT: DistributionIdentity = {
   // No ReQurv account, plan or billing lives in this app: the portal owns them.
   hiddenSettings: new Set(['billing', 'usage', 'config:advanced', 'advanced']),
   // One provider, one key: the destination is the key, not a provider catalog.
-  settingsLabels: { providers: 'Hive Keys' },
+  settingsLabels: {
+    providers: 'Hive Keys',
+    providersDescription: 'The ReQurv Hive key this agent uses to reach models.'
+  },
   // Without plans, usage or an Advanced page, these two groups hold only chats and help.
   settingsSections: {
     account: { title: 'Your data', description: 'Your past chats, and where new ones start.' },
@@ -118,6 +121,11 @@ export function onlyProviders(): null | ReadonlyArray<string> {
   return identity()?.onlyProviders ?? null
 }
 
+/** Provider slug → the env var its key is pasted into (empty for upstream). */
+export function providerEnvKeys(): Readonly<Record<string, string>> {
+  return identity()?.providerEnvKeys ?? {}
+}
+
 /** Whether a pasted-key provider (by the env var the key is stored in) is offered. */
 export function apiKeyOptionAllowed(envKey: string): boolean {
   const id = identity()
@@ -142,6 +150,11 @@ export function hostedConnectorsAllowed(): boolean {
 /** Whether telemetry exists at all in this product. */
 export function metricsAllowed(): boolean {
   return identity()?.metrics ?? true
+}
+
+/** The empty-state sentence for the key list: upstream's providers, this product's one key. */
+export function providerKeysEmpty(fallback: string): string {
+  return identity()?.onlyProviders ? 'No ReQurv Hive key yet.' : fallback
 }
 
 /** A Settings home section's own title and description, or ``null`` upstream. */

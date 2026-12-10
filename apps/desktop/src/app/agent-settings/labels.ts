@@ -3,6 +3,8 @@ import type { Translations } from '@/i18n'
 import { agentSettingsCopy } from './copy'
 import { agentSettingsEditorCopy } from './settings-copy'
 import type { AgentSettingsSection } from './settings-routes'
+import { brandTranslations } from '@/distribution/branding'
+import { settingsLabel } from '@/distribution'
 
 export type AgentSettingsLabels = Record<
   AgentSettingsSection | 'agent' | 'behavior' | 'capabilities' | 'access' | 'runtime',
@@ -11,8 +13,10 @@ export type AgentSettingsLabels = Record<
 
 /** The section and group names the agent settings menu and page headings share. */
 export function agentSettingsLabels(t: Translations, locale: string): AgentSettingsLabels {
-  const c = agentSettingsEditorCopy(locale)
-  const a = agentSettingsCopy(locale)
+  // The product's names over the locale's copy (this module reads the raw maps, not the hook), and
+  // its own name for the provider destination.
+  const c = brandTranslations(agentSettingsEditorCopy(locale))
+  const a = brandTranslations(agentSettingsCopy(locale))
 
   return {
     agent: t.sidebar.filter.profile,
@@ -33,7 +37,7 @@ export function agentSettingsLabels(t: Translations, locale: string): AgentSetti
     schedules: t.cron.title,
     safety: c.safety,
     browser: c.browser,
-    providers: c.providers,
+    providers: settingsLabel('providers', c.providers),
     workspace: t.settings.sections.workspace,
     limits: c.limits,
     'tools-advanced': a.tools

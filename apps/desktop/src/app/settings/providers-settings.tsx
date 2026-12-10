@@ -50,7 +50,7 @@ import {
 import { useSettingsPagesCopy } from './settings-pages-copy'
 import { SettingsSubviewTabs } from './settings-subview-tabs'
 import { useDeepLinkHighlight } from './use-deep-link-highlight'
-import { providerAllowed } from '@/distribution'
+import { apiKeyOptionAllowed, onlyProviders, providerAllowed, providerEnvKeys, providerKeysEmpty } from '@/distribution'
 
 type RemoveMode = 'disconnect' | 'sign_out'
 
@@ -92,8 +92,26 @@ const providerKeyElementId = (name: string) => `provider-key-${name.replace(/\W+
 
 function buildProviderKeyGroups(vars: Record<string, EnvVarInfo>): ProviderKeyGroup[] {
   const buckets = new Map<string, [string, EnvVarInfo][]>()
+  // A distribution that ships ONE provider adds that provider's key here: it is a plugin provider,
+  // so the backend's env catalog never lists it as a vendor row.
+  const catalog = { ...vars }
 
-  for (const [key, info] of Object.entries(vars)) {
+  for (const [slug, envKey] of Object.entries(providerEnvKeys())) {
+    if (providerAllowed(slug) && !Object.hasOwn(catalog, envKey) && onlyProviders()) {
+      catalog[envKey] = {
+        advanced: false,
+        category: 'provider',
+        description: 'Your ReQurv Hive key.',
+        is_password: true,
+        is_set: false,
+        provider: slug,
+        provider_label: 'ReQurv Hive',
+        url: 'https://hive.requrv.ai/'
+      } as EnvVarInfo
+    }
+  }
+
+  for (const [key, info] of Object.entries(catalog)) {
     if (info.category !== 'provider') {
       continue
     }
@@ -159,7 +177,11 @@ function buildProviderKeyGroups(vars: Record<string, EnvVarInfo>): ProviderKeyGr
     })
   }
 
-  return groups.sort((a, b) => a.priority - b.priority || a.name.localeCompare(b.name))
+  // A product that ships ONE provider offers that provider's key and nothing else: the backend's
+  // env catalog carries every vendor, so the list is filtered where it is built (both call sites).
+  return groups
+    .filter(group => apiKeyOptionAllowed(group.primary[0]))
+    .sort((a, b) => a.priority - b.priority || a.name.localeCompare(b.name))
 }
 
 // Deliberately a near-1:1 replica of the first-run onboarding picker
@@ -638,7 +660,7 @@ function NoProviderKeys() {
 
   return (
     <div className="grid min-h-32 place-items-center px-4 py-8 text-center text-[length:var(--conversation-caption-font-size)] text-muted-foreground">
-      {t.settings.providers.noProviderKeys}
+      {providerKeysEmpty(t.settings.providers.noProviderKeys)}
     </div>
   )
 }
@@ -971,7 +993,10 @@ export function ProvidersSettings({
       <SettingsContent>
         {viewTabs}
         <SettingsProfileScope className="mb-5" />
-        <LocalEndpointRow onOpen={reason => startManualLocalEndpoint(reason, requestScope)} />
+        {/* Another provider by another name: not offered where the product ships one. */}
+        {onlyProviders() ? null : (
+          <LocalEndpointRow onOpen={reason => startManualLocalEndpoint(reason, requestScope)} />
+        )}
         {keyGroups.length > 0 ? (
           <div className="grid gap-3">
             <SearchField
@@ -1102,7 +1127,7 @@ function RedesignProviderKeys({
       <SettingsProfileScope className="mb-5" />
       <SettingsOverview>
         <SettingsCard className="provider-keys-card">
-          {set.length === 0 && <SettingsEmptyRow title={t.settings.providers.noProviderKeys} />}
+          {set.length === 0 && <SettingsEmptyRow title={providerKeysEmpty(t.settings.providers.noProviderKeys)} />}
           {rows(set)}
           <SettingsAddRow aria-expanded={showOthers} onClick={() => setAdding(!showOthers)}>
             {pages.providers.addKey}
@@ -1119,7 +1144,7 @@ function RedesignProviderKeys({
               value={query}
             />
             <SettingsCard className="provider-keys-card">
-              <LocalEndpointRow onOpen={onLocalEndpoint} />
+              {onlyProviders() ? null : <LocalEndpointRow onOpen={onLocalEndpoint} />}
               {others.length > 0 ? rows(others) : <SettingsEmptyRow title={t.settings.providers.noKeysMatch} />}
             </SettingsCard>
           </div>

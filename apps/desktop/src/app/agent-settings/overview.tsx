@@ -62,6 +62,7 @@ import { agentOverviewQueries } from './overview-queries'
 import { useAgentSettingsEditorCopy } from './settings-copy'
 import { agentCapabilityCounts } from './settings-counts'
 import { agentConnectionsHref, agentSettingsFullHref } from './settings-routes'
+import { settingsLabel } from '@/distribution'
 
 interface AgentOverviewProps {
   onClose: () => void
@@ -336,7 +337,7 @@ export function AgentOverview({ onClose, onOpenChat, owner, profile }: AgentOver
               value: copy.usageValue(compactNumber(tokenUsage))
             })}
           {row(copy.providers, {
-            description: copy.providersDescription,
+            description: settingsLabel('providersDescription', copy.providersDescription),
             onClick: () => navigate(agentPageHref(owner, { kind: 'legacy', section: 'providers' }))
           })}
         </Section>

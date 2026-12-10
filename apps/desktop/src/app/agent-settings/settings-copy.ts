@@ -2,6 +2,8 @@ import { isBundledLocale, useI18n } from '@/i18n'
 import type { BundledLocale } from '@/i18n/types'
 
 import type { AgentSettingsSection } from './settings-routes'
+import { settingsLabel } from '@/distribution'
+import { brandTranslations } from '@/distribution/branding'
 
 export interface EditorCopy {
   general: string
@@ -562,5 +564,15 @@ export const agentSettingsEditorCopy = (locale: string) => {
 export function useAgentSettingsEditorCopy() {
   const { locale } = useI18n()
 
-  return agentSettingsEditorCopy(locale)
+  // One provider, one key: the destination is named after the key, not a catalog of providers.
+  const copy = brandTranslations(agentSettingsEditorCopy(locale))
+
+  return {
+    ...copy,
+    providers: settingsLabel('providers', copy.providers),
+    descriptions: {
+      ...copy.descriptions,
+      providers: settingsLabel('providersDescription', copy.descriptions.providers)
+    }
+  }
 }
