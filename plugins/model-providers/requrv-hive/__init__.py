@@ -15,7 +15,12 @@ logger = logging.getLogger(__name__)
 # Levels a model's `reasoning_effort` accepts, where it is narrower than the
 # OpenAI-compatible set. ReAgent's desktop pins the same list for its pickers
 # (apps/desktop/src/distribution); this side is what reaches the wire.
-_MODEL_EFFORTS: dict[str, tuple[str, ...]] = {"requrv-small-3.8": ("low", "medium", "xhigh")}
+# Measured against the live API: a level a model does not accept comes back as an upstream 400/500
+# (giano: "unsupported Qwen4 reasoning_effort medium"; small-3.8: a chat-template error on high).
+_MODEL_EFFORTS: dict[str, tuple[str, ...]] = {
+    "requrv-small-3.8": ("low", "medium", "xhigh"),
+    "requrv-giano": ("low", "high", "xhigh"),
+}
 
 # ReQurv One offers ReQurv's own models, not everything an organization's key can reach: Hive is a
 # network and routes third-party models too (z-ai/glm-*, meta/llama-*, mistral-*…). The catalog is
@@ -126,7 +131,8 @@ class _ReQurvHiveProfile(ProviderProfile):
         clamping it would silently turn thinking back on at ``low``.
         """
         effort = requested_effort(reasoning_config)
-        if effort is None or effort == "none":
+        # "off" is not a level these models accept on the wire (they take none/…); both mean omit.
+        if effort is None or effort in ("none", "off"):
             return {}, {}
         supported = _MODEL_EFFORTS.get((model or "").strip(), OPENAI_COMPAT_WIRE_EFFORTS)
         clamped = clamp_effort(effort, supported)
@@ -146,7 +152,10 @@ requrv_hive = _ReQurvHiveProfile(
     # of truth; this is the standard deployment's model, offered when the live
     # list is unreachable and declared here because /v1/models carries no window.
     fallback_models=("requrv-small-3.8",),
-    model_capabilities={"requrv-small-3.8": {"context_window": 262_144}},
+    model_capabilities={
+        "requrv-small-3.8": {"context_window": 262_144, "reasoning_efforts": ["low", "medium", "xhigh"]},
+        "requrv-giano": {"context_window": 262_144, "reasoning_efforts": ["low", "high", "xhigh"]},
+    },
 )
 
 register_provider(requrv_hive)

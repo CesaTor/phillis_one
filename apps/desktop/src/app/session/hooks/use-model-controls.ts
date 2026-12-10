@@ -397,11 +397,13 @@ export function useModelControls({
           return
         }
 
-        if (typeof result.model === 'string') {
+        // An empty answer is not an answer: painting it would leave a fresh draft's pill on its
+        // "resolving" spinner until something else repaints it, which on a draft may never come.
+        if (typeof result.model === 'string' && result.model.trim()) {
           setCurrentModel(result.model)
         }
 
-        if (typeof result.provider === 'string') {
+        if (typeof result.provider === 'string' && result.provider.trim()) {
           setCurrentProvider(result.provider)
         }
 
