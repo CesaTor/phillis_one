@@ -1684,9 +1684,14 @@ def resolve_provider(
             return "bedrock"
     except ImportError:
         pass  # boto3 not installed
+    # A distribution names itself and its own payload CLI in the fix-it line: the user reads the
+    # product's name, not the fork's ancestry.
+    from agent import distribution_identity as _dist
+    _product = _dist.product_name("Hermes")
+    _cli = _dist.product_cli("hermes")
     raise AuthError(no_provider_message_for_profile() or (
-        "Hermes is not connected to any AI provider yet. Run `hermes model` to pick one, type `/login` in chat, "
-        f"or add a key with `hermes auth add <provider>`. (Advanced: put an API key such as OPENROUTER_API_KEY in "
+        f"{_product} is not connected to any AI provider yet. Run `{_cli} model` to pick one, type `/login` in chat, "
+        f"or add a key with `{_cli} auth add <provider>`. (Advanced: put an API key such as OPENROUTER_API_KEY in "
         f"{display_hermes_home()}/.env.)"),
         code="no_provider_configured")
 

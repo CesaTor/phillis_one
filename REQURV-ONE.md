@@ -26,6 +26,8 @@ below is keyed on that one variable and returns upstream's value when it is unse
 | Brand assets | `apps/desktop/assets/reagent/` (app icons, Windows appx, sources, generators), `apps/desktop/public/reagent/` (in-app mark, logo, fonts) | swapped in by `iconDir`, `distributionAsset`, `distributionLogo` |
 | Installer identity | `apps/desktop/electron-builder.config.cjs`, `scripts/{before-build,after-pack,set-exe-identity,gen-msix-manifest,run-electron-builder}.mjs` | DMG window/volume, MSIX logos and publisher, exe version strings, helper-app names |
 | ReQurv Hive provider | `plugins/model-providers/requrv-hive/` | OpenAI-compatible, `REQURV_HIVE_API_KEY`, `requrv-small-3.8` (256k) |
+| Provider picker | `src/distribution/index.ts` `hiddenProviders`, `src/components/onboarding/index.tsx` | upstream's own provider is filtered out, so a fresh ReQurv One install lands on the key form |
+| Product name in backend copy | `agent/distribution_identity.py` `product_name`/`product_cli`, `hermes_cli/auth.py` | the "no provider configured" message names ReQurv One and `requrv-one`, not Hermes |
 | Backend identity | `agent/distribution_identity.py` + hooks in `agent/system_prompt.py` | identity opening and self-help guidance say ReQurv One/ReQurv Hive; unset, byte-identical to upstream |
 | CI | `.github/workflows/reagent-build.yml` | unsigned macOS DMG and Windows MSIX/ZIP on GitHub runners |
 | Tests | `apps/desktop/src/distribution/*.test.ts`, `apps/desktop/electron/product-home.test.ts`, `apps/desktop/electron/app-icon.distribution.test.ts`, `apps/desktop/scripts/*.reagent.test.mjs` | identity contract tests |
@@ -137,6 +139,9 @@ pnpm -C apps/desktop vitest run --project ui src/distribution
 - **Remote-only paths keep upstream's home**: SSH control sockets (`ssh-connection.ts`,
   `~/.hermes/desktop-ssh`) and remote `~/.hermes` probes. UI copy that prints `~/.hermes` paths is
   not rebranded.
+- **No first-class ReQurv Hive card in the picker yet**: the picker now hides upstream's provider and
+  falls to the API-key form (where Hive's `REQURV_HIVE_API_KEY` can be pasted), but a dedicated
+  "ReQurv Hive" row with its own copy is still to build.
 - **Backend copy is partly upstream's**: bot profiles created later start from upstream's default
   SOUL (only the default bot's is seeded); the Codex transports and other literal "Hermes" mentions
   in prompts are untouched; backend-generated messages can still say Hermes.

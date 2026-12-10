@@ -71,6 +71,7 @@ export {
 
 import { $gateway, activeGatewayConnectionId } from '@/store/gateway'
 import { captureOnboardingScope, requestOnboardingGateway } from '@/store/onboarding-scope'
+import { providerAllowed } from '@/distribution'
 
 interface DesktopOnboardingOverlayProps {
   enabled: boolean
@@ -638,7 +639,12 @@ export function Picker({ ctx }: { ctx: OnboardingContext }) {
     setOnboardingMode('apikey')
   }
 
-  const ordered = useMemo(() => (providers ? sortProviders(providers) : []), [providers])
+  // A distribution decides which providers it offers; ReQurv One does not offer upstream's own
+  // service, so it never reaches the picker (and the key form takes over when nothing is left).
+  const ordered = useMemo(
+    () => (providers ? sortProviders(providers).filter(p => providerAllowed(p.id)) : []),
+    [providers]
+  )
   const hasOauth = ordered.length > 0
   const apiKeyOptions = useApiKeyCatalog(ctx.scope)
   const select = (p: OAuthProvider) => void startProviderOAuth(p, ctx)

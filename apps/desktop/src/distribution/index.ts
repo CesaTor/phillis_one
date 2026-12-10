@@ -26,6 +26,8 @@ interface DistributionIdentity {
   logo: null | string
   /** Upstream URLs this distribution answers itself (release notes, docs). */
   links: Readonly<Record<string, string>>
+  /** Provider slugs this product does not offer (upstream's own service). */
+  hiddenProviders: ReadonlySet<string>
   /** Built-in themes this distribution owns (`src/distribution/theme.ts`), by name. */
   themes: ReadonlySet<string>
 }
@@ -42,9 +44,11 @@ const REAGENT: DistributionIdentity = {
   mark: 'reagent/mark.png',
   logo: 'reagent/logo.png',
   links: {
-    // ReAgent ships from its fork's branch, not tagged releases: its commits are its notes.
+    // ReQurv One ships from its fork's branch, not tagged releases: its commits are its notes.
     'https://github.com/NousResearch/hermes-agent/releases': 'https://github.com/CesaTor/phillis_one/commits/reagent'
   },
+  // ReQurv One runs on ReQurv Hive: upstream's own service is not offered.
+  hiddenProviders: new Set(['nous']),
   themes: new Set(['requrv'])
 }
 
@@ -64,6 +68,11 @@ export function distributionAsset(path: string): string {
 /** The full logo; null where upstream's lettering stays. */
 export function distributionLogo(): null | string {
   return identity()?.logo ?? null
+}
+
+/** Whether this product offers a model provider (upstream's own service is not). */
+export function providerAllowed(slug: string): boolean {
+  return !(identity()?.hiddenProviders.has(slug) ?? false)
 }
 
 /** The in-app mark (rail badge, brand badge); null keeps upstream's artwork. */
