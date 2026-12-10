@@ -368,7 +368,8 @@ function AgentProviderSettings({
     <SettingsOverview>
       {productProviderSections().map(view => (
         <section className="agent-settings-group" id={`agent-providers-${view}`} key={view}>
-          <h3>{titles[view]}</h3>
+          {/* One provider: the page title already says Hive Keys, so the section heading repeats it. */}
+          {onlyProviders() ? null : <h3>{titles[view]}</h3>}
           {providers(view)}
         </section>
       ))}

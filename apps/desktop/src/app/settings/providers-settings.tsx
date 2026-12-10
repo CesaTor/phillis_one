@@ -1121,6 +1121,26 @@ function RedesignProviderKeys({
       </div>
     ))
 
+  // A product that ships ONE provider has one key to paste: no list, no "Add key", no search — the
+  // provider's own row, open, is the whole page.
+  const only = onlyProviders() ? keyGroups[0] : null
+
+  if (only) {
+    return (
+      <SettingsContent>
+        {header}
+        <SettingsProfileScope className="mb-5" />
+        <SettingsOverview>
+          <SettingsCard className="provider-keys-card">
+            <div className="scroll-mt-6" id={providerKeyElementId(only.name)} key={only.name}>
+              <ProviderKeyRows expanded group={only} onExpand={() => undefined} onToggle={() => undefined} rowProps={rowProps} />
+            </div>
+          </SettingsCard>
+        </SettingsOverview>
+      </SettingsContent>
+    )
+  }
+
   return (
     <SettingsContent>
       {header}
