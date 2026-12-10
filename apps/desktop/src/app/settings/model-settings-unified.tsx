@@ -26,7 +26,7 @@ import { getNested } from './helpers'
 import { ModelSelect } from './model-select'
 import { ListRow } from './primitives'
 import { SettingsCard, SettingsGroup, SettingsLinkRow } from './settings-card'
-import { modelRolesAllowed, providerAllowed } from '@/distribution'
+import { modelRolesAllowed, onlyProviders, providerAllowed } from '@/distribution'
 export type ModelSettingsSubpage = 'auxiliary' | 'delegation' | 'moa'
 
 /** Count complete `{ provider, model }` fallback pairs in `fallback_providers`. */
@@ -418,24 +418,31 @@ export function MainModelSection(props: MainModelSectionProps) {
     <>
       <ListRow
         action={
-          <Select onValueChange={onSwitchProvider} value={selectedProviderRow?.slug ?? selectedProvider}>
-            <SelectTrigger
-              aria-label={m.provider}
-              className={cn(
-                'w-full min-w-0 max-w-full @2xl:w-72 [&_[data-slot=select-value]]:truncate',
-                CONTROL_TEXT
-              )}
-            >
-              <SelectValue placeholder={m.provider} />
-            </SelectTrigger>
-            <SelectContent>
-              {mainProviderOptions.map(provider => (
-                <SelectItem key={provider.slug || 'none'} value={provider.slug || 'none'}>
-                  {provider.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          // One provider is not a choice: name it instead of offering a list of one.
+          onlyProviders() ? (
+            <span className={cn('text-sm text-muted-foreground', CONTROL_TEXT)} data-slot="model-provider-name">
+              {selectedProviderRow?.name ?? selectedProvider}
+            </span>
+          ) : (
+            <Select onValueChange={onSwitchProvider} value={selectedProviderRow?.slug ?? selectedProvider}>
+              <SelectTrigger
+                aria-label={m.provider}
+                className={cn(
+                  'w-full min-w-0 max-w-full @2xl:w-72 [&_[data-slot=select-value]]:truncate',
+                  CONTROL_TEXT
+                )}
+              >
+                <SelectValue placeholder={m.provider} />
+              </SelectTrigger>
+              <SelectContent>
+                {mainProviderOptions.map(provider => (
+                  <SelectItem key={provider.slug || 'none'} value={provider.slug || 'none'}>
+                    {provider.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )
         }
         title={m.provider}
       />

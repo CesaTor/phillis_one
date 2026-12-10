@@ -783,14 +783,17 @@ function ConfigSettingsInner({
     searchParams,
     setSearchParams
   })
-  const fallbackSection = renderFallbackSection({
-    agentModel,
-    config,
-    description: pages.model.fallbacksDesc,
-    title: pages.model.fallbacks,
-    unifiedGlobalModel,
-    updateConfig
-  })
+  // One provider, no fallback chain to configure: the section is not rendered at all.
+  const fallbackSection = modelRolesAllowed()
+    ? renderFallbackSection({
+        agentModel,
+        config,
+        description: pages.model.fallbacksDesc,
+        title: pages.model.fallbacks,
+        unifiedGlobalModel,
+        updateConfig
+      })
+    : null
   // Keep the model controller and pending MoA saves at a stable position when
   // selecting siblings or returning to the first page through the parent.
   const renderPage = (children: ReactNode, defaultsExtra?: ReactNode) => (
