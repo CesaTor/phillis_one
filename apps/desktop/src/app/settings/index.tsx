@@ -8,6 +8,9 @@ import { Button } from '@/components/ui/button'
 import { codiconIcon } from '@/components/ui/codicon'
 import { KbdCombo } from '@/components/ui/kbd'
 import { Tip } from '@/components/ui/tooltip'
+import { onlyProviders, settingsLabel, settingsViewAllowed } from '@/distribution'
+import { useKnowledgeBaseAvailable } from '@/distribution/knowledge-base/availability'
+import { KnowledgeBasePage } from '@/distribution/knowledge-base/plugin'
 import { type Translations, useI18n } from '@/i18n'
 import { DOCS_URL } from '@/lib/docs'
 import { openExternalLink } from '@/lib/external-link'
@@ -22,6 +25,7 @@ import {
   Cpu,
   Download,
   ExternalLink,
+  FolderOpen,
   Gateway,
   Globe,
   Info,
@@ -89,7 +93,6 @@ import type { SettingsPageProps, SettingsView as SettingsViewId } from './types'
 import { UsageSettings } from './usage'
 import { vaultOwnerKey, VaultSettings } from './vault-settings'
 import { useWebAccessAvailable, WebAccessSettings } from './web-access-settings'
-import { onlyProviders, settingsLabel, settingsViewAllowed } from '@/distribution'
 
 const SETTINGS_VIEWS: readonly SettingsViewId[] = [
   ...SECTIONS.map(s => `config:${s.id}` as SettingsViewId),
@@ -109,6 +112,7 @@ const SETTINGS_VIEWS: readonly SettingsViewId[] = [
   'sessions',
   'backup',
   'plugins',
+  'knowledge-base',
   'about'
 ]
 
@@ -121,6 +125,7 @@ const SUBPAGE_VIEWS: Partial<Record<SettingsViewId, ComponentType<{ subpage?: st
   connections: GatewaySettings,
   gateway: GatewaySettings,
   keybinds: KeybindSettings,
+  'knowledge-base': KnowledgeBasePage,
   notifications: NotificationsSettings
 }
 
@@ -375,7 +380,7 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
       query.set('connection', activeConnectionId)
     }
 
-    navigate(`${SETTINGS_ROUTE}?${query}`)
+    void navigate(`${SETTINGS_ROUTE}?${query}`)
   }
 
   // MCP moved out of Settings into Capabilities. Keep old `/settings?tab=mcp`
@@ -386,7 +391,7 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
     const redirect = movedSettingsTabRedirect(search)
 
     if (redirect) {
-      navigate(redirect, { replace: true })
+      void navigate(redirect, { replace: true })
     }
   }, [navigate, search])
 
@@ -424,7 +429,7 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
         next.set('page', destination)
       }
 
-      navigate({ hash, pathname, search: `?${next}` }, { replace: true })
+      void navigate({ hash, pathname, search: `?${next}` }, { replace: true })
     },
     [hash, navigate, pathname, search]
   )
@@ -468,7 +473,7 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
       }
 
       const qs = params.toString()
-      navigate({ hash, pathname, search: qs ? `?${qs}` : '' }, { replace: true })
+      void navigate({ hash, pathname, search: qs ? `?${qs}` : '' }, { replace: true })
     },
     [hash, navigate, pathname, search]
   )
@@ -487,6 +492,7 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
   const { exportConfig, importConfig, resetConfig } = useConfigTransfer(importInputRef, onConfigSaved)
 
   const webAccessAvailable = useWebAccessAvailable()
+  const knowledgeBaseAvailable = useKnowledgeBaseAvailable()
 
   // A deep link to a section this product does not have (upstream's account and plans) lands on
   // Model, the one place a ReQurv One install configures anything.
@@ -495,6 +501,14 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
       setActiveView('config:model')
     }
   }, [activeView, setActiveView])
+
+  // The Knowledge Base page configures the hermes-kb plugin: when that plugin is switched off the
+  // page leaves the nav, so a deep link must not land on it either.
+  useEffect(() => {
+    if (activeView === 'knowledge-base' && !knowledgeBaseAvailable) {
+      setActiveView('config:model')
+    }
+  }, [activeView, knowledgeBaseAvailable, setActiveView])
 
   // Where the nav hides Web Access, its deep link lands on Gateways, like the Connections alias.
   useEffect(() => {
@@ -690,6 +704,13 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
             onSelect: () => setActiveView('backup')
           },
           {
+            active: activeView === 'knowledge-base',
+            icon: FolderOpen,
+            id: 'knowledge-base',
+            label: 'Knowledge Base',
+            onSelect: () => setActiveView('knowledge-base')
+          },
+          {
             active: activeView === 'plugins',
             children: pluginSettingsNavChildren(plugins.entries, plugins.target, plugins.open),
             gapBefore: true,
@@ -709,8 +730,9 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
           }
         ] as OverlayNavGroup[]
       )
-        // A product without its own account, plans and billing shows no such section.
-        .filter(group => settingsViewAllowed(group.id))
+        // A product without its own account, plans and billing shows no such section. The Knowledge
+        // Base page follows the hermes-kb plugin: switch the plugin off and it leaves the nav too.
+        .filter(group => settingsViewAllowed(group.id) && (group.id !== 'knowledge-base' || knowledgeBaseAvailable))
         .map(group => {
         const view = group.id as SettingsViewId
         const children = settingsSubpages(view)
@@ -751,6 +773,7 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
       subpage,
       t,
       webAccessAvailable,
+      knowledgeBaseAvailable,
       setActiveView,
       openProviderView,
       openKeysView,

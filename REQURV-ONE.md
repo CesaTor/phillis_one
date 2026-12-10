@@ -76,6 +76,16 @@ desktop exports that home as `HERMES_HOME` to every child (backend, gateway, `--
 installer, terminals) and exports its own id as `HERMES_DISTRIBUTION`, so the backend speaks as
 ReQurv One. An explicit `HERMES_HOME` still wins.
 
+## Knowledge Base aziendale
+
+In ReQurv One Desktop apri **Impostazioni → Knowledge Base** dal profilo principale, con la connessione locale. La KB è inclusa e non richiede un’installazione separata.
+
+1. Scegli una sola cartella **KB** e rendi i file disponibili offline. Per un operatore, la cartella contiene le condivisioni di reparto e la sua cartella personale con `operatore.yaml`. Per l’IT, contiene la biblioteca (o i reparti nel layout precedente) e il contenitore degli operatori. Il riconoscimento usa i marcatori, non i nomi delle cartelle.
+2. L’app verifica la struttura e i sigilli delle release prima di salvare. I percorsi, l’utenza, i reparti e i bot rilevati sono in sola lettura. Una cartella non valida non sostituisce quella già collegata. La verifica non usa un modello e non prova i permessi di scrittura del cloud.
+3. **Controlla e allinea bot** esegue il controllo esistente (`kb check`): rilegge la cartella e installa o aggiorna i profili. La sezione **Revisione IT** permette di confrontare, pubblicare o archiviare le proposte sulle skill.
+
+Da CLI, `kb verify --kb <cartella>` verifica senza modifiche e `kb connect --kb <cartella>` salva la configurazione rilevata. Per sigillare una release, usa `kb seal <bot> --root <reparto>`.
+
 ## Building installers
 
 `.github/workflows/reagent-build.yml` builds **unsigned** packages on GitHub-hosted runners:

@@ -222,7 +222,7 @@ export function settingsLabel(id: string, fallback: string): string {
 
 /** Whether a Settings section exists in this product (upstream's account/plans are not ours). */
 export function settingsViewAllowed(view: string): boolean {
-  return !(identity()?.hiddenSettings.has(view) ?? false)
+  return view === 'knowledge-base' ? distribution() === 'reagent' : !(identity()?.hiddenSettings.has(view) ?? false)
 }
 
 /** The in-app mark (rail badge, brand badge); null keeps upstream's artwork. */

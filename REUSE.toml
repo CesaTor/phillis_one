@@ -19,6 +19,8 @@ path = [
   "apps/desktop/electron/product-home.test.ts",
   "apps/desktop/electron/app-icon.distribution.test.ts",
   "plugins/model-providers/requrv-hive/**",
+  "plugins/hermes-kb/**",
+  "tests/plugins/test_hermes_kb.py",
   "apps/desktop/scripts/set-exe-identity.reagent.test.mjs",
   "apps/desktop/scripts/packaging-identity.reagent.test.mjs",
   "apps/desktop/packaging/reagent/**",

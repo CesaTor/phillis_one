@@ -2542,6 +2542,10 @@ from hermes_cli.config_effective import load_root_config
 callback_url = cfg_get(load_root_config(), "myplugin", "callback_url", default="")
 ```
 
+### Bind explicit local profile work
+
+A trusted in-process plugin that provisions a local profile can use `agent.runtime_scope.bind_profile_scope(home, hydrate_secrets=False)` while applying its settings. Pass the already resolved, existing profile home selected by the operation. Hermes binds the home's paths, secrets and terminal policy together, then restores the caller's scope on exit. With `hydrate_secrets=False`, this does not run external secret sources for a routed home. Don't switch scope in a normal tool or hook: those callbacks already run in their owning profile. Hosted activities cannot switch into another local profile.
+
 ### Schedule a job once and read where cron delivers it
 
 `cron.plugin_api` is for plugin code that works with cron jobs directly, including code with no `ctx` (a dashboard route, a standalone process). Its functions call the code cron itself runs.

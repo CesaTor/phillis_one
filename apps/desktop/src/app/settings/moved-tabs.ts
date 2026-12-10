@@ -1,3 +1,5 @@
+import { distribution } from '@/distribution'
+
 import { CAPABILITIES_ROUTE } from '../routes'
 
 // `plugins` used to redirect here too; it is a live Settings view again
@@ -17,6 +19,14 @@ export function movedSettingsTabRedirect(search: string): null | string {
     params.set('page', 'delegation')
 
     return `/settings?${params}`
+  }
+
+  if (
+    distribution() === 'reagent' &&
+    params.get('tab') === 'plugins' &&
+    ['hermes-kb', 'hermes-kb:settings'].includes(params.get('plugin') ?? '')
+  ) {
+    return '/settings?tab=knowledge-base'
   }
 
   const moved = MOVED_TO_CAPABILITIES[params.get('tab') ?? '']

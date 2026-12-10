@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
+import { settingsLabel, settingsSectionCopy, settingsViewAllowed } from '@/distribution'
+import { useKnowledgeBaseAvailable } from '@/distribution/knowledge-base/availability'
 import { useI18n } from '@/i18n'
 import { DOCS_URL } from '@/lib/docs'
 import { openExternalLink } from '@/lib/external-link'
@@ -15,6 +17,7 @@ import {
   Book,
   Cpu,
   ExternalLink,
+  FolderOpen,
   Gateway,
   Info,
   Keyboard,
@@ -41,7 +44,6 @@ import { redesignSettingsLabels } from './redesign-navigation'
 import { redesignNavigationCopy } from './redesign-navigation-copy'
 import { SettingsGroup } from './settings-card'
 import { type SettingsHomeRowId, useSettingsHomeCopy } from './settings-home-copy'
-import { settingsLabel, settingsSectionCopy, settingsViewAllowed } from '@/distribution'
 
 /** The one-time "these settings apply to every agent" note stays dismissed across launches. */
 export const $settingsHomeBannerDismissed = persistentAtom(
@@ -53,7 +55,7 @@ export const $settingsHomeBannerDismissed = persistentAtom(
 type Edge = 'first' | 'last' | 'only'
 
 interface HomeRow {
-  id: SettingsHomeRowId
+  id: SettingsHomeRowId | 'knowledge-base'
   label: string
   description: string
   icon: IconComponent
@@ -134,6 +136,7 @@ export function SettingsHome() {
   const dismissed = useStore($settingsHomeBannerDismissed)
   const activeConnectionId = useStore($activeConnectionId)
   const activeProfile = useStore($activeGatewayProfile)
+  const knowledgeBaseAvailable = useKnowledgeBaseAvailable()
   const navigate = useNavigate()
 
   const openTab = (tab: string) => void navigate(`${SETTINGS_ROUTE}?tab=${tab}`)
@@ -244,6 +247,13 @@ export function SettingsHome() {
           description: copy.rows.system,
           icon: Activity,
           onSelect: () => openTab('system')
+        },
+        {
+          id: 'knowledge-base',
+          label: 'Knowledge Base',
+          description: 'Collega la KB aziendale e controlla i reparti rilevati.',
+          icon: FolderOpen,
+          onSelect: () => openTab('knowledge-base')
         }
       ]
     },
@@ -286,7 +296,7 @@ export function SettingsHome() {
       // A section whose rows changed may no longer be about what upstream says it is.
       ...(settingsSectionCopy(section.id) ?? {}),
       rows: section.rows
-        .filter(row => settingsViewAllowed(row.id))
+        .filter(row => settingsViewAllowed(row.id) && (row.id !== 'knowledge-base' || knowledgeBaseAvailable))
         .map(row => ({ ...row, label: settingsLabel(row.id, row.label) }))
     }))
     .filter(section => section.rows.length > 0)
