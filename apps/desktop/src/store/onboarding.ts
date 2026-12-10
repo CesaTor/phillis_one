@@ -40,7 +40,7 @@ import { requestRoute } from '@/store/recovery-requests'
 import { setModelPickerOpen } from '@/store/session'
 import { $setupGuideOnboarding } from '@/store/shell-policy'
 import type { AppHandoffStatus, OAuthPollResponse, OAuthProvider, OAuthStartResponse } from '@/types/hermes'
-import { apiKeyOptionAllowed } from '@/distribution'
+import { apiKeyOptionAllowed, onlyProviders } from '@/distribution'
 
 type PkceStart = Extract<OAuthStartResponse, { flow: 'pkce' }>
 type DeviceStart = Extract<OAuthStartResponse, { flow: 'device_code' }>
@@ -1376,7 +1376,7 @@ export async function saveOnboardingApiKey(
   //
   // A distribution that ships ONE provider is the exception: the app is useless without a working
   // key, so the one key it asks for is probed first and a bad one keeps the user on the form.
-  if (apiKeyOptionAllowed(envKey)) {
+  if (onlyProviders()?.length && apiKeyOptionAllowed(envKey)) {
     const probe = await validateProviderCredential(envKey, trimmed, undefined, ctx.scope)
 
     if (probe.reachable && !probe.ok) {
