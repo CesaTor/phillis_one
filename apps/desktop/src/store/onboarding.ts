@@ -40,6 +40,7 @@ import { requestRoute } from '@/store/recovery-requests'
 import { setModelPickerOpen } from '@/store/session'
 import { $setupGuideOnboarding } from '@/store/shell-policy'
 import type { AppHandoffStatus, OAuthPollResponse, OAuthProvider, OAuthStartResponse } from '@/types/hermes'
+import { apiKeyOptionAllowed } from '@/distribution'
 
 type PkceStart = Extract<OAuthStartResponse, { flow: 'pkce' }>
 type DeviceStart = Extract<OAuthStartResponse, { flow: 'device_code' }>
@@ -1367,11 +1368,22 @@ export async function saveOnboardingApiKey(
     return saveOnboardingLocalEndpoint(trimmed, endpointApiKey?.trim() ?? '', ctx, modelName)
   }
 
-  // No key validation here on purpose: we previously live-probed the key and
+  // No key validation here on purpose upstream: we previously live-probed the key and
   // hard-blocked on a runtime check after saving, which rejected too many
   // legitimate users (corporate proxies, regional blocks, flaky/rate-limited
   // provider probes, self-hosted endpoints). We now save the value as-is and
   // let the user proceed; an actually-bad key surfaces later at chat time.
+  //
+  // A distribution that ships ONE provider is the exception: the app is useless without a working
+  // key, so the one key it asks for is probed first and a bad one keeps the user on the form.
+  if (apiKeyOptionAllowed(envKey)) {
+    const probe = await validateProviderCredential(envKey, trimmed, undefined, ctx.scope)
+
+    if (probe.reachable && !probe.ok) {
+      return { ok: false, message: probe.message || 'That key was refused.' }
+    }
+  }
+
   try {
     await setEnvVar(envKey, trimmed, ctx.scope, { providerSetup: true })
 

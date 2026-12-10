@@ -50,6 +50,7 @@ import {
 import { useSettingsPagesCopy } from './settings-pages-copy'
 import { SettingsSubviewTabs } from './settings-subview-tabs'
 import { useDeepLinkHighlight } from './use-deep-link-highlight'
+import { providerAllowed } from '@/distribution'
 
 type RemoveMode = 'disconnect' | 'sign_out'
 
@@ -321,7 +322,7 @@ function OAuthPicker({
   const p = t.settings.providers
   const redesign = usePortalShell()
   const [showAll, setShowAll] = useState(false)
-  const ordered = useMemo(() => sortProviders(providers), [providers])
+  const ordered = useMemo(() => sortProviders(providers).filter(p => providerAllowed(p.id)), [providers])
 
   if (ordered.length === 0) {
     return null

@@ -57,6 +57,7 @@ import { sendDesktopDaily } from './desktop-metrics-daily'
 import { type DesktopFrameConsent, DesktopFrameMetrics } from './desktop-metrics-frames'
 import { IA_ACTION_IDS } from './ia-metrics-contract'
 import type { SharedMetricsRequester } from './shared-metrics'
+import { metricsAllowed } from '@/distribution'
 
 // ── closed vocabularies ───────────────────────────────────────────────────────
 
@@ -516,7 +517,9 @@ function ownsRequestScope(candidate: string | null): boolean {
 }
 
 export function desktopMetricsEnabled(): boolean {
-  return ownsRequestScope(boundOwner) && $desktopMetricsGate.get() === 'on'
+  // A distribution that does not collect telemetry has no gate to open: every capture below
+  // reads this one predicate, so the whole module goes quiet without touching its internals.
+  return metricsAllowed() && ownsRequestScope(boundOwner) && $desktopMetricsGate.get() === 'on'
 }
 
 /** FNV-1a: the local key never carries a profile name. */

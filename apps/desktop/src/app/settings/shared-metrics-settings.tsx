@@ -18,6 +18,7 @@ import {
 
 import { ToggleRow } from './primitives'
 import { SettingsCard } from './settings-card'
+import { metricsAllowed } from '@/distribution'
 
 /**
  * Settings › Safety › Privacy: one switch for the answer the first-run offer and
@@ -27,6 +28,11 @@ import { SettingsCard } from './settings-card'
  * rolled back on failure.
  */
 export function SharedMetricsSettings() {
+  // The product does not collect telemetry, so there is no switch to show.
+  if (!metricsAllowed()) {
+    return null
+  }
+
   const profile = useStore($settingsScopeProfile)
   const connectionId = useStore($activeConnectionId)
 

@@ -429,6 +429,16 @@ _CREDENTIAL_PROBES: dict[str, tuple[str, str]] = {
     "GEMINI_API_KEY": ("https://generativelanguage.googleapis.com/v1beta/models", "x-goog-api-key"),
 }
 
+# A distribution's own provider gets the same live probe as the stock ones. Registered only while
+# that distribution is active, so upstream Hermes keeps exactly the table above.
+try:
+    from agent import distribution_identity as _distribution_identity
+
+    if _distribution_identity.active_distribution():
+        _CREDENTIAL_PROBES["REQURV_HIVE_API_KEY"] = ("https://hive.requrv.ai/v1/models", "bearer")
+except ImportError:  # a build without the distribution module keeps the stock table
+    pass
+
 
 def _custom_endpoint_id(raw: str, fallback: str = "custom") -> str:
     slug = re.sub(r"[^A-Za-z0-9_-]+", "-", coerce_provider_id(raw)).strip("-_").lower()

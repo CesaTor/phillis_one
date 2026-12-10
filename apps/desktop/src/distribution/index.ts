@@ -28,6 +28,14 @@ interface DistributionIdentity {
   links: Readonly<Record<string, string>>
   /** Provider slugs this product does not offer (upstream's own service). */
   hiddenProviders: ReadonlySet<string>
+  /** The ONLY providers this product ships, in order; null offers upstream's whole catalog. */
+  onlyProviders: null | ReadonlyArray<string>
+  /** Provider slug → the env var its key is pasted into. */
+  providerEnvKeys: Readonly<Record<string, string>>
+  /** Whether connectors brokered by upstream's cloud are offered at all. */
+  hostedConnectors: boolean
+  /** Whether desktop/shared metrics exist at all. */
+  metrics: boolean
   /** Built-in themes this distribution owns (`src/distribution/theme.ts`), by name. */
   themes: ReadonlySet<string>
 }
@@ -47,8 +55,13 @@ const REAGENT: DistributionIdentity = {
     // ReQurv One ships from its fork's branch, not tagged releases: its commits are its notes.
     'https://github.com/NousResearch/hermes-agent/releases': 'https://github.com/CesaTor/phillis_one/commits/reagent'
   },
-  // ReQurv One runs on ReQurv Hive: upstream's own service is not offered.
+  // ReQurv One runs on ReQurv Hive and nothing else: one provider, one key.
   hiddenProviders: new Set(['nous']),
+  onlyProviders: ['requrv-hive'],
+  providerEnvKeys: { 'requrv-hive': 'REQURV_HIVE_API_KEY' },
+  // No portal-brokered connectors (they sign the user in on Nous' servers) and no telemetry.
+  hostedConnectors: false,
+  metrics: false,
   themes: new Set(['requrv'])
 }
 
@@ -70,9 +83,41 @@ export function distributionLogo(): null | string {
   return identity()?.logo ?? null
 }
 
-/** Whether this product offers a model provider (upstream's own service is not). */
+/** Whether this product offers a model provider: its allowlist, or upstream's whole catalog. */
 export function providerAllowed(slug: string): boolean {
-  return !(identity()?.hiddenProviders.has(slug) ?? false)
+  const id = identity()
+
+  if (!id) {
+    return true
+  }
+
+  return id.onlyProviders ? id.onlyProviders.includes(slug) : !id.hiddenProviders.has(slug)
+}
+
+/** The providers this product offers, in order; null means upstream's catalog. */
+export function onlyProviders(): null | ReadonlyArray<string> {
+  return identity()?.onlyProviders ?? null
+}
+
+/** Whether a pasted-key provider (by the env var the key is stored in) is offered. */
+export function apiKeyOptionAllowed(envKey: string): boolean {
+  const id = identity()
+
+  if (!id) {
+    return true
+  }
+
+  return Object.values(id.providerEnvKeys).includes(envKey)
+}
+
+/** Whether connectors brokered by upstream's cloud are offered. */
+export function hostedConnectorsAllowed(): boolean {
+  return identity()?.hostedConnectors ?? true
+}
+
+/** Whether telemetry exists at all in this product. */
+export function metricsAllowed(): boolean {
+  return identity()?.metrics ?? true
 }
 
 /** The in-app mark (rail badge, brand badge); null keeps upstream's artwork. */

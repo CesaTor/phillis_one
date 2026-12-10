@@ -47,6 +47,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog'
 import { HighlightMatches } from './ui/highlight-matches'
 import { Skeleton } from './ui/skeleton'
+import { providerAllowed } from '@/distribution'
 
 interface ModelPickerDialogProps {
   open: boolean
@@ -150,7 +151,10 @@ export function ModelPickerDialog({
   )
 
   const customModels = useStore($customModels)
-  const providers = withCustomModels(modelOptions.data?.providers ?? [], customModels)
+  // A distribution offers only its own provider: the rest never reach this list.
+  const providers = withCustomModels(modelOptions.data?.providers ?? [], customModels).filter(p =>
+    providerAllowed(p.slug)
+  )
 
   const { model: optionsModel, provider: optionsProvider } = currentPickerSelection(
     { model: currentModel, provider: currentProvider },

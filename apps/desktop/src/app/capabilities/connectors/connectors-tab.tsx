@@ -44,6 +44,7 @@ import { useConnectionsCopy } from './redesign/connections-copy'
 import { ConnectionsView } from './redesign/connections-view'
 import { openToolsList, resetOpenedTools } from './tools-summary'
 import type { AccountRow, ConnectorCardModel, ConnectorsFilter } from './types'
+import { hostedConnectorsAllowed } from '@/distribution'
 
 const toolsListKey = (card: ConnectorCardModel) => (card.residency === 'local' ? localServerName(card) : card.slug)
 
@@ -124,15 +125,19 @@ export function ConnectorsTab({
     }
   }, [local, mcp.configLoading, profile])
 
+  // ReQurv One does not offer connectors that sign the user in on upstream's servers: a hosted
+     // card is dropped at the source, so no list, search or deep link can surface it. Local MCP
+  // servers stay. Upstream keeps every card.
   const cards = useMemo(
-    () => [
-      ...deriveCards({
-        hosted: forgetAbandoned(hosted.rows, new Set(abandoned)),
-        local: servers,
-        titles: hosted.titles
-      }),
-      ...providerApps.cards.map(card => ({ ...card, description: connectionsCopy.provider.descriptions[card.slug] }))
-    ],
+    () =>
+      [
+        ...deriveCards({
+          hosted: forgetAbandoned(hosted.rows, new Set(abandoned)),
+          local: servers,
+          titles: hosted.titles
+        }),
+        ...providerApps.cards.map(card => ({ ...card, description: connectionsCopy.provider.descriptions[card.slug] }))
+      ].filter(card => hostedConnectorsAllowed() || card.residency !== 'hosted'),
     [abandoned, connectionsCopy.provider.descriptions, hosted.rows, hosted.titles, providerApps.cards, servers]
   )
 

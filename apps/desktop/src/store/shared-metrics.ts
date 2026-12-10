@@ -2,6 +2,7 @@ import type { SharedMetricsConsentResult } from '@hermes/shared'
 import { atom } from 'nanostores'
 
 import { captureDesktopMetricsGate, recordOnboarding } from './desktop-metrics'
+import { metricsAllowed } from '@/distribution'
 
 /** Public page describing exactly what shared metrics contain and how consent windows work. */
 export const SHARED_METRICS_DOCS_URL = 'https://hermes-agent.nousresearch.com/docs/developer-guide/relay-shared-metrics'
@@ -44,6 +45,12 @@ function isConsent(value: unknown): value is SharedMetricsConsent {
  * which every caller treats as "don't ask".
  */
 export async function readSharedMetricsConsent(request: SharedMetricsRequester): Promise<SharedMetricsConsent | null> {
+  // Nothing to consent to where the product collects nothing: report a decided "off" so the
+  // first-run strip never appears and the gate stays closed.
+  if (!metricsAllowed()) {
+    return { decided: true, enabled: false, send: false }
+  }
+
   try {
     const consent = await request<SharedMetricsConsent>('shared_metrics.status')
 
