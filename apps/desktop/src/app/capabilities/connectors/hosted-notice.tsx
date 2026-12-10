@@ -2,6 +2,8 @@ import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
 import { openFreeTierSignIn } from '@/store/free-tier-sign-in'
 
+import { hostedConnectorsAllowed } from '@/distribution'
+
 import type { HostedPhase } from './types'
 
 function SignInNote({ text }: { text: string }) {
@@ -20,6 +22,12 @@ function SignInNote({ text }: { text: string }) {
 export function HostedNotice({ hasGuest, phase }: { hasGuest: boolean; phase: HostedPhase }) {
   const { t } = useI18n()
   const copy = t.connectorsPage.page
+
+  // No upstream account exists in this product: the notice's only action is a sign-in we must not
+  // offer, and its copy ("stay on this computer until you sign in") describes a cloud we do not use.
+  if (!hostedConnectorsAllowed()) {
+    return null
+  }
 
   if (phase === 'signedOut') {
     return <SignInNote text={copy.signInLine} />

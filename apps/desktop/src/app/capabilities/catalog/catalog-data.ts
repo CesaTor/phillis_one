@@ -5,6 +5,7 @@ import { CATALOG_ORIGIN } from '@/lib/plugin-catalog'
 import { queryClient } from '@/lib/query-client'
 
 import { curatedFeaturedRank, curationOwnsArtwork, officialCatalogArtwork } from './catalog-curation'
+import { remoteCatalogAllowed } from '@/distribution'
 
 export type CatalogKind = 'skills' | 'plugins'
 
@@ -240,6 +241,12 @@ export function parseCatalog(kind: CatalogKind, data: unknown): CatalogEntry[] {
 }
 
 export async function fetchCatalog(kind: CatalogKind): Promise<CatalogEntry[]> {
+  // A product that does not talk to upstream's host has no catalog to fetch: the Library shows the
+  // plugins and skills installed here, and nothing is requested over the network.
+  if (!remoteCatalogAllowed()) {
+    return []
+  }
+
   // Bound inactivity, not total transfer time: a large skills snapshot can
   // take minutes on a healthy slow connection. Headers and each body chunk
   // get the same deadline; an actually stalled download still terminates.

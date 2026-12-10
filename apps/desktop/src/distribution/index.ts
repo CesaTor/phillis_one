@@ -34,6 +34,8 @@ interface DistributionIdentity {
   providerEnvKeys: Readonly<Record<string, string>>
   /** Whether connectors brokered by upstream's cloud are offered at all. */
   hostedConnectors: boolean
+  /** Whether the plugin/skill catalog is fetched from upstream's static host (upstream: yes). */
+  remoteCatalog?: boolean
   /** The model the product starts on once its provider's key exists (upstream: null). */
   defaultModel?: string
   /** Dictation backend, when the product ships its own (upstream's ladder applies when absent). */
@@ -84,8 +86,10 @@ const REAGENT: DistributionIdentity = {
       provider: 'openai'
     }
   },
-  // No portal-brokered connectors (they sign the user in on Nous' servers) and no telemetry.
+  // No portal-brokered connectors (they sign the user in on Nous' servers), no telemetry, and no
+  // catalog fetched from upstream's host: the Library lists what is installed on this machine.
   hostedConnectors: false,
+  remoteCatalog: false,
   metrics: false,
   // No ReQurv account, plan or billing lives in this app: the portal owns them.
   hiddenSettings: new Set(['billing', 'usage', 'config:advanced', 'advanced']),
@@ -184,6 +188,11 @@ export function modelRolesAllowed(): boolean {
 /** Whether upstream's free tier (its own provider's identity) is offered. */
 export function freeTierAllowed(): boolean {
   return providerAllowed('nous')
+}
+
+/** Whether the plugin/skill catalog may be fetched from upstream's host at all. */
+export function remoteCatalogAllowed(): boolean {
+  return identity()?.remoteCatalog ?? true
 }
 
 /** Whether connectors brokered by upstream's cloud are offered. */
