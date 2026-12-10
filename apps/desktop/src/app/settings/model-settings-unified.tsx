@@ -26,6 +26,7 @@ import { getNested } from './helpers'
 import { ModelSelect } from './model-select'
 import { ListRow } from './primitives'
 import { SettingsCard, SettingsGroup, SettingsLinkRow } from './settings-card'
+import { providerAllowed } from '@/distribution'
 export type ModelSettingsSubpage = 'auxiliary' | 'delegation' | 'moa'
 
 /** Count complete `{ provider, model }` fallback pairs in `fallback_providers`. */
@@ -130,6 +131,8 @@ function delegationSummary(config: HermesConfigRecord | undefined): string {
   return model || 'Inherits main'
 }
 
+const MOA_PROVIDER_ID = 'moa'
+
 function moaSummary(moa: MoaConfigResponse | null): string {
   if (!moa) {
     return 'Off'
@@ -176,12 +179,16 @@ export function MoreModelSettingsSection({
           onClick={() => onOpenSubpage('delegation')}
           title={t.settings.subpages.advancedDelegation}
         />
-        <SettingsLinkRow
-          description="Combine multiple reference models and an aggregator preset"
-          meta={moaSummary(moa)}
-          onClick={() => onOpenSubpage('moa')}
-          title={t.settings.subpages.modelMoa}
-        />
+        {/* Mixture of Agents mixes several providers' models; a product with one provider has
+            nothing to mix, so the row goes with it. */}
+        {providerAllowed(MOA_PROVIDER_ID) ? (
+          <SettingsLinkRow
+            description="Combine multiple reference models and an aggregator preset"
+            meta={moaSummary(moa)}
+            onClick={() => onOpenSubpage('moa')}
+            title={t.settings.subpages.modelMoa}
+          />
+        ) : null}
       </SettingsCard>
     </SettingsGroup>
   )

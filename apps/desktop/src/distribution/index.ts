@@ -36,6 +36,8 @@ interface DistributionIdentity {
   hostedConnectors: boolean
   /** Whether desktop/shared metrics exist at all. */
   metrics: boolean
+  /** Settings sections this product does not have (upstream's account, plans and billing). */
+  hiddenSettings: ReadonlySet<string>
   /** Built-in themes this distribution owns (`src/distribution/theme.ts`), by name. */
   themes: ReadonlySet<string>
 }
@@ -62,6 +64,8 @@ const REAGENT: DistributionIdentity = {
   // No portal-brokered connectors (they sign the user in on Nous' servers) and no telemetry.
   hostedConnectors: false,
   metrics: false,
+  // No ReQurv account, plan or billing lives in this app: the portal owns them.
+  hiddenSettings: new Set(['billing', 'usage']),
   themes: new Set(['requrv'])
 }
 
@@ -110,6 +114,11 @@ export function apiKeyOptionAllowed(envKey: string): boolean {
   return Object.values(id.providerEnvKeys).includes(envKey)
 }
 
+/** Whether upstream's free tier (its own provider's identity) is offered. */
+export function freeTierAllowed(): boolean {
+  return providerAllowed('nous')
+}
+
 /** Whether connectors brokered by upstream's cloud are offered. */
 export function hostedConnectorsAllowed(): boolean {
   return identity()?.hostedConnectors ?? true
@@ -118,6 +127,11 @@ export function hostedConnectorsAllowed(): boolean {
 /** Whether telemetry exists at all in this product. */
 export function metricsAllowed(): boolean {
   return identity()?.metrics ?? true
+}
+
+/** Whether a Settings section exists in this product (upstream's account/plans are not ours). */
+export function settingsViewAllowed(view: string): boolean {
+  return !(identity()?.hiddenSettings.has(view) ?? false)
 }
 
 /** The in-app mark (rail badge, brand badge); null keeps upstream's artwork. */

@@ -8,6 +8,7 @@ import { openFreeTierSignIn } from '@/store/free-tier-sign-in'
 import { $globalNavEffectiveWidth, globalNavProgress } from '@/store/global-nav'
 
 import { $widthClass } from './breakpoints'
+import { freeTierAllowed } from '@/distribution'
 
 /** The redesign has no statusbar, so its rail carries the free tier's standing Sign in (the
  *  statusbar chip's job) in every interface mode. Same state, same one sign-in dialog. It sits in
@@ -19,7 +20,9 @@ export function PortalFreeTierSignIn() {
   const compact = useStore($widthClass) === 'compact'
   const collapsed = globalNavProgress(width) === 0 || compact
 
-  if (!open) {
+  // The free tier is upstream's own identity: a product that does not offer that provider has
+  // nothing to sign in to here.
+  if (!open || !freeTierAllowed()) {
     return null
   }
 

@@ -89,6 +89,7 @@ import type { SettingsPageProps, SettingsView as SettingsViewId } from './types'
 import { UsageSettings } from './usage'
 import { vaultOwnerKey, VaultSettings } from './vault-settings'
 import { useWebAccessAvailable, WebAccessSettings } from './web-access-settings'
+import { settingsViewAllowed } from '@/distribution'
 
 const SETTINGS_VIEWS: readonly SettingsViewId[] = [
   ...SECTIONS.map(s => `config:${s.id}` as SettingsViewId),
@@ -392,7 +393,7 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
   const [activeView] = useRouteEnumParam(
     'tab',
     SETTINGS_VIEWS,
-    (simplified ? 'billing' : 'config:model') as SettingsViewId
+    (settingsViewAllowed('billing') && simplified ? 'billing' : 'config:model') as SettingsViewId
   )
 
   useEffect(() => recordSettingsUse(showsHome, activeView), [activeView, showsHome])
@@ -486,6 +487,14 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
   const { exportConfig, importConfig, resetConfig } = useConfigTransfer(importInputRef, onConfigSaved)
 
   const webAccessAvailable = useWebAccessAvailable()
+
+  // A deep link to a section this product does not have (upstream's account and plans) lands on
+  // Model, the one place a ReQurv One install configures anything.
+  useEffect(() => {
+    if (!settingsViewAllowed(activeView)) {
+      setActiveView('config:model')
+    }
+  }, [activeView, setActiveView])
 
   // Where the nav hides Web Access, its deep link lands on Gateways, like the Connections alias.
   useEffect(() => {
@@ -699,7 +708,10 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
             onSelect: () => setActiveView('about')
           }
         ] as OverlayNavGroup[]
-      ).map(group => {
+      )
+        // A product without its own account, plans and billing shows no such section.
+        .filter(group => settingsViewAllowed(group.id))
+        .map(group => {
         const view = group.id as SettingsViewId
         const children = settingsSubpages(view)
 

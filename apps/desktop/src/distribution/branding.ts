@@ -10,6 +10,9 @@ import { distribution } from '.'
 // `\b` keeps env names (`HERMES_HOME`) out of the uppercase rule.
 const REAGENT_NAMES: readonly (readonly [RegExp, string])[] = [
   [/Nous ?Research/g, 'ReQurv'],
+  // "sign in with your Nous account", "Nous Portal": the brand alone, never the word in a sentence
+  // about us (the product is ReQurv's).
+  [/\bNous\b/g, 'ReQurv'],
   [/\bHermes (Desktop|Agent)\b/g, 'ReQurv One'],
   // "Hermes' service" is the possessive of a name ending in s; "ReQurv One's" isn't.
   [/\bHermes(['’])(?!s)/g, 'ReQurv One$1s'],
