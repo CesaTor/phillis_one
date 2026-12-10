@@ -5,7 +5,14 @@ import { $profiles, refreshProfiles } from '@/store/profile'
 
 import { seedDefaultSoul } from './seed-soul'
 
-import { defaultBotName, defaultModelChoice, dictationDefaults, distribution, providerEnvKeys } from '.'
+import {
+  defaultBotName,
+  defaultModelChoice,
+  dictationDefaults,
+  distribution,
+  providerEnvKeys,
+  setCatalogBaseOverride
+} from '.'
 
 // The distribution's name for the `default` profile's bot, written as that
 // profile's display name — the field every surface (Bots roster, group chat,
@@ -101,9 +108,23 @@ async function seedDefaultModel(): Promise<void> {
   await setGlobalModel(choice.provider, model)
 }
 
+// Where the plugin catalog lives: `catalog.base_url` in config wins over the product's own base, so
+// moving the catalog to another host or organization is a config change, not a release.
+async function seedCatalogBase(): Promise<void> {
+  if (typeof window === 'undefined') {
+    return
+  }
+
+  const config = await getHermesConfigRecord()
+  const base = (config as Record<string, unknown> | null)?.catalog as Record<string, unknown> | undefined
+
+  setCatalogBaseOverride(typeof base?.base_url === 'string' ? base.base_url : null)
+}
+
 if (distribution() !== 'hermes') {
   seedDefaultBotName()
   seedDefaultSoul()
   void seedDictation().catch(error => console.warn('[distribution] could not seed dictation', error))
   void seedDefaultModel().catch(error => console.warn('[distribution] could not seed the chat model', error))
+  void seedCatalogBase().catch(error => console.warn('[distribution] could not resolve the catalog base', error))
 }

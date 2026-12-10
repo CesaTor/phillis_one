@@ -36,6 +36,8 @@ interface DistributionIdentity {
   hostedConnectors: boolean
   /** Whether the plugin/skill catalog is fetched from upstream's static host (upstream: yes). */
   remoteCatalog?: boolean
+  /** Base URL of the product's own catalog (directory holding ``plugins.json``/``skills.json``). */
+  catalogBase?: string
   /** The model the product starts on once its provider's key exists (upstream: null). */
   defaultModel?: string
   /** Dictation backend, when the product ships its own (upstream's ladder applies when absent). */
@@ -90,6 +92,9 @@ const REAGENT: DistributionIdentity = {
   // catalog fetched from upstream's host: the Library lists what is installed on this machine.
   hostedConnectors: false,
   remoteCatalog: false,
+  // The catalog we maintain (repo `requrv-skills`, published on Pages). Replaceable at runtime by
+  // `catalog.base_url` in config, so changing host or organization needs no new build.
+  catalogBase: 'https://cesare.torchia.eu/requrv-skills',
   metrics: false,
   // No ReQurv account, plan or billing lives in this app: the portal owns them.
   hiddenSettings: new Set(['billing', 'usage', 'config:advanced', 'advanced']),
@@ -188,6 +193,17 @@ export function modelRolesAllowed(): boolean {
 /** Whether upstream's free tier (its own provider's identity) is offered. */
 export function freeTierAllowed(): boolean {
   return providerAllowed('nous')
+}
+
+/** Where the catalog index lives: a runtime override, else the product's own base, else upstream. */
+let catalogBaseOverride: string | null = null
+
+export function setCatalogBaseOverride(base: null | string): void {
+  catalogBaseOverride = base?.trim() ? base.trim().replace(/\/+$/, '') : null
+}
+
+export function catalogBase(): string | null {
+  return catalogBaseOverride ?? identity()?.catalogBase ?? null
 }
 
 /** Whether the plugin/skill catalog may be fetched from upstream's host at all. */

@@ -5,7 +5,7 @@ import { CATALOG_ORIGIN } from '@/lib/plugin-catalog'
 import { queryClient } from '@/lib/query-client'
 
 import { curatedFeaturedRank, curationOwnsArtwork, officialCatalogArtwork } from './catalog-curation'
-import { remoteCatalogAllowed } from '@/distribution'
+import { catalogBase, remoteCatalogAllowed } from '@/distribution'
 
 export type CatalogKind = 'skills' | 'plugins'
 
@@ -243,7 +243,10 @@ export function parseCatalog(kind: CatalogKind, data: unknown): CatalogEntry[] {
 export async function fetchCatalog(kind: CatalogKind): Promise<CatalogEntry[]> {
   // A product that does not talk to upstream's host has no catalog to fetch: the Library shows the
   // plugins and skills installed here, and nothing is requested over the network.
-  if (!remoteCatalogAllowed()) {
+  // Our own catalog replaces upstream's entirely: same file names, same rows.
+  const base = catalogBase()
+
+  if (!base && !remoteCatalogAllowed()) {
     return []
   }
 
@@ -262,7 +265,7 @@ export async function fetchCatalog(kind: CatalogKind): Promise<CatalogEntry[]> {
 
   try {
     // Same published snapshots as the docs galleries; no per-entry fan-out.
-    const response = await fetch(`${CATALOG_BASE}/${kind}.json`, {
+    const response = await fetch(`${base ?? CATALOG_BASE}/${kind}.json`, {
       credentials: 'omit',
       signal: controller.signal
     })
