@@ -1,9 +1,10 @@
+import { getHermesConfigRecord, saveHermesConfigRecord } from '@/api/config'
 import { renameProfile } from '@/hermes'
 import { $profiles, refreshProfiles } from '@/store/profile'
 
 import { seedDefaultSoul } from './seed-soul'
 
-import { defaultBotName, distribution } from '.'
+import { defaultBotName, dictationDefaults, distribution } from '.'
 
 // The distribution's name for the `default` profile's bot, written as that
 // profile's display name — the field every surface (Bots roster, group chat,
@@ -32,7 +33,40 @@ function seedDefaultBotName(): void {
   })
 }
 
+// Dictation: the product's own transcription model, written once into a config that has no `stt`
+// block of its own. The key is never copied — the config holds a `${env:...}` reference to the
+// provider's env var, so one secret serves chat and dictation.
+async function seedDictation(): Promise<void> {
+  const speech = dictationDefaults()
+
+  // No desktop bridge (a unit test, the CLI): nothing to write the config through.
+  if (!speech || typeof window === 'undefined') {
+    return
+  }
+
+  const config = await getHermesConfigRecord()
+
+  if (!config || (config as Record<string, unknown>).stt) {
+    return
+  }
+
+  await saveHermesConfigRecord({
+    ...config,
+    stt: {
+      openai: {
+        api_key: '${env:' + speech.stt.apiKeyEnv + '}',
+        base_url: speech.stt.baseUrl,
+        model: speech.stt.model
+      },
+      // Brand words the models mishear, as a vocabulary hint sent with the audio.
+      prompt: speech.stt.prompt,
+      provider: speech.stt.provider
+    }
+  } as never)
+}
+
 if (distribution() !== 'hermes') {
   seedDefaultBotName()
   seedDefaultSoul()
+  void seedDictation().catch(error => console.warn('[distribution] could not seed dictation', error))
 }

@@ -34,6 +34,10 @@ interface DistributionIdentity {
   providerEnvKeys: Readonly<Record<string, string>>
   /** Whether connectors brokered by upstream's cloud are offered at all. */
   hostedConnectors: boolean
+  /** Dictation backend, when the product ships its own (upstream's ladder applies when absent). */
+  speech?: {
+    stt: { apiKeyEnv: string; baseUrl: string; model: string; prompt: string; provider: string }
+  }
   /** Whether desktop/shared metrics exist at all. */
   metrics: boolean
   /** Settings sections this product does not have (upstream's account, plans and billing). */
@@ -65,6 +69,17 @@ const REAGENT: DistributionIdentity = {
   hiddenProviders: new Set(['nous']),
   onlyProviders: ['requrv-hive'],
   providerEnvKeys: { 'requrv-hive': 'REQURV_HIVE_API_KEY' },
+  // Dictation runs on Hive's transcription model with the same key as the chat provider: one
+  // secret, one place it comes from. Absent upstream (its own provider ladder applies).
+  speech: {
+    stt: {
+      apiKeyEnv: 'REQURV_HIVE_API_KEY',
+      baseUrl: 'https://hive.requrv.ai/api/v1',
+      model: 'requrv-transcription',
+      prompt: 'ReQurv, ReQurv One, ReQurv Hive, ReQurv Cloud, Hiver, Hive, R1, LLM, GPU, token',
+      provider: 'openai'
+    }
+  },
   // No portal-brokered connectors (they sign the user in on Nous' servers) and no telemetry.
   hostedConnectors: false,
   metrics: false,
@@ -119,6 +134,11 @@ export function providerAllowed(slug: string): boolean {
 /** The providers this product offers, in order; null means upstream's catalog. */
 export function onlyProviders(): null | ReadonlyArray<string> {
   return identity()?.onlyProviders ?? null
+}
+
+/** The product's dictation backend, or ``null`` where upstream's own ladder applies. */
+export function dictationDefaults(): DistributionIdentity['speech'] | null {
+  return identity()?.speech ?? null
 }
 
 /** Provider slug → the env var its key is pasted into (empty for upstream). */
