@@ -34,6 +34,8 @@ interface DistributionIdentity {
   providerEnvKeys: Readonly<Record<string, string>>
   /** Whether connectors brokered by upstream's cloud are offered at all. */
   hostedConnectors: boolean
+  /** The model the product starts on once its provider's key exists (upstream: null). */
+  defaultModel?: string
   /** Dictation backend, when the product ships its own (upstream's ladder applies when absent). */
   speech?: {
     stt: { apiKeyEnv: string; baseUrl: string; model: string; prompt: string; provider: string }
@@ -69,6 +71,8 @@ const REAGENT: DistributionIdentity = {
   hiddenProviders: new Set(['nous']),
   onlyProviders: ['requrv-hive'],
   providerEnvKeys: { 'requrv-hive': 'REQURV_HIVE_API_KEY' },
+  // The model a fresh install starts on, once the provider's key exists.
+  defaultModel: 'requrv-small-3.8',
   // Dictation runs on Hive's transcription model with the same key as the chat provider: one
   // secret, one place it comes from. Absent upstream (its own provider ladder applies).
   speech: {
@@ -134,6 +138,17 @@ export function providerAllowed(slug: string): boolean {
 /** The providers this product offers, in order; null means upstream's catalog. */
 export function onlyProviders(): null | ReadonlyArray<string> {
   return identity()?.onlyProviders ?? null
+}
+
+/** The provider/model pair the product starts on, or ``null`` upstream. */
+export function defaultModelChoice(): null | { model: string; provider: string } {
+  const product = identity()
+
+  if (!product?.defaultModel || !product.onlyProviders?.length) {
+    return null
+  }
+
+  return { model: product.defaultModel, provider: product.onlyProviders[0] }
 }
 
 /** The product's dictation backend, or ``null`` where upstream's own ladder applies. */
