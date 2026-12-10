@@ -89,7 +89,7 @@ import type { SettingsPageProps, SettingsView as SettingsViewId } from './types'
 import { UsageSettings } from './usage'
 import { vaultOwnerKey, VaultSettings } from './vault-settings'
 import { useWebAccessAvailable, WebAccessSettings } from './web-access-settings'
-import { settingsViewAllowed } from '@/distribution'
+import { onlyProviders, settingsLabel, settingsViewAllowed } from '@/distribution'
 
 const SETTINGS_VIEWS: readonly SettingsViewId[] = [
   ...SECTIONS.map(s => `config:${s.id}` as SettingsViewId),
@@ -727,7 +727,19 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
               }))
             }
           : group
-      }),
+      })
+        // One provider, one key: the providers group keeps only the key destination, named after
+        // the product's provider. Upstream keeps accounts, keys, custom endpoints and local models.
+        .map(group =>
+          group.id === 'providers' && onlyProviders()
+            ? {
+                ...group,
+                children: (group.children ?? [])
+                  .filter(child => child.id === 'pview:keys')
+                  .map(child => ({ ...child, label: settingsLabel('providers', child.label) }))
+              }
+            : group
+        ),
     [
       activeView,
       billingView,

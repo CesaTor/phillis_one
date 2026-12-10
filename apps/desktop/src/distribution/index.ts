@@ -38,6 +38,10 @@ interface DistributionIdentity {
   metrics: boolean
   /** Settings sections this product does not have (upstream's account, plans and billing). */
   hiddenSettings: ReadonlySet<string>
+  /** Settings destinations this product renames (id → its own label). */
+  settingsLabels: Readonly<Record<string, string>>
+  /** Settings home sections this product rewrites (id → its own title and description). */
+  settingsSections: Readonly<Record<string, { description: string; title: string }>>
   /** Built-in themes this distribution owns (`src/distribution/theme.ts`), by name. */
   themes: ReadonlySet<string>
 }
@@ -65,7 +69,18 @@ const REAGENT: DistributionIdentity = {
   hostedConnectors: false,
   metrics: false,
   // No ReQurv account, plan or billing lives in this app: the portal owns them.
-  hiddenSettings: new Set(['billing', 'usage']),
+  hiddenSettings: new Set(['billing', 'usage', 'config:advanced', 'advanced']),
+  // One provider, one key: the destination is the key, not a provider catalog.
+  settingsLabels: { providers: 'Hive Keys' },
+  // Without plans, usage or an Advanced page, these two groups hold only chats and help.
+  settingsSections: {
+    account: { title: 'Your data', description: 'Your past chats, and where new ones start.' },
+    models: {
+      title: 'Models',
+      description: 'Which ReQurv Hive model new chats start with, and how hard it thinks.'
+    },
+    help: { title: 'Help', description: 'Updates and guides.' }
+  },
   themes: new Set(['requrv'])
 }
 
@@ -127,6 +142,16 @@ export function hostedConnectorsAllowed(): boolean {
 /** Whether telemetry exists at all in this product. */
 export function metricsAllowed(): boolean {
   return identity()?.metrics ?? true
+}
+
+/** A Settings home section's own title and description, or ``null`` upstream. */
+export function settingsSectionCopy(id: string): null | { description: string; title: string } {
+  return identity()?.settingsSections[id] ?? null
+}
+
+/** A Settings destination's own label, or ``fallback`` upstream. */
+export function settingsLabel(id: string, fallback: string): string {
+  return identity()?.settingsLabels[id] ?? fallback
 }
 
 /** Whether a Settings section exists in this product (upstream's account/plans are not ours). */

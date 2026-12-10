@@ -41,7 +41,7 @@ import { redesignSettingsLabels } from './redesign-navigation'
 import { redesignNavigationCopy } from './redesign-navigation-copy'
 import { SettingsGroup } from './settings-card'
 import { type SettingsHomeRowId, useSettingsHomeCopy } from './settings-home-copy'
-import { settingsViewAllowed } from '@/distribution'
+import { settingsLabel, settingsSectionCopy, settingsViewAllowed } from '@/distribution'
 
 /** The one-time "these settings apply to every agent" note stays dismissed across launches. */
 export const $settingsHomeBannerDismissed = persistentAtom(
@@ -281,7 +281,14 @@ export function SettingsHome() {
   // A product without its own account, plans and usage shows no such row: drop them here (and the
   // section that held only them) instead of teaching every consumer about the distribution.
   const visibleSections = sections
-    .map(section => ({ ...section, rows: section.rows.filter(row => settingsViewAllowed(row.id)) }))
+    .map(section => ({
+      ...section,
+      // A section whose rows changed may no longer be about what upstream says it is.
+      ...(settingsSectionCopy(section.id) ?? {}),
+      rows: section.rows
+        .filter(row => settingsViewAllowed(row.id))
+        .map(row => ({ ...row, label: settingsLabel(row.id, row.label) }))
+    }))
     .filter(section => section.rows.length > 0)
 
   const description: ReactNode = (
