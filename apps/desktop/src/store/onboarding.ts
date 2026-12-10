@@ -40,7 +40,7 @@ import { requestRoute } from '@/store/recovery-requests'
 import { setModelPickerOpen } from '@/store/session'
 import { $setupGuideOnboarding } from '@/store/shell-policy'
 import type { AppHandoffStatus, OAuthPollResponse, OAuthProvider, OAuthStartResponse } from '@/types/hermes'
-import { apiKeyOptionAllowed, onlyProviders } from '@/distribution'
+import { apiKeyOptionAllowed, onlyProviders, providerAllowed } from '@/distribution'
 
 type PkceStart = Extract<OAuthStartResponse, { flow: 'pkce' }>
 type DeviceStart = Extract<OAuthStartResponse, { flow: 'device_code' }>
@@ -449,7 +449,11 @@ async function fetchProviderDefaultModel(
     return null
   }
 
-  const providers = options?.providers ?? []
+  // A product that ships one provider has one row to read: the backend lists every provider it
+  // knows (with includeUnconfigured), and falling back to `providers[0]` would hand the user
+  // another vendor's model, prices and tier.
+  const offered = (options?.providers ?? []).filter(p => providerAllowed(String(p.slug)))
+  const providers = offered.length > 0 ? offered : (options?.providers ?? [])
 
   if (providers.length === 0) {
     return null
@@ -493,7 +497,7 @@ async function fetchProviderDefaultModel(
 
     if (recommended.model && models.map(String).includes(recommended.model)) {
       defaultModel = recommended.model
-    } else if (recommended.model) {
+    } else if (recommended.model && !onlyProviders()) {
       // Recommended model isn't in the curated options list (e.g. a Portal
       // free-recommendation the picker list didn't include); trust it anyway.
       defaultModel = recommended.model

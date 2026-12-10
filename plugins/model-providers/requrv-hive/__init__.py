@@ -17,6 +17,16 @@ logger = logging.getLogger(__name__)
 # (apps/desktop/src/distribution); this side is what reaches the wire.
 _MODEL_EFFORTS: dict[str, tuple[str, ...]] = {"requrv-small-3.8": ("low", "medium", "xhigh")}
 
+# ReQurv One offers ReQurv's own models, not everything an organization's key can reach: Hive is a
+# network and routes third-party models too (z-ai/glm-*, meta/llama-*, mistral-*…). The catalog is
+# the org's enabled set narrowed to these prefixes, so a key with more enabled never puts a model
+# we do not ship in front of a user. Extend when a new ReQurv model is released.
+_MODEL_PREFIXES: tuple[str, ...] = ("requrv-",)
+
+
+def _is_requrv_model(model_id: str) -> bool:
+    return model_id.strip().lower().startswith(_MODEL_PREFIXES)
+
 # GET /v1/models lists every model the organization enabled, not just chat ones: embedding
 # models (served on /v1/embeddings), rerankers, speech and image models too. A row that
 # declares its kind is classified by it; one that does not is classified by its id and name.
@@ -77,8 +87,9 @@ class _ReQurvHiveProfile(ProviderProfile):
     def fetch_models(
         self, *, api_key: str | None = None, base_url: str | None = None, timeout: float = 8.0
     ) -> list[str] | None:
-        """The organization's chat models from ``GET /models``, without its embedding, rerank,
-        speech and image rows: picking one of those for chat breaks the conversation.
+        """The organization's ReQurv chat models from ``GET /models``, without its embedding,
+        rerank, speech and image rows: picking one of those for chat breaks the conversation.
+        Third-party models the network routes are dropped — see ``_MODEL_PREFIXES``.
 
         Reads the rows itself because the base fetch keeps only their ids, and the kind a row
         declares is the signal to trust. Hive has no separate catalog URL, so the endpoint is
@@ -102,7 +113,8 @@ class _ReQurvHiveProfile(ProviderProfile):
         except (OSError, ValueError, AttributeError) as exc:
             logger.debug("fetch_models(%s): %s", self.name, exc)
             return None
-        return chat_catalog_ids([row for row in rows if _is_chat_row(row)])
+        ids = chat_catalog_ids([row for row in rows if _is_chat_row(row)])
+        return [model_id for model_id in ids if _is_requrv_model(model_id)]
 
     def build_api_kwargs_extras(
         self, *, reasoning_config: dict | None = None, model: str | None = None, **context: Any
