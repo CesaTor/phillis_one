@@ -26,7 +26,7 @@ import { getNested } from './helpers'
 import { ModelSelect } from './model-select'
 import { ListRow } from './primitives'
 import { SettingsCard, SettingsGroup, SettingsLinkRow } from './settings-card'
-import { providerAllowed } from '@/distribution'
+import { modelRolesAllowed, providerAllowed } from '@/distribution'
 export type ModelSettingsSubpage = 'auxiliary' | 'delegation' | 'moa'
 
 /** Count complete `{ provider, model }` fallback pairs in `fallback_providers`. */
@@ -160,6 +160,13 @@ export function MoreModelSettingsSection({
   onOpenSubpage: (page: ModelSettingsSubpage) => void
 }) {
   const { t } = useI18n()
+  const moaAllowed = providerAllowed(MOA_PROVIDER_ID)
+
+  // Nothing left to configure per role where the product ships one provider: no section at all,
+  // rather than a card whose every row is hidden.
+  if (!moaAllowed && !modelRolesAllowed()) {
+    return null
+  }
 
   return (
     <SettingsGroup
@@ -167,21 +174,25 @@ export function MoreModelSettingsSection({
       title="More model settings"
     >
       <SettingsCard data-slot="more-model-settings-card">
-        <SettingsLinkRow
-          description="Vision, compression, web extraction, and background tasks"
-          meta={auxiliarySummary(auxiliary)}
-          onClick={() => onOpenSubpage('auxiliary')}
-          title={t.settings.subpages.modelAuxiliary}
-        />
-        <SettingsLinkRow
-          description="Model, provider, and routing rules for delegated subagents"
-          meta={delegationSummary(config)}
-          onClick={() => onOpenSubpage('delegation')}
-          title={t.settings.subpages.advancedDelegation}
-        />
+        {modelRolesAllowed() ? (
+          <SettingsLinkRow
+            description="Vision, compression, web extraction, and background tasks"
+            meta={auxiliarySummary(auxiliary)}
+            onClick={() => onOpenSubpage('auxiliary')}
+            title={t.settings.subpages.modelAuxiliary}
+          />
+        ) : null}
+        {modelRolesAllowed() ? (
+          <SettingsLinkRow
+            description="Model, provider, and routing rules for delegated subagents"
+            meta={delegationSummary(config)}
+            onClick={() => onOpenSubpage('delegation')}
+            title={t.settings.subpages.advancedDelegation}
+          />
+        ) : null}
         {/* Mixture of Agents mixes several providers' models; a product with one provider has
             nothing to mix, so the row goes with it. */}
-        {providerAllowed(MOA_PROVIDER_ID) ? (
+        {moaAllowed ? (
           <SettingsLinkRow
             description="Combine multiple reference models and an aggregator preset"
             meta={moaSummary(moa)}

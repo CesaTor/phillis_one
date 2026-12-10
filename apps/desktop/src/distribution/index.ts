@@ -137,6 +137,15 @@ export function apiKeyOptionAllowed(envKey: string): boolean {
   return Object.values(id.providerEnvKeys).includes(envKey)
 }
 
+/**
+ * Whether per-role model settings exist: auxiliary models, subagent routing and the context-window
+ * override. They exist to point different roles at different providers' models; a product with one
+ * provider picks a chat model and its effort, nothing else.
+ */
+export function modelRolesAllowed(): boolean {
+  return !identity()?.onlyProviders
+}
+
 /** Whether upstream's free tier (its own provider's identity) is offered. */
 export function freeTierAllowed(): boolean {
   return providerAllowed('nous')

@@ -68,6 +68,7 @@ import { useSettingsRequestScope } from './profile-scope'
 import { SettingsCard, SettingsDisclosure, SettingsGroup } from './settings-card'
 import { useSettingsEditsActiveAgent } from './settings-owner-request'
 import { dismissStaleAux, readStaleAuxDismissal, staleAuxFingerprint } from './stale-aux-dismissal'
+import { modelRolesAllowed } from '@/distribution'
 
 // Skeleton mirror of the Model settings DOM so the page keeps its shape while
 // the provider/model catalog loads, instead of collapsing to a centered
@@ -528,7 +529,9 @@ function MainModelDefaults({ config, extraRows, mainModel, onChange, providers, 
           />
         )
       )}
-      {extraRows}
+      {/* The extra default rows are per-role knobs (the main model's context-window override): they
+          exist to correct a model that misreports itself. One provider does not need them. */}
+      {modelRolesAllowed() ? extraRows : null}
     </>
   )
 

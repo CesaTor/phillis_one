@@ -88,6 +88,7 @@ import { SharedMetricsSettings } from './shared-metrics-settings'
 import { settingsSubpages } from './subpages'
 import { useDeepLinkHighlight } from './use-deep-link-highlight'
 import { useSettingDeepLink } from './use-setting-deep-link'
+import { modelRolesAllowed } from '@/distribution'
 
 const VOICE_MODE_LABELS = { chained: 'Chained', 'gpt-live': 'GPT-Live' }
 
@@ -849,7 +850,12 @@ function ConfigSettingsInner({
     )
   }
 
-  const visibleFields = filterConfigVisibleFields(activeSectionId, fields, config, agentModel, unifiedGlobalModel)
+  // A product with one provider has nothing to pin per role: the main model's context-window
+  // override only exists to correct a model that misreports it.
+  const productFields = modelRolesAllowed()
+    ? fields
+    : fields.filter(([key]) => key !== 'model_context_length')
+  const visibleFields = filterConfigVisibleFields(activeSectionId, productFields, config, agentModel, unifiedGlobalModel)
   if (portalSafety) {
     return renderPage(
       <PortalSafetySettings
