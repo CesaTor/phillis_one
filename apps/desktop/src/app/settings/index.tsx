@@ -117,6 +117,10 @@ const SETTINGS_VIEWS: readonly SettingsViewId[] = [
   'about'
 ]
 
+// Where Settings opens when the product hides its default page (`config:model`): the first
+// destination this build actually offers, so a hidden row never becomes a blank screen.
+const firstAllowedView = (): SettingsViewId => SETTINGS_VIEWS.find(view => settingsViewAllowed(view)) ?? 'gateway'
+
 // Pages that take nothing but the resolved sub-page.
 const SUBPAGE_VIEWS: Partial<Record<SettingsViewId, ComponentType<{ subpage?: string }>>> = {
   'config:appearance': AppearanceSettings,
@@ -400,7 +404,11 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
   const [activeView] = useRouteEnumParam(
     'tab',
     SETTINGS_VIEWS,
-    !settingsViewAllowed('config:model') ? 'config:appearance' : simplified ? 'billing' : 'config:model'
+    !settingsViewAllowed('config:model')
+      ? firstAllowedView()
+      : simplified
+        ? 'billing'
+        : 'config:model'
   )
 
   useEffect(() => recordSettingsUse(showsHome, activeView), [activeView, showsHome])
@@ -500,7 +508,7 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
   // page leaves the nav, so a deep link must not land on it either.
   useEffect(() => {
     if (activeView === 'knowledge-base' && !knowledgeBaseAvailable) {
-      setActiveView(settingsViewAllowed('config:model') ? 'config:model' : 'config:appearance')
+      setActiveView(settingsViewAllowed('config:model') ? 'config:model' : firstAllowedView())
     }
   }, [activeView, knowledgeBaseAvailable, setActiveView])
 

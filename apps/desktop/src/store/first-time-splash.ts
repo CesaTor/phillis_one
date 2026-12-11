@@ -20,6 +20,7 @@ import type { ExistingUserVerdict } from '@/lib/existing-user'
 
 import { $guidanceLedger, guidanceMark, markGuidance } from './guidance-ledger'
 import { recordIaAction } from './ia-metrics'
+import { personalizationAllowed } from '@/distribution'
 
 export type FirstTimeSplashClose = 'close' | 'escape' | 'nav' | 'signup'
 
@@ -71,6 +72,13 @@ function open(reason: 'reopened' | 'shown'): void {
 /** Settle the splash on the latest verdict; repeated calls are no-ops once it is decided. */
 export function considerFirstTimeSplash(verdict: ExistingUserVerdict): void {
   if (verdict === 'unknown' || $firstTimeSplash.get() || guidanceMark('firstTimeSplash')) {
+    return
+  }
+
+  // The product has one fixed look: its first-run screen would offer accents, backgrounds and
+  // spacing that mean nothing here, so it is settled once and never shown.
+  if (!personalizationAllowed()) {
+    markGuidance('firstTimeSplash', 'not_applicable')
     return
   }
 

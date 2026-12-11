@@ -48,6 +48,7 @@ import { redesignSettingsLabels } from './redesign-navigation'
 import { redesignNavigationCopy } from './redesign-navigation-copy'
 import { SettingsGroup } from './settings-card'
 import { type SettingsHomeRowId, useSettingsHomeCopy } from './settings-home-copy'
+import { personalizationAllowed } from '@/distribution'
 
 /** The one-time "these settings apply to every agent" note stays dismissed across launches. */
 export const $settingsHomeBannerDismissed = persistentAtom(
@@ -222,13 +223,18 @@ export function SettingsHome() {
       title: copy.sections.look.title,
       description: copy.sections.look.description,
       rows: [
-        {
-          id: 'appearance',
-          label: labels['config:appearance'],
-          description: copy.rows.appearance,
-          icon: Palette,
-          onSelect: () => openTab('config:appearance')
-        },
+        // One look for the whole company: the page that changes it never appears in the list.
+        ...(personalizationAllowed()
+          ? ([
+              {
+                id: 'appearance',
+                label: labels['config:appearance'],
+                description: copy.rows.appearance,
+                icon: Palette,
+                onSelect: () => openTab('config:appearance')
+              }
+            ] as const)
+          : []),
         {
           id: 'notifications',
           label: labels.notifications,

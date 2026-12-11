@@ -36,6 +36,9 @@ interface DistributionIdentity {
   hostedConnectors: boolean
   /** Whether the plugin/skill catalog is fetched from upstream's static host (upstream: yes). */
   remoteCatalog?: boolean
+  /** Whether people may personalise the look (accent, backgrounds, spacing) and see the first-run
+   *  tour that offers it (upstream: yes). A private, branded install keeps one look for everyone. */
+  personalization?: boolean
   /** Whether the app can attach to a backend on another machine (upstream: yes). */
   remoteBackend?: boolean
   /** Whether the catalog shows its "build your own" developer banner (upstream: yes). */
@@ -99,6 +102,8 @@ const REAGENT: DistributionIdentity = {
   developerCatalog: false,
   // Local only: the product installs on this computer, and the installer never asks for a URL.
   remoteBackend: false,
+  // One look for the whole company: no accent picker, no background gallery, no first-run tour.
+  personalization: false,
   // Nothing in this product points at Nous: no portal, no terms of theirs, no installer page, no
   // issue tracker, no docs. The surfaces that offered them hide the affordance instead.
   omitLinks: new Set([
@@ -200,6 +205,11 @@ export function freeTierAllowed(): boolean {
   return providerAllowed('nous')
 }
 
+/** Whether people may personalise the look and see the first-run tour that offers it. */
+export function personalizationAllowed(): boolean {
+  return identity()?.personalization ?? true
+}
+
 /** Whether the app may attach to a backend on another machine (upstream: yes). */
 export function remoteBackendAllowed(): boolean {
   return identity()?.remoteBackend ?? true
@@ -244,6 +254,10 @@ export function settingsLabel(id: string, fallback: string): string {
 export function settingsViewAllowed(view: string): boolean {
   if (view === 'knowledge-base') {
     return distribution() === 'reagent'
+  }
+
+  if (view === 'config:appearance' && !personalizationAllowed()) {
+    return false
   }
 
   return !(identity()?.hiddenSettings.has(view.split('&')[0]) ?? false)
