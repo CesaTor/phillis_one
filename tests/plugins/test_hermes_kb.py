@@ -10,6 +10,7 @@ from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 
 from hermes_cli.plugin_isolation import import_user_code
+from hermes_cli.plugins import PluginManager
 from hermes_cli.web_server_dashboard import _discover_dashboard_plugins
 
 
@@ -115,6 +116,20 @@ def test_preview_is_read_only_and_save_revalidates_current_files(kb):
         is True
     )
     assert client.get("/state").json()["connection"]["kb"] == str(replacement)
+
+
+def test_disabling_the_bundled_kb_keeps_the_existing_connection(kb):
+    client, home, _, body = kb
+    assert client.post("/connect", json=body).json()["report"]["valid"]
+    path = home / "plugin-data" / "hermes-kb" / "connection.json"
+    initial = path.read_bytes()
+
+    (home / "config.yaml").write_text("plugins:\n  disabled: [hermes-kb]\n", encoding="utf-8")
+    manager = PluginManager(owner_home=home)
+    manager.discover_and_load()
+
+    assert not manager._plugins["hermes-kb"].enabled
+    assert path.read_bytes() == initial
 
 
 def test_kb_is_local_and_coordinator_owned(kb, monkeypatch):
