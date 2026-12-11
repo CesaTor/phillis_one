@@ -4,6 +4,8 @@ import argparse
 import json
 import logging
 import re
+import threading
+import time
 from pathlib import Path
 
 from hermes_cli.config import load_config_readonly
@@ -13,6 +15,41 @@ from .knowledge import in_requrv_one
 from .knowledge import library as lib
 from .knowledge import memory as mem
 from .knowledge import revisions as rev
+
+# One startup alignment at a time per process; reconcile() has its own cross-process lock.
+_auto_check = threading.Lock()
+STARTUP_FRESHNESS_HOURS = 6
+
+
+def align_at_startup(freshness_hours=STARTUP_FRESHNESS_HOURS):
+    """Align the bots in the background when the first session starts, at most once per window.
+
+    Opening the app and starting to work is the event: nobody should have to press "controlla e
+    allinea" to find yesterday's folders. reconcile() takes check.lock and skips bots with a turn
+    open, so this never steps on a chat in progress. Returns the thread it started, or None.
+    """
+    try:
+        if not lib.connection():
+            return None
+        marker = lib.data_dir() / "last.json"
+        if marker.is_file() and time.time() - marker.stat().st_mtime < freshness_hours * 3600:
+            return None
+    except (lib.FAILURES, OSError):
+        return None
+    if not _auto_check.acquire(blocking=False):
+        return None
+
+    def run():
+        try:
+            lib.reconcile()
+        except lib.FAILURES as exc:
+            logging.getLogger(__name__).warning("Allineamento all'avvio non riuscito: %s", exc)
+        finally:
+            _auto_check.release()
+
+    thread = threading.Thread(target=run, daemon=True, name="hermes-kb-startup-check")
+    thread.start()
+    return thread
 
 
 def register(ctx):
@@ -222,6 +259,7 @@ def register(ctx):
         ("on_skill_lifecycle", lifecycle),
         ("pre_llm_call", before_turn),
         ("on_session_end", end_turn),
+        ("on_session_start", lambda **_: align_at_startup()),
     ):
         ctx.register_hook(event, callback)
     ctx.register_cli_command(

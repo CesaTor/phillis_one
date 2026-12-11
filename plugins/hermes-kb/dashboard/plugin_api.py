@@ -41,6 +41,20 @@ router = APIRouter(dependencies=[Depends(require_local_owner)])
 checks: dict[Path, asyncio.Task] = {}
 
 
+def start_check(owner: Path) -> bool:
+    """Run one alignment in the background; True while a check is in flight.
+
+    Alignment is not a thing people should have to remember to press: choosing the folder and
+    starting a session are the events that trigger it. A second call while one is running joins
+    the running check instead of queueing another.
+    """
+    running = checks.get(owner)
+    if running and not running.done():
+        return True
+    checks[owner] = asyncio.create_task(asyncio.to_thread(library.reconcile))
+    return True
+
+
 class KBFolder(BaseModel, frozen=True, extra="forbid"):
     path: str
 
@@ -93,16 +107,15 @@ def validate(body: KBFolder):
 @router.post("/connect")
 async def connect(body: KBFolder):
     owner = library.root()
-    previous = checks.get(owner)
     try:
         result = await asyncio.to_thread(library.connect_kb, body.path)
     except library.FAILURES as exc:
         report = {"valid": False, "errors": str(exc).splitlines(), "warnings": []}
         return {**status(), "report": report}
-    task = checks.get(owner)
-    if task is previous and task and task.done():
-        checks.pop(owner)
-    return {**result, "checking": bool(task and not task.done())}
+    # Linking the folder IS the event: the bots are aligned without waiting for a button. If a
+    # check was already running, this joins it rather than starting a second one.
+    start_check(owner)
+    return {**result, "checking": True}
 
 
 @router.post("/check")
@@ -114,7 +127,7 @@ async def check():
         return {**call(library.state), "checking": True}
     if not library.connection():
         raise HTTPException(400, detail="Collega prima le cartelle della KB.")
-    checks[owner] = asyncio.create_task(asyncio.to_thread(library.reconcile))
+    start_check(owner)
     return {**library.state(), "checking": True}
 
 
