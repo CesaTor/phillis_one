@@ -16,11 +16,21 @@ export const LAUNCH_HOME_SCOPE = { connectionId: LOCAL_CONNECTION_ID, profile: '
 // Every Hive operation takes its (backend, profile) from the caller: the page pins the active
 // agent once per submit, onboarding pins its own target, the seed pins the launch home. Nothing
 // here may re-read the ambient scope, and none of them may fall back to `local`.
+export const HIVE_PROVIDER = 'requrv-hive'
+
 export async function readHive(scope: ProfileScope) {
   const keySaved = (await getEnvVars(scope))[keyName]?.is_set === true
   const options = keySaved ? await getGlobalModelOptions(undefined, scope) : null
+  // What the key unlocks: the models this org publishes. Empty means the key has none approved.
+  const models = options?.providers?.find(row => row.slug === HIVE_PROVIDER)?.models ?? []
+  const current = options?.provider === HIVE_PROVIDER ? options.model : null
 
-  return { keySaved, model: options?.provider === 'requrv-hive' ? options.model : null }
+  return { keySaved, model: current, models }
+}
+
+/** Point new chats at one of the org's models. The provider never enters the question: there is one. */
+export async function setHiveModel(model: string, scope: ProfileScope) {
+  await setMainModelAssignment({ provider: HIVE_PROVIDER, model }, scope, { skipConfirmPrompt: true })
 }
 
 export async function saveHiveKey(key: string, scope: ProfileScope) {
@@ -37,11 +47,12 @@ export async function saveHiveKey(key: string, scope: ProfileScope) {
   return 'saved'
 }
 
-export async function ensureDefaultHiveModel(scope: ProfileScope): Promise<boolean> {
+/** Make sure new chats have one of the org's models. Returns the model now in effect. */
+export async function ensureDefaultHiveModel(scope: ProfileScope): Promise<string | null> {
   const choice = defaultModelChoice()
 
   if (!choice) {
-    return false
+    return null
   }
 
   const options = await getGlobalModelOptions({ explicitOnly: false }, scope)
@@ -49,12 +60,12 @@ export async function ensureDefaultHiveModel(scope: ProfileScope): Promise<boole
   const model = models.includes(choice.model) ? choice.model : models[0]
 
   if (!model) {
-    return false
+    return null
   }
 
   if (options.provider !== choice.provider || !models.includes(options.model ?? '')) {
     await setMainModelAssignment({ ...choice, model }, scope, { skipConfirmPrompt: true })
   }
 
-  return true
+  return model
 }

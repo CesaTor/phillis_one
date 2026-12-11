@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useI18n } from '@/i18n'
 
-import { ensureDefaultHiveModel, readHive, saveHiveKey } from './api'
+import { ensureDefaultHiveModel, readHive, saveHiveKey, setHiveModel } from './api'
 import { hiveCopy } from './i18n'
 
 const hiveKey = ['requrv-hive'] as const
@@ -18,6 +18,7 @@ export function HivePage() {
   const copy = hiveCopy(locale)
   const queryClient = useQueryClient()
   const [key, setKey] = useState('')
+  const [switching, setSwitching] = useState(false)
   const [inFlight, setInFlight] = useState(0)
   const [failure, setFailure] = useState<'error' | 'noModel' | 'offline' | 'refused' | null>(null)
   // The page edits whatever agent the window is showing: its active backend AND profile, not a
@@ -29,6 +30,7 @@ export function HivePage() {
   const status = useQuery({ queryKey: hiveStatusKey(ownerKey), queryFn: () => readHive(owner), retry: false })
   const state = status.data
   const keySaved = state?.keySaved === true
+  const models = state?.models ?? []
   const issue = failure ? copy[failure] : status.isError ? copy.readError : null
 
   // A key typed for, or an error reported by, one agent never carries to another.
@@ -121,6 +123,44 @@ export function HivePage() {
           value={key}
         />
         {issue && <p className="text-sm text-destructive" role="alert">{issue}</p>}
+        {models.length > 0 && (
+          <div className="grid gap-1.5">
+            <label className="text-sm font-medium" htmlFor="requrv-hive-model">
+              {copy.model}
+            </label>
+            <select
+              className="h-9 w-full rounded-md border border-(--ui-stroke-tertiary) bg-(--ui-bg-quinary) px-2 text-sm"
+              disabled={pending || switching}
+              id="requrv-hive-model"
+              onChange={async event => {
+                const next = event.currentTarget.value
+
+                if (!next || next === state?.model) {
+                  return
+                }
+
+                setSwitching(true)
+                setFailure(null)
+
+                try {
+                  await setHiveModel(next, owner)
+                } catch {
+                  setFailure('error')
+                } finally {
+                  await queryClient.invalidateQueries({ queryKey: hiveStatusKey(ownerKey) })
+                  setSwitching(false)
+                }
+              }}
+              value={state?.model ?? ''}
+            >
+              {models.map(model => (
+                <option key={model} value={model}>
+                  {model}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">
           <Button disabled={!key.trim() || pending} type="submit">
             {keySaved ? copy.replace : copy.connect}

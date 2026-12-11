@@ -1421,12 +1421,28 @@ export async function saveOnboardingApiKey(
       if (generation !== flowGeneration) {
         return { ok: false }
       }
+      // The key works: now let them pick which of the org's models answers their chats. The card
+      // is the same one every other provider path ends on, and its picker only ever lists the
+      // models this key unlocked — the choice is theirs, the provider is not.
       if (!ready) {
-        return { ok: false, message: hiveCopy(getRuntimeI18nLocale()).noModel }
+        // Nothing to choose from: finish as before rather than hold the person on a card whose
+        // picker would be empty.
+        notifyReady(label)
+        completeDesktopOnboarding(true)
+        ctx.onCompleted?.()
+
+        return { ok: true }
       }
+
       notifyReady(label)
-      completeDesktopOnboarding(true)
-      ctx.onCompleted?.()
+      setFlow({
+        status: 'confirming_model',
+        providerSlug: 'requrv-hive',
+        currentModel: ready,
+        label,
+        savedModel: true,
+        saving: false
+      })
 
       return { ok: true }
     }

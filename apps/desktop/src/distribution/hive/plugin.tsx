@@ -4,8 +4,7 @@ import {
   type PaletteContribution,
   type RouteContribution,
   ROUTES_AREA,
-  SIDEBAR_NAV_AREA,
-  type SidebarNavContribution
+  SIDEBAR_NAV_AREA
 } from '@hermes/plugin-sdk'
 
 import { createPluginContext } from '@/contrib/plugin'
@@ -29,12 +28,8 @@ export function registerHive(): void {
       data: { path: '/hive' } satisfies RouteContribution,
       render: () => <HivePage />
     },
-    {
-      id: 'nav',
-      area: SIDEBAR_NAV_AREA,
-      order: 40,
-      data: { codicon: 'key', label: 'Hive', path: '/hive' } satisfies SidebarNavContribution
-    },
+    // No rail entry: the page is the Hive row in Settings, and the rail stays the five places
+    // people work in. The route and the palette entry stay so IT can still deep-link to it.
     {
       id: 'palette',
       area: PALETTE_AREA,
