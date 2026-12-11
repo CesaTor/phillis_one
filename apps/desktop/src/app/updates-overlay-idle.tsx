@@ -20,6 +20,7 @@ import { resolveUpdateCopy, rollbackRelease, type UpdateTarget } from '@/lib/upd
 import { fetchUpdateNoteItems, updateNotesSource, updateNotesUrl, updateReleaseTag } from '@/lib/update-notes'
 import type { BackendUpdateWaitState } from '@/store/backend-update-wait'
 import { usePortalShell } from '@/store/shell-variant'
+import { updateFeedAllowed } from '@/distribution'
 import { retryBackendUpdatePreflight, setUpdateOverlayOpen } from '@/store/updates'
 import { sourceUpdateChannel } from '@/store/updates-channel'
 
@@ -291,6 +292,22 @@ export function UpdatesOverlayIdleView({
   const u = t.updates
   const notes = useUpdateNotes(status, updateAvailable)
   const portal = usePortalShell()
+
+  // No feed, no check, so no failure to report: the panel says what the app is. Anything about
+  // reaching a server here would be noise the person cannot act on.
+  if (!updateFeedAllowed()) {
+    return (
+      <div className="grid gap-4 px-6 pb-6 pt-1 pr-8">
+        <VersionHero
+          renderHeading={heading => (
+            <DialogTitle className="text-lg font-semibold tracking-tight">{heading}</DialogTitle>
+          )}
+          version={version}
+        />
+        {version ? <VersionDetails version={version} /> : null}
+      </div>
+    )
+  }
 
   if (!status && checking) {
     return (

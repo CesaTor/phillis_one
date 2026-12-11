@@ -47,6 +47,7 @@ import { useSettingsPagesCopy } from './settings-pages-copy'
 import { UninstallSection } from './uninstall-section'
 import { UpdateChannelRow } from './update-channel-row'
 import { useSettingDeepLink } from './use-setting-deep-link'
+import { updateFeedAllowed } from '@/distribution'
 
 interface AboutSettingsProps {
   subpage?: string
@@ -113,7 +114,7 @@ function AppUpdatesSettings({ includeUninstall }: AppUpdatesSettingsProps): Reac
     <SettingsContent>
       <VersionHero version={version} />
       <div className="mx-auto mt-4 w-full max-w-2xl">
-        {!cloudOwned.client && (
+        {!cloudOwned.client && updateFeedAllowed() && (
           <>
             <SectionHeading icon={RefreshCw} title={t.settings.about.updates} />
             <div className="grid gap-3" id={settingElementId(SETTING_IDS.about.updates)}>
@@ -173,14 +174,14 @@ function RedesignAbout({ clientOwned, includeUninstall, remote, showBackend, ver
             <AppVersionRow clientOwned={clientOwned} separateGateway={showBackend} version={version} />
             {showBackend && <GatewayVersionRow version={version} />}
             {!remote && <LocalAgentVersionRow version={version} />}
-            {!clientOwned && <UpdateChannelRow />}
-            {showBackend && (
+            {!clientOwned && updateFeedAllowed() && <UpdateChannelRow />}
+            {showBackend && updateFeedAllowed() && (
               <UpdateChannelRow
                 target="backend"
                 title={hasClientChannel ? t.settings.about.channel.backendTitle : undefined}
               />
             )}
-            {!clientOwned && <PrestageUpdatesRow />}
+            {!clientOwned && updateFeedAllowed() && <PrestageUpdatesRow />}
           </SettingsCard>
         </SettingsGroup>
         {showDetails && version && (

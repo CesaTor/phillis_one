@@ -8,6 +8,7 @@ import { ExternalLink } from '@/lib/external-link'
 import { shortVersion } from '@/lib/version-label'
 import { $backendUpdateStatus, $updateStatus, type UpdateTarget } from '@/store/updates'
 import { sourceUpdateTrack, type SourceUpdateTrack } from '@/store/updates-channel'
+import { updateFeedAllowed } from '@/distribution'
 
 /**
  * Human label for an external build's runtime source: the resolution rung
@@ -197,6 +198,9 @@ function VersionDetailsList({
     version.source === 'ci' ? 'CI' : version.source ? version.source[0].toUpperCase() + version.source.slice(1) : null
   const distribution = formatDistributionLabel(version, u)
   const runtime = formatRuntimeLabel(version, u)
+  // A product without a feed also has no upstream commit to link to, and its install path is a
+  // detail for us, not for the person reading this panel.
+  const product = !updateFeedAllowed()
 
   return (
     <dl className="grid gap-2 rounded-lg border border-border/70 bg-muted/20 px-3 py-3 text-sm">
@@ -204,7 +208,7 @@ function VersionDetailsList({
       {backendChannel && (
         <ChannelRow action={channelAction} label={t.settings.about.channel.backendTitle} track={track} />
       )}
-      {version.commit && (
+      {version.commit && !product && (
         <div className="flex justify-between gap-4">
           <dt className="text-muted-foreground">{u.versionDetailsCommit}</dt>
           <dd className="break-all text-right">
@@ -229,7 +233,7 @@ function VersionDetailsList({
           </dd>
         </div>
       )}
-      {distribution && (
+      {distribution && !product && (
         <div className="flex justify-between gap-4">
           <dt className="text-muted-foreground">{u.versionDetailsDistribution}</dt>
           <dd>{distribution}</dd>
@@ -241,7 +245,7 @@ function VersionDetailsList({
           <dd className="break-all text-right">{runtime}</dd>
         </div>
       )}
-      {version.installId && (
+      {version.installId && !product && (
         <div className="flex justify-between gap-4">
           <dt className="text-muted-foreground">{u.versionDetailsInstallId}</dt>
           <dd className="break-all text-right font-mono text-xs">

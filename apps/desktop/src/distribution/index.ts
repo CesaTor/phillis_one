@@ -36,6 +36,9 @@ interface DistributionIdentity {
   hostedConnectors: boolean
   /** Whether the plugin/skill catalog is fetched from upstream's static host (upstream: yes). */
   remoteCatalog?: boolean
+  /** Whether the app checks an update feed and offers release notes (upstream: yes). A product
+   *  shipped from its own branch has no feed to ask, so it neither checks nor reports a failure. */
+  updateFeed?: boolean
   /** Whether people may personalise the look (accent, backgrounds, spacing) and see the first-run
    *  tour that offers it (upstream: yes). A private, branded install keeps one look for everyone. */
   personalization?: boolean
@@ -104,6 +107,8 @@ const REAGENT: DistributionIdentity = {
   remoteBackend: false,
   // One look for the whole company: no accent picker, no background gallery, no first-run tour.
   personalization: false,
+  // Updates come with the installer: no feed to poll, nothing to point at someone else's repo.
+  updateFeed: false,
   // Nothing in this product points at Nous: no portal, no terms of theirs, no installer page, no
   // issue tracker, no docs. The surfaces that offered them hide the affordance instead.
   omitLinks: new Set([
@@ -203,6 +208,11 @@ export function apiKeyOptionAllowed(envKey: string): boolean {
 /** Whether upstream's free tier (its own provider's identity) is offered. */
 export function freeTierAllowed(): boolean {
   return providerAllowed('nous')
+}
+
+/** Whether the app checks an update feed and offers release notes (upstream: yes). */
+export function updateFeedAllowed(): boolean {
+  return identity()?.updateFeed ?? true
 }
 
 /** Whether people may personalise the look and see the first-run tour that offers it. */
