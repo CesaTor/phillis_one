@@ -174,7 +174,7 @@ export function KnowledgeBaseSettings({ ctx }: { ctx: PluginContext }) {
   }
 
   return (
-    <div className="mx-auto flex h-full w-full max-w-3xl flex-col gap-6 overflow-y-auto p-6 sm:p-8">
+    <div className="flex h-full w-full flex-col gap-6 overflow-y-auto p-6 sm:p-8">
       <section aria-labelledby="kb-folders" className="space-y-3">
         <div>
           <h2 className="text-base font-semibold" id="kb-folders">
