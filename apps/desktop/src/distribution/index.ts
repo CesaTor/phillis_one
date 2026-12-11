@@ -38,6 +38,8 @@ interface DistributionIdentity {
   remoteCatalog?: boolean
   /** Base URL of the product's own catalog (directory holding ``plugins.json``/``skills.json``). */
   catalogBase?: string
+  /** Upstream URLs this product must not link to at all: `distributionLink` answers `''` for them. */
+  omitLinks?: ReadonlySet<string>
   /** The model the product starts on once its provider's key exists (upstream: null). */
   defaultModel?: string
   /** Dictation backend, when the product ships its own (upstream's ladder applies when absent). */
@@ -95,6 +97,19 @@ const REAGENT: DistributionIdentity = {
   // The catalog we maintain (repo `requrv-skills`, published on Pages). Replaceable at runtime by
   // `catalog.base_url` in config, so changing host or organization needs no new build.
   catalogBase: 'https://cesare.torchia.eu/requrv-skills',
+  // Nothing in this product points at Nous: no portal, no terms of theirs, no installer page, no
+  // issue tracker, no docs. The surfaces that offered them hide the affordance instead.
+  omitLinks: new Set([
+    'https://discord.gg/NousResearch',
+    'https://github.com/NousResearch/hermes-agent/issues',
+    'https://hermes-agent.nousresearch.com/',
+    'https://hermes-agent.nousresearch.com/docs/user-guide/features/web-dashboard#one-owner-per-hermes',
+    'https://hermes-agent.nousresearch.com/docs/user-guide/session-storage-recovery#when-the-three-steps-do-not-work',
+    'https://portal.nousresearch.com',
+    'https://portal.nousresearch.com/help',
+    'https://portal.nousresearch.com/privacy',
+    'https://portal.nousresearch.com/terms'
+  ]),
   metrics: false,
   // No ReQurv account, plan or billing lives in this app: the portal owns them.
   hiddenSettings: new Set(['billing', 'usage', 'config:advanced', 'advanced']),
@@ -246,9 +261,22 @@ export function distributionMark(): null | string {
   return identity()?.mark ?? null
 }
 
-/** `url`, or the page this distribution puts in its place. */
+/**
+ * `url`, or the page this distribution puts in its place. An empty answer means "no link at all":
+ * the caller must hide the affordance rather than render a dead or foreign destination.
+ */
 export function distributionLink(url: string): string {
-  return identity()?.links[url] ?? url
+  const id = identity()
+
+  if (!id) {
+    return url
+  }
+
+  if (id.omitLinks?.has(url)) {
+    return ''
+  }
+
+  return id.links[url] ?? url
 }
 
 /** The `default` profile's @handle; plugins read it as `ctx.defaultBotHandle`. */

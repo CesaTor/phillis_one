@@ -4,9 +4,11 @@ import { useI18n } from '@/i18n'
 import { ExternalLink } from '@/lib/external-link'
 import { type ButterbarItem, useButterbar } from '@/store/butterbar'
 import { $freeTierStatus } from '@/store/free-tier'
+import { distributionLink } from '@/distribution'
 
-const TERMS_URL = 'https://portal.nousresearch.com/terms'
-const PRIVACY_URL = 'https://portal.nousresearch.com/privacy'
+// No upstream account terms here: a product that names no links renders no notice at all.
+const TERMS_URL = distributionLink('https://portal.nousresearch.com/terms')
+const PRIVACY_URL = distributionLink('https://portal.nousresearch.com/privacy')
 
 function TermsNotice() {
   const copy = useI18n().t.butterbar.legal
@@ -34,7 +36,7 @@ const TERMS_BUTTERBAR: ButterbarItem = { id: 'portal-terms', node: <TermsNotice 
 export function TermsButterbar() {
   const freeTier = useStore($freeTierStatus)
 
-  useButterbar(freeTier?.available ? TERMS_BUTTERBAR : null)
+  useButterbar(freeTier?.available && TERMS_URL && PRIVACY_URL ? TERMS_BUTTERBAR : null)
 
   return null
 }
