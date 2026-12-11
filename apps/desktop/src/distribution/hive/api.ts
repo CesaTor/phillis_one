@@ -20,7 +20,9 @@ export const HIVE_PROVIDER = 'requrv-hive'
 
 export async function readHive(scope: ProfileScope) {
   const keySaved = (await getEnvVars(scope))[keyName]?.is_set === true
-  const options = keySaved ? await getGlobalModelOptions(undefined, scope) : null
+  // explicitOnly would answer with the models named in the config — i.e. just the one in use.
+  // The question here is what the key unlocks, so ask for everything Hive offers.
+  const options = keySaved ? await getGlobalModelOptions({ explicitOnly: false }, scope) : null
   // What the key unlocks: the models this org publishes. Empty means the key has none approved.
   const models = options?.providers?.find(row => row.slug === HIVE_PROVIDER)?.models ?? []
   const current = options?.provider === HIVE_PROVIDER ? options.model : null
