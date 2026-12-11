@@ -47,7 +47,7 @@ import { useSettingsPagesCopy } from './settings-pages-copy'
 import { UninstallSection } from './uninstall-section'
 import { UpdateChannelRow } from './update-channel-row'
 import { useSettingDeepLink } from './use-setting-deep-link'
-import { updateFeedAllowed } from '@/distribution'
+import { updateChannelChoiceAllowed, updateFeedAllowed } from '@/distribution'
 
 interface AboutSettingsProps {
   subpage?: string
@@ -119,8 +119,8 @@ function AppUpdatesSettings({ includeUninstall }: AppUpdatesSettingsProps): Reac
             <SectionHeading icon={RefreshCw} title={t.settings.about.updates} />
             <div className="grid gap-3" id={settingElementId(SETTING_IDS.about.updates)}>
               <UpdateStatusCard target="client" version={version} />
-              <UpdateChannelRow />
-              <PrestageUpdatesRow />
+              {updateChannelChoiceAllowed() && <UpdateChannelRow />}
+              {updateChannelChoiceAllowed() && <PrestageUpdatesRow />}
               {/* Client and remote backend updates are independent. Only the client has release notes. */}
               {showBackend && <UpdateStatusCard showReleaseNotes={false} target="backend" version={version} />}
               {showBackend && (
@@ -174,14 +174,14 @@ function RedesignAbout({ clientOwned, includeUninstall, remote, showBackend, ver
             <AppVersionRow clientOwned={clientOwned} separateGateway={showBackend} version={version} />
             {showBackend && <GatewayVersionRow version={version} />}
             {!remote && <LocalAgentVersionRow version={version} />}
-            {!clientOwned && updateFeedAllowed() && <UpdateChannelRow />}
-            {showBackend && updateFeedAllowed() && (
+            {!clientOwned && updateChannelChoiceAllowed() && <UpdateChannelRow />}
+            {showBackend && updateChannelChoiceAllowed() && (
               <UpdateChannelRow
                 target="backend"
                 title={hasClientChannel ? t.settings.about.channel.backendTitle : undefined}
               />
             )}
-            {!clientOwned && updateFeedAllowed() && <PrestageUpdatesRow />}
+            {!clientOwned && updateChannelChoiceAllowed() && <PrestageUpdatesRow />}
           </SettingsCard>
         </SettingsGroup>
         {showDetails && version && (

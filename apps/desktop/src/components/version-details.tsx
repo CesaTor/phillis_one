@@ -8,7 +8,7 @@ import { ExternalLink } from '@/lib/external-link'
 import { shortVersion } from '@/lib/version-label'
 import { $backendUpdateStatus, $updateStatus, type UpdateTarget } from '@/store/updates'
 import { sourceUpdateTrack, type SourceUpdateTrack } from '@/store/updates-channel'
-import { updateFeedAllowed } from '@/distribution'
+import { updateChannelChoiceAllowed } from '@/distribution'
 
 /**
  * Human label for an external build's runtime source: the resolution rung
@@ -200,7 +200,7 @@ function VersionDetailsList({
   const runtime = formatRuntimeLabel(version, u)
   // A product without a feed also has no upstream commit to link to, and its install path is a
   // detail for us, not for the person reading this panel.
-  const product = !updateFeedAllowed()
+  const product = !updateChannelChoiceAllowed()
 
   return (
     <dl className="grid gap-2 rounded-lg border border-border/70 bg-muted/20 px-3 py-3 text-sm">

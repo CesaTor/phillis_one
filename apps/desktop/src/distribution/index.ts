@@ -36,9 +36,13 @@ interface DistributionIdentity {
   hostedConnectors: boolean
   /** Whether the plugin/skill catalog is fetched from upstream's static host (upstream: yes). */
   remoteCatalog?: boolean
-  /** Whether the app checks an update feed and offers release notes (upstream: yes). A product
-   *  shipped from its own branch has no feed to ask, so it neither checks nor reports a failure. */
+  /** Whether the app checks an update feed and offers release notes (upstream: yes). */
   updateFeed?: boolean
+  /** Whether people may pick the update channel and see upstream build details (upstream: yes).
+   *  A product has one channel — its own tagged releases — and no upstream commit to link to. */
+  updateChannelChoice?: boolean
+  /** `owner/name` whose releases and commits this build follows (upstream: the official repo). */
+  releaseRepository?: string
   /** Whether people may personalise the look (accent, backgrounds, spacing) and see the first-run
    *  tour that offers it (upstream: yes). A private, branded install keeps one look for everyone. */
   personalization?: boolean
@@ -107,8 +111,10 @@ const REAGENT: DistributionIdentity = {
   remoteBackend: false,
   // One look for the whole company: no accent picker, no background gallery, no first-run tour.
   personalization: false,
-  // Updates come with the installer: no feed to poll, nothing to point at someone else's repo.
-  updateFeed: false,
+  // Updates are our own tagged releases, checked here and applied only when asked.
+  updateFeed: true,
+  updateChannelChoice: false,
+  releaseRepository: 'CesaTor/phillis_one',
   // Nothing in this product points at Nous: no portal, no terms of theirs, no installer page, no
   // issue tracker, no docs. The surfaces that offered them hide the affordance instead.
   omitLinks: new Set([
@@ -213,6 +219,16 @@ export function freeTierAllowed(): boolean {
 /** Whether the app checks an update feed and offers release notes (upstream: yes). */
 export function updateFeedAllowed(): boolean {
   return identity()?.updateFeed ?? true
+}
+
+/** Whether people may pick the update channel and see upstream build details. */
+export function updateChannelChoiceAllowed(): boolean {
+  return identity()?.updateChannelChoice ?? true
+}
+
+/** `owner/name` whose releases and commits this build follows. */
+export function releaseRepository(): string {
+  return identity()?.releaseRepository ?? 'NousResearch/hermes-agent'
 }
 
 /** Whether people may personalise the look and see the first-run tour that offers it. */

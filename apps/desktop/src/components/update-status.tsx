@@ -11,6 +11,7 @@ import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, RefreshCw } from '@
 import { rollbackRelease } from '@/lib/update-copy'
 import { cn } from '@/lib/utils'
 import { shortVersion } from '@/lib/version-label'
+import { releaseRepository } from '@/distribution'
 import {
   $backendUpdateApply,
   $backendUpdateChecking,
@@ -26,8 +27,9 @@ import {
   type UpdateTarget
 } from '@/store/updates'
 
-const RELEASE_NOTES_URL = 'https://github.com/NousResearch/hermes-agent/releases'
-const INSTALLER_URL = 'https://hermes-agent.nousresearch.com/'
+// Both follow the repository this build belongs to: a product points at its own releases.
+const RELEASE_NOTES_URL = `https://github.com/${releaseRepository()}/releases`
+const INSTALLER_URL = `https://github.com/${releaseRepository()}`
 
 export type UpdateStatusTone = 'idle' | 'available' | 'error' | 'unsupported'
 

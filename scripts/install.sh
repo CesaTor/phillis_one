@@ -25,7 +25,7 @@ BRANCH="${HERMES_INSTALL_BRANCH:-reagent}"
 INSTALL_COMMIT=""
 # The update channel to install: stable (the latest published release) or main (every commit).
 # This fork publishes no releases: it follows its branch, so the product installs the code it ships.
-CHANNEL="${HERMES_INSTALL_CHANNEL:-main}"
+CHANNEL="${HERMES_INSTALL_CHANNEL:-stable}"
 INSTALL_DIR="${HERMES_INSTALL_DIR:-}"
 HERMES_HOME="${HERMES_HOME:-$HOME/.requrv_one}"
 STAGE=""
