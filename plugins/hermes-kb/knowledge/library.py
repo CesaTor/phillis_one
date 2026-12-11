@@ -8,10 +8,11 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from agent.runtime_scope import bind_profile_scope
-from agent.secret_scope import global_env_snapshot, load_env_file
+from agent.secret_scope import load_env_file
 from hermes_cli.chat_launch import hermes_command
 from hermes_cli.config import env_write_refusal, read_user_config_raw, save_env_value
 from hermes_cli.config_effective import load_root_config
+from hermes_cli.profile_env import global_env_snapshot
 from hermes_cli.profiles_run_elsewhere import run_elsewhere
 from hermes_constants import get_default_hermes_root, get_hermes_home
 from ruamel.yaml import YAML
