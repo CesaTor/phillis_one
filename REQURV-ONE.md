@@ -5,17 +5,16 @@
 
 ReQurv One is upstream Hermes (v1) with ReQurv's identity: its name, icons, logo, palette and
 type, its own home (`~/.requrv-one`), its own app/packaging identity, and ReQurv Hive as its
-model provider. It lives on the `reagent` branch as a small stack of commits over upstream
-`main`.
+model provider. It is maintained on top of upstream Hermes; see the [product plan](REQURV-PLAN.md).
 
-Without `HERMES_DISTRIBUTION=reagent` the tree builds upstream Hermes, unchanged: every hook
-below is keyed on that one variable and returns upstream's value when it is unset.
+Build without `HERMES_DISTRIBUTION=reagent` to select stock Hermes. Product-specific hooks leave
+the upstream defaults in place when that variable is unset.
 
 ## What is in this branch
 
 | Piece | File | Notes |
 |---|---|---|
-| Product identity (build) | `apps/desktop/product-identity.cjs` | name, `appId ai.requrv.*`, CLI `reagent`, no Nous release feed, `iconDir`, `hermesHomeName`, `packaging` |
+| Product identity (build) | `apps/desktop/product-identity.cjs` | name, `appId ai.requrv.*`, CLI `requrv-one`, no Nous release feed, `iconDir`, `hermesHomeName`, `packaging` |
 | Typed accessor | `apps/desktop/electron/product-identity.ts` | `PRODUCT_IDENTITY` (baked at build; derived live in dev) |
 | Own home (`~/.requrv-one`, `%LOCALAPPDATA%\requrv-one`) | `apps/desktop/electron/product-home.ts` | default home from `hermesHomeName`, exported as `HERMES_HOME` to every child; never adopts a Hermes install's runtime or `~/.local/bin/hermes` launcher |
 | Distribution module (identity) | `apps/desktop/src/distribution/index.ts` | product name, handle, theme, logo, asset/link swaps |
@@ -26,8 +25,9 @@ below is keyed on that one variable and returns upstream's value when it is unse
 | Brand assets | `apps/desktop/assets/reagent/` (app icons, Windows appx, sources, generators), `apps/desktop/public/reagent/` (in-app mark, logo, fonts) | swapped in by `iconDir`, `distributionAsset`, `distributionLogo` |
 | Installer identity | `apps/desktop/electron-builder.config.cjs`, `scripts/{before-build,after-pack,set-exe-identity,gen-msix-manifest,run-electron-builder}.mjs` | DMG window/volume, MSIX logos and publisher, exe version strings, helper-app names |
 | ReQurv Hive provider | `plugins/model-providers/requrv-hive/` | OpenAI-compatible, `REQURV_HIVE_API_KEY`, `requrv-small-3.8` (256k) |
-| Provider picker | `src/distribution/index.ts` `hiddenProviders`, `src/components/onboarding/index.tsx` | upstream's own provider is filtered out, so a fresh ReQurv One install lands on the key form |
-| Product name in backend copy | `agent/distribution_identity.py` `product_name`/`product_cli`, `hermes_cli/auth.py` | the "no provider configured" message names ReQurv One and `requrv-one`, not Hermes |
+| Hive setup | `apps/desktop/src/distribution/hive/`, `apps/desktop/src/store/onboarding.ts`, `hermes_cli/auth.py` | validates the key and assigns an approved model on the active backend and profile; the local startup seed stays on the launch profile |
+| Settings and plugins | `apps/desktop/src/distribution/index.ts`, `requrv/plugin-catalog.json` | employee-facing Settings; one release catalog for Desktop and the backend |
+| Shared metrics | `hermes_cli/observability/` and desktop distribution gates | collection and send disabled even when enabled in an imported config |
 | Backend identity | `agent/distribution_identity.py` + hooks in `agent/system_prompt.py` | identity opening and self-help guidance say ReQurv One/ReQurv Hive; unset, byte-identical to upstream |
 | CI | `.github/workflows/reagent-build.yml` | unsigned macOS DMG and Windows MSIX/ZIP on GitHub runners |
 | Tests | `apps/desktop/src/distribution/*.test.ts`, `apps/desktop/electron/product-home.test.ts`, `apps/desktop/electron/app-icon.distribution.test.ts`, `apps/desktop/scripts/*.reagent.test.mjs` | identity contract tests |
@@ -37,10 +37,8 @@ below is keyed on that one variable and returns upstream's value when it is unse
 These lived on the older `reagent` branch (preserved at tag `reagent-pre-v1` and branch
 `reagent-legacy`) and are ported separately, on top of this one:
 
-- **Surface gating** (allowlists for views, sidebar rows, settings groups, statusbar items,
-  titlebar tools, command palette, bundled plugins, providers, onboarding keys, remote
-  connections, shared metrics, composer voice). Upstream v1 added its own redesign, so the
-  gates have to be re-decided against the new surfaces, not blindly reapplied.
+- **Whole-app allowlists.** Settings, Hive setup, shared metrics and the plugin catalog are gated.
+  The legacy allowlists for views, titlebar tools, remote connections and composer voice were not ported.
 - **Bot Library** (`hermes_cli/bot_library*.py`, `apps/desktop/src/distribution/bot-library/`,
   library locks, `config_managed` in `profile_distribution.py`, `cloud_files.py`).
 - **Second brain** (`hermes_cli/second_brain.py`, operator SOUL proposals in `prompt_builder.py`).
@@ -56,10 +54,11 @@ the bootstrap Python first), then `pnpm install --frozen-lockfile` at the reposi
 ```bash
 # dev, isolated from any installed Hermes (own HERMES_HOME, userData, app name)
 cd apps/desktop
-HERMES_DISTRIBUTION=reagent HERMES_DEV_SANDBOX_NAME=ReQurv OneDev \
+HERMES_DISTRIBUTION=reagent HERMES_DEV_SANDBOX_NAME=ReQurvOneDev \
   ../../scripts/dev-sandbox.sh --persistent -- pnpm dev
 
-# packaged, unsigned
+# packaged, unsigned; from the repo root
+cd ../..
 HERMES_DISTRIBUTION=reagent ./scripts/build-bundle.sh
 ```
 
@@ -136,22 +135,18 @@ pnpm -C apps/desktop vitest run --project ui src/distribution
 
 ## Known gaps
 
-- **First-run installer still fetches upstream Hermes**: `bootstrap-runner.ts` downloads
-  `install.sh`/`install.ps1` from NousResearch at the build's commit and the script clones
-  NousResearch/hermes-agent, so it would put upstream Hermes (no Hive plugin) into
-  `~/.requrv-one/hermes-agent`. Ship ReQurv One as a bundled payload built from this branch, or give
-  the identity an installer source (fork URL + branch, no user-bin publish).
-- **The Python backend has no distribution concept**: without `HERMES_HOME` it resolves
-  `~/.hermes`. Every desktop-spawned child gets ReQurv One's home; a `hermes` CLI run from a user's
-  own terminal would not.
+See [the product plan](REQURV-PLAN.md) and [release gates](REQURV-GATES.md) for what still needs
+an installer test, a real Hive key, or network verification.
+
+- **Bundled payload only.** Stock Hermes still has an upstream bootstrap path. Verify that neither
+  installation nor repair takes this path with the packaged ReQurv build.
+- **Shell invocations need the right environment.** Desktop sets both product and home for its
+  children. A bare stock `hermes` command from a separate terminal does not use this home.
 - **On Linux** the pre-launch read of `desktop.electron_flags` (`electron/entry.ts`) still looks in
   `~/.hermes/config.yaml` when `HERMES_HOME` is unset.
 - **Remote-only paths keep upstream's home**: SSH control sockets (`ssh-connection.ts`,
   `~/.hermes/desktop-ssh`) and remote `~/.hermes` probes. UI copy that prints `~/.hermes` paths is
   not rebranded.
-- **No first-class ReQurv Hive card in the picker yet**: the picker now hides upstream's provider and
-  falls to the API-key form (where Hive's `REQURV_HIVE_API_KEY` can be pasted), but a dedicated
-  "ReQurv Hive" row with its own copy is still to build.
 - **Backend copy is partly upstream's**: bot profiles created later start from upstream's default
   SOUL (only the default bot's is seeded); the Codex transports and other literal "Hermes" mentions
   in prompts are untouched; backend-generated messages can still say Hermes.

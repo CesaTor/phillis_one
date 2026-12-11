@@ -9,6 +9,10 @@ SPDX-PackageDownloadLocation = "https://github.com/CesaTor/phillis_one"
 [[annotations]]
 path = [
   "REQURV-ONE.md",
+  "REQURV-PLAN.md",
+  "REQURV-GATES.md",
+  "requrv/**",
+  "tests/hermes_cli/test_requrv_distribution.py",
   ".github/workflows/reagent-build.yml",
   "LICENSING.md",
   "apps/desktop/src/distribution/**",
