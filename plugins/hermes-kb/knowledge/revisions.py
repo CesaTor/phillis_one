@@ -394,14 +394,14 @@ def review(operator, bot, skill, rev):
         try:
             before = (
                 fs.child(prior, *name.split("/"))
-                .read_text(encoding="utf-8")
+                .read_text(encoding="utf-8-sig")
                 .splitlines()
                 if name in old
                 else []
             )
             after = (
                 fs.child(path, *name.split("/"))
-                .read_text(encoding="utf-8")
+                .read_text(encoding="utf-8-sig")
                 .splitlines()
                 if name in data["files"]
                 else []

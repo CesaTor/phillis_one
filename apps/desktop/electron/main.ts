@@ -1,3 +1,4 @@
+// health: allow FILE_LINES -- distribution wiring: the product home claim and the launcher rung (logic in product-home.ts); upstream's 17k-line module cannot absorb it elsewhere
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
 
 import { createGlobalRemoteSessionRoute, probeRemoteAuthMode } from './global-remote-session-route'
@@ -4727,6 +4728,7 @@ const installedRuntimeGate = createInstalledRuntimeGate(process.env, rememberLog
 // Boot rungs fall through to the first-run install card, so a timed-out probe is "unknown", not "absent" (#79087).
 const BOOT_RUNG_PROBE = { hermesHome: HERMES_HOME, onProbeTimeout: 'accept', log: rememberLog } as const
 
+// health: allow CC -- one product gate at the entry of upstream's own ladder
 async function resolveHermesBackend(backendArgs: string[], progress?: typeof advanceBootProgress): Promise<ResolvedHermesBackend> {
   const payload = await runnableBundledPayload(rememberLog, progress)
 

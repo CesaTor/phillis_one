@@ -1,3 +1,4 @@
+# health: allow FILE_LINES -- ReQurv One's routing gate is 2 lines at the resolver's entry (the logic lives in auth_requrv.py); this file is already over target and cannot shrink otherwise
 """Multi-provider authentication system for Hermes Agent.
 
 - ``ProviderConfig`` / ``PROVIDER_REGISTRY`` describe every known inference provider.
@@ -1598,16 +1599,6 @@ def _env_key_auto_detected(
     return None
 
 
-def _resolve_requrv_provider(requested: str) -> str:
-    if requested == "nous":
-        raise AuthError("Nous inference is not available in ReQurv One. Connect Hive instead.",
-                        provider=requested, code="invalid_provider")
-    if _scoped_key_env_reader()("REQURV_HIVE_API_KEY"):
-        return "requrv-hive"
-    raise AuthError("ReQurv One is not connected. Open Hive and add your organization’s key.",
-                    provider="requrv-hive", code="no_provider_configured")
-
-
 def resolve_provider(
     requested: Optional[str] = None,
     *,
@@ -1632,7 +1623,8 @@ def resolve_provider(
     normalized = (requested or "auto").strip().lower()
     normalized = _plugin_aliases().get(normalized, normalized)
     if normalized in ("auto", "nous") and active_distribution():
-        return _resolve_requrv_provider(normalized)
+        from hermes_cli.auth_requrv import resolve_requrv_provider
+        return resolve_requrv_provider(normalized, _scoped_key_env_reader())
 
     if normalized in ("openrouter", "custom") or _registry_lookup(normalized) is not None:
         return normalized

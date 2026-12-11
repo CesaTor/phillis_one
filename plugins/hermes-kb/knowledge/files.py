@@ -87,7 +87,7 @@ def checked_stat(path):
 def read_text(path):
     if not stat.S_ISREG(checked_stat(path).st_mode):
         raise KBError(f"File non regolare: {path}.")
-    return path.read_text(encoding="utf-8")
+    return path.read_text(encoding="utf-8-sig")
 
 
 def read(path):

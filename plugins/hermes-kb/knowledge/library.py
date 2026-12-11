@@ -26,7 +26,7 @@ FAILURES = (OSError, ValueError, UnicodeError)
 
 def yaml_at(path):
     try:
-        data = YAML(typ="safe").load(fs.read_text(path))
+        data = YAML(typ="safe").load(fs.read_text(path))  # windows-footgun: ok -- files.read_text() reads utf-8-sig
     except OSError as exc:
         raise fs.KBError(
             f"File non disponibile: {path}. Rendilo offline nel client cloud."
@@ -324,7 +324,7 @@ def operator_id(folder):
 
 def skill_info(folder):
     path = fs.child(folder, "SKILL.md")
-    content = fs.read_text(path)
+    content = fs.read_text(path)  # windows-footgun: ok -- files.read_text() reads utf-8-sig
     lines = content.splitlines()
     if not lines or lines[0].strip() != "---" or len(lines) > 500:
         raise fs.KBError(

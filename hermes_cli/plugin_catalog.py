@@ -329,7 +329,7 @@ def _removed_from_list(raw_list: Any) -> list[RemovedEntry]:
 def _product_snapshot() -> dict[str, Any]:
     path = Path(project_root_str()) / "requrv" / "plugin-catalog.json"
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         logger.warning("ReQurv: approved catalog snapshot unavailable: %s", path)
         return {}
