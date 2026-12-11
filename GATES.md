@@ -18,4 +18,4 @@ Scope: Ship the company KB plugin in ReQurv One and make validation an explicit,
   EVIDENCE: The boundary scanner reports no crossing for plugins/hermes-kb; the full scanner still reports four pre-existing ReQurv Hive crossings.
 
 - [x] G4: Native Desktop renders the verification result, and Hermes installs and updates the bot from a sealed release.
-  EVIDENCE: macOS Electron with a temporary home showed Cartelle valide, operator martina and department sviluppo in /tmp/requrv-kb-settings.png; the real CLI installed 0.1.0, updated to 0.1.1 and exposed the managed bot's skill-preparation tool.
+  EVIDENCE: macOS Electron with a temporary home showed Cartelle valide, operator martina and department sviluppo; the real CLI installed 0.1.0, updated to 0.1.1 and exposed the managed bot's skill-preparation tool.
