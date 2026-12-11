@@ -20,6 +20,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Optional
 
+from agent.distribution_identity import active_distribution
 from hermes_cli import desktop_plugin_halves as halves
 from hermes_constants import get_default_hermes_root
 from utils import rmtree_readonly
@@ -72,6 +73,8 @@ def _resolve_source(identifier: str, catalog_name: Optional[str]) -> tuple[str, 
     Every scheme the CLI installs from is accepted (``git@``/``ssh://`` for private plugins, ``file://``,
     ``http://``): the Webapp opens only for the signed-in owner of this host, whose keys and disk these are."""
     pc = _pc()
+    if active_distribution() and not catalog_name:
+        raise pc.PluginOperationError("ReQurv One installs desktop plugins only from the approved catalog.")
     revision = None
     if catalog_name:
         from hermes_cli import plugins_cmd_catalog as catalog

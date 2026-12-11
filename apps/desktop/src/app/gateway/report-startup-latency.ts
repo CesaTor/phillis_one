@@ -1,5 +1,7 @@
 import { randomUuid } from '@hermes/shared'
 
+import { metricsAllowed } from '@/distribution'
+
 type GatewayRequest = (
   method: 'shared_metrics.startup_latency',
   params: { elapsed_ms: number; launch_id: string; surface: 'desktop_attach' }
@@ -12,6 +14,10 @@ export async function reportStartupLatency(
   desktop: Pick<Window['hermesDesktop'], 'claimStartupLatency'> | undefined,
   request: GatewayRequest
 ): Promise<void> {
+  if (!metricsAllowed()) {
+    return
+  }
+
   const elapsedMs = (await desktop?.claimStartupLatency?.().catch(() => null)) ?? null
 
   if (elapsedMs === null) {

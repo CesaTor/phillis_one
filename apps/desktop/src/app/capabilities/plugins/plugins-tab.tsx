@@ -18,6 +18,8 @@ import { Tip } from '@/components/ui/tooltip'
 import { $pluginRecords, enablePackageDesktopHalf, type PluginRecord, setPluginEnabled } from '@/contrib/plugins-store'
 import { useContributions } from '@/contrib/react/use-contributions'
 import { pluginSettingsRouteHref, SETTINGS_PLUGINS_AREA } from '@/contrib/settings-pages'
+import { developerCatalogAllowed } from '@/distribution'
+import { brandTranslations } from '@/distribution/branding'
 import type { ProfileScope } from '@/hermes'
 import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'
@@ -81,7 +83,6 @@ import {
 } from './plugin-uninstall'
 import { runPluginUpdate, updateTargetLabel } from './plugin-update'
 import { checkPluginUpdates, PluginUpdateAllActions, updateAllPlugins } from './plugin-update-all'
-import { brandTranslations } from '@/distribution/branding'
 
 /** Deep-link anchor for a package row (`/capabilities?tab=plugins&plugin=<key>`).
  *  Accepts the agent key, the agent name, or the desktop record id. */
@@ -675,10 +676,14 @@ export function PluginActions({
   }
 
   useEffect(() => {
-    if (portal && !checkForUpdates && gatewayState === 'open') {
+    if (developerCatalogAllowed() && portal && !checkForUpdates && gatewayState === 'open') {
       void loadPluginAutoUpdate(requestGateway, scope).catch(() => undefined)
     }
   }, [checkForUpdates, gatewayState, portal, requestGateway, scope])
+
+  if (!developerCatalogAllowed()) {
+    return null
+  }
 
   // Foundations 03.1 / HADESK-262: in the redesigned 48px tab bar, keep one secondary action
   // ("Install from Git") and fold Auto-update, Update all, Open folder, and Rescan into `···`

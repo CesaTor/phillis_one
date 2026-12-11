@@ -16,7 +16,9 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from agent.distribution_identity import active_distribution
 from hermes_cli.cli_output import line_input
+from hermes_cli.plugin_catalog import get_catalog_entry
 from hermes_cli.plugin_install_phase import InstallPhase
 
 logger = logging.getLogger(__name__)
@@ -509,6 +511,10 @@ def _install_plugin_core(
     re-clone); None lets *force* decide both, as ``install --force`` does. *inspected_sha*: see
     :func:`_clone_at_reviewed_commit`."""
     requested_revision = _pc()._normalize_exact_revision(ref) if ref is not None else None
+    if active_distribution():
+        entry = get_catalog_entry(catalog["name"]) if catalog else None
+        if entry is None or identifier != entry.install_identifier or requested_revision != entry.sha or allow_removed:
+            raise _pc().PluginOperationError("ReQurv One installs only approved plugins at the catalog pin.")
     try:
         git_url, subdir = _pc()._resolve_git_url(identifier)
     except ValueError as e:
@@ -987,8 +993,13 @@ def _place_tree(entry, identifier: str, *, force: bool, ref: Optional[str], assu
     *scan_notes* collects the maintainer-reviewed findings a catalog install's scan let through."""
     from hermes_cli import plugins_cmd_catalog as catalog
     ref = (ref or "").strip() or None
-    inspected_sha = None if ref else inspected_sha
-    on_disk = _catalog_install_on_disk(entry.name, ref, inspected_sha) if entry is not None and not force else None
+    approved_only = bool(active_distribution())
+    if approved_only and (entry is None or (ref is not None and ref.lower() != entry.sha)):
+        return {"ok": False, "error": "ReQurv One installs only approved plugins at the catalog pin."}
+    inspected_sha = None if ref and not approved_only else inspected_sha
+    on_disk = None
+    if entry is not None and not force:
+        on_disk = _catalog_install_on_disk(entry.name, entry.sha if approved_only else ref, inspected_sha)
     if on_disk is not None:
         return on_disk
 

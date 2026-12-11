@@ -23,6 +23,19 @@ import { DESKTOP_PROFILE_NAME_RE } from './desktop-profile'
 import { readDirForIpc } from './fs-read-dir'
 import { gitRootForIpc } from './git-root'
 import { registerPluginFilesIpc } from './plugin-files-ipc'
+import { PRODUCT_IDENTITY } from './product-identity'
+
+function isApprovedPluginPin(identifier: string, pin: unknown, name?: string): boolean {
+  const catalog = PRODUCT_IDENTITY.approvedPluginCatalog
+
+  return catalog?.entries.some(entry =>
+    (name === undefined || name === entry.name) &&
+    entry.repo.startsWith('https://') &&
+    identifier === (entry.subdir ? `${entry.repo}#${entry.subdir}` : entry.repo) &&
+    typeof pin === 'string' && /^[a-f0-9]{40}$/.test(pin) && pin === entry.sha &&
+    !catalog.removed.some(row => row.name === entry.name || row.repo === entry.repo)
+  ) ?? false
+}
 
 export interface FsIpcDeps {
   hermesHome: string
@@ -183,6 +196,10 @@ export function registerFsIpc({
       return { ok: false, error: 'identifier is required', agent: false, desktop: false, warnings: [] }
     }
 
+    if (PRODUCT_IDENTITY.distribution === 'reagent' && !isApprovedPluginPin(identifier, payload?.ref)) {
+      return { ok: false, error: 'ReQurv One requires an approved plugin and catalog pin.', agent: false, desktop: false, warnings: [] }
+    }
+
     const { probePluginRepo } = await import('./desktop-plugin-install')
 
     return probePluginRepo(resolveGitBinary(), identifier, {
@@ -198,6 +215,11 @@ export function registerFsIpc({
     }
 
     const catalogName = typeof payload?.catalogName === 'string' ? payload.catalogName.trim() : ''
+
+    if (PRODUCT_IDENTITY.distribution === 'reagent' && !isApprovedPluginPin(identifier, payload?.sha, catalogName)) {
+      return { ok: false, error: 'ReQurv One requires an approved plugin and catalog pin.' }
+    }
+
     const { installDesktopPluginFromGit } = await import('./desktop-plugin-install')
 
     return installDesktopPluginFromGit(resolveGitBinary(), identifier, await desktopPluginsRoot(), {

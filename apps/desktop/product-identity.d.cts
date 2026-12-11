@@ -42,6 +42,11 @@ interface ProductIdentity {
   hermesHomeName: string
   /** Exported as HERMES_DISTRIBUTION to every child; null for upstream Hermes. */
   distribution: null | string
+  /** Baked from the same release snapshot as Desktop and the backend. */
+  approvedPluginCatalog?: {
+    entries: readonly { name: string; repo: string; sha: string; subdir?: string }[]
+    removed: readonly { name: string; repo?: string }[]
+  }
   /** R2 identity token on channel builds; absent on legacy products. */
   readonly token?: string
   /** Channel subscription for channel builds; legacy electron-updater label otherwise. Stable tags:

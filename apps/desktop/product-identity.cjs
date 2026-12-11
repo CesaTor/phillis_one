@@ -133,6 +133,7 @@ const identity = {
   hermesHomeName: reagent ? 'requrv-one' : 'hermes',
   // Exported as HERMES_DISTRIBUTION to every child the app spawns, so the backend speaks as this product.
   distribution: reagent ? 'reagent' : null,
+  ...(reagent ? { approvedPluginCatalog: require('../../requrv/plugin-catalog.json') } : {}),
   ...(store
     ? {
         storeMsix: {

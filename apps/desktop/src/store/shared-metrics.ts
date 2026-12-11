@@ -1,8 +1,9 @@
 import type { SharedMetricsConsentResult } from '@hermes/shared'
 import { atom } from 'nanostores'
 
-import { captureDesktopMetricsGate, recordOnboarding } from './desktop-metrics'
 import { metricsAllowed } from '@/distribution'
+
+import { captureDesktopMetricsGate, recordOnboarding } from './desktop-metrics'
 
 /** Public page describing exactly what shared metrics contain and how consent windows work. */
 export const SHARED_METRICS_DOCS_URL = 'https://hermes-agent.nousresearch.com/docs/developer-guide/relay-shared-metrics'
@@ -129,6 +130,10 @@ export async function answerSharedMetricsOffer(
  * makes concurrent callers a no-op. Fire-and-forget: errors are swallowed.
  */
 export async function reportPendingUpdateRun(request: SharedMetricsRequester): Promise<void> {
+  if (!metricsAllowed()) {
+    return
+  }
+
   const updates = window.hermesDesktop?.updates
 
   try {

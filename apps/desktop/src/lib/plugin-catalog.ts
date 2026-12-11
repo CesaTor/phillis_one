@@ -21,11 +21,22 @@
 import { type ConnectionState, PLUGIN_CATALOG_NAME_RE } from '@hermes/shared'
 import type { ReadableAtom } from 'nanostores'
 
+import { remoteCatalogAllowed } from '@/distribution'
 import { isMissingRpcMethod } from '@/lib/gateway-rpc'
 import { BACKEND_BOOT_WAIT_TIMEOUT_MS, withTimeout } from '@/lib/with-timeout'
 import { requestGatewayForActiveRoute } from '@/store/active-route-request'
 import { activeGatewayProfileKey } from '@/store/gateway'
 import { $gatewayState } from '@/store/session'
+
+import approvedCatalog from '../../../../requrv/plugin-catalog.json'
+
+export function approvedPluginRows(): readonly unknown[] {
+  const removed: readonly { name: string; repo?: string }[] = approvedCatalog.removed
+
+  return (approvedCatalog.entries as readonly PluginCatalogEntry[]).filter(entry =>
+    !removed.some(row => row.name === entry.name || row.repo === entry.repo)
+  )
+}
 
 export const CATALOG_ORIGIN = 'https://hermes-agent.nousresearch.com'
 export const PLUGIN_CATALOG_URL = `${CATALOG_ORIGIN}/docs/api/plugins.json`
@@ -197,6 +208,12 @@ export async function lookupPluginCatalogEntry(
 
   if (!PLUGIN_CATALOG_NAME_RE.test(trimmed)) {
     return { ok: false, error: 'invalid_name' }
+  }
+
+  if (!remoteCatalogAllowed()) {
+    const entry = approvedPluginRows().map(asEntry).find(row => row?.name === trimmed)
+
+    return entry ? { ok: true, entry } : { ok: false, error: 'unknown' }
   }
 
   let reply: CatalogLookupReply | null | undefined

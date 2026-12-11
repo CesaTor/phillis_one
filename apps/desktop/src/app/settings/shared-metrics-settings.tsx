@@ -2,6 +2,7 @@ import { useStore } from '@nanostores/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { DocsLink } from '@/components/onboarding/flow'
+import { metricsAllowed } from '@/distribution'
 import { useI18n } from '@/i18n'
 import { $activeConnectionId } from '@/store/connections'
 import { captureDesktopMetricsGate } from '@/store/desktop-metrics'
@@ -18,7 +19,6 @@ import {
 
 import { ToggleRow } from './primitives'
 import { SettingsCard } from './settings-card'
-import { metricsAllowed } from '@/distribution'
 
 /**
  * Settings › Safety › Privacy: one switch for the answer the first-run offer and
@@ -28,13 +28,12 @@ import { metricsAllowed } from '@/distribution'
  * rolled back on failure.
  */
 export function SharedMetricsSettings() {
-  // The product does not collect telemetry, so there is no switch to show.
+  const profile = useStore($settingsScopeProfile)
+  const connectionId = useStore($activeConnectionId)
+
   if (!metricsAllowed()) {
     return null
   }
-
-  const profile = useStore($settingsScopeProfile)
-  const connectionId = useStore($activeConnectionId)
 
   return (
     <SharedMetricsSettingsForOwner

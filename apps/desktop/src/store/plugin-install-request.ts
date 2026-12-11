@@ -1,5 +1,7 @@
 import { atom } from 'nanostores'
 
+import { developerCatalogAllowed } from '@/distribution'
+
 /** Which plugin component(s) a legacy deeplink pre-selects after probe. */
 export type PluginInstallLegacyHint = 'agent' | 'desktop' | null
 
@@ -32,7 +34,9 @@ export interface PluginInstallRequest {
 export const $pluginInstallRequest = atom<PluginInstallRequest | null>(null)
 
 export function openPluginInstallRequest(request: PluginInstallRequest): void {
-  $pluginInstallRequest.set(request)
+  if (request.catalogName || developerCatalogAllowed()) {
+    $pluginInstallRequest.set(request)
+  }
 }
 
 export function closePluginInstallRequest(): void {
