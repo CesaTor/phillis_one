@@ -8,7 +8,7 @@ import { KnowledgeBaseSettings } from './plugin'
 
 afterEach(cleanup)
 
-it('takes only a picked KB and keeps derived paths read-only even when a replacement is invalid', async () => {
+it('takes only a picked KB, names the folders instead of printing paths, and keeps them read-only', async () => {
   const state = { connection: {}, results: [], checking: false }
   const saved = {
     ...state,
@@ -33,15 +33,20 @@ it('takes only a picked KB and keeps derived paths read-only even when a replace
   )
 
   fireEvent.click(await screen.findByRole('button', { name: 'Scegli cartella KB…' }))
-  expect(await screen.findByText('Cartelle valide')).toBeTruthy()
-  expect(screen.getByText('martina')).toBeTruthy()
+  // A good folder says nothing: the report only speaks when something needs attention.
+  expect(await screen.findByText('martina')).toBeTruthy()
+  expect(screen.queryByText('Cartelle valide')).toBeNull()
   expect(screen.getByText('vendite')).toBeTruthy()
-  expect(screen.getByText('/test/KB/Reparto')).toBeTruthy()
+  // The folder is named, never printed: no absolute path anywhere on the page.
+  expect(screen.getByText('KB')).toBeTruthy()
+  expect(screen.queryByText('/test/KB')).toBeNull()
+  expect(screen.queryByText('/test/KB/Reparto')).toBeNull()
   expect(screen.queryByRole('textbox')).toBeNull()
   expect(rest.mock.calls[1]).toEqual(['/connect', { method: 'POST', body: { path: '/test/KB' } }])
 
   fireEvent.click(screen.getByRole('button', { name: 'Cambia cartella KB…' }))
   expect(await screen.findByText('Nessun reparto trovato')).toBeTruthy()
-  expect(screen.getByText('/test/KB')).toBeTruthy()
+  // The rejected replacement changes nothing: the saved link is still the old folder, by name.
+  expect(screen.getByText('KB')).toBeTruthy()
   expect(screen.queryByText('/test/Altra')).toBeNull()
 })

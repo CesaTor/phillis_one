@@ -174,7 +174,7 @@ export function KnowledgeBaseSettings({ ctx }: { ctx: PluginContext }) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto flex h-full w-full max-w-3xl flex-col gap-6 overflow-y-auto p-6 sm:p-8">
       <section aria-labelledby="kb-folders" className="space-y-3">
         <div>
           <h2 className="text-base font-semibold" id="kb-folders">
@@ -228,8 +228,7 @@ export function KnowledgeBaseSettings({ ctx }: { ctx: PluginContext }) {
                   ))}
                   {row.variants?.map(variant => (
                     <p className={help} key={variant.skill}>
-                      {variant.skill} · base {variant.base} ·{' '}
-                      {variant.pending ? 'in attesa di revisione IT' : 'gestita'}
+                      {variant.skill} · {variant.pending ? 'in attesa di revisione IT' : 'gestita'}
                     </p>
                   ))}
                 </li>
@@ -250,10 +249,16 @@ export function KnowledgeBaseSettings({ ctx }: { ctx: PluginContext }) {
 }
 
 function ValidationReport({ report }: { report: Report }) {
+  // Nothing to report once the folders check out: the person only has to know whether it is set
+  // up, and a green heading is not an answer they need twice.
+  if (report.valid && report.errors.length === 0 && report.warnings.length === 0) {
+    return null
+  }
+
   return (
     <section aria-label="Esito verifica" aria-live="polite" className="space-y-2 border-t border-border pt-3 text-sm">
       <h3 className={`font-semibold ${report.valid ? '' : 'text-destructive'}`}>
-        {report.valid ? 'Cartelle valide' : 'Cartelle non valide'}
+        {report.valid ? 'Da controllare' : 'Cartelle non valide'}
       </h3>
       {report.errors.length > 0 && (
         <ul className="space-y-1 break-words text-destructive">
@@ -273,13 +278,10 @@ function ValidationReport({ report }: { report: Report }) {
   )
 }
 
+/** The last segment of a path: enough to recognise the folder, without printing a machine path. */
+const folderName = (path: string) => path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || path
+
 function ReadOnlyConnection({ connection }: { connection: Connection }) {
-  const paths = [
-    ['Cartella KB', connection.kb],
-    ['Cartella personale', connection.personal],
-    ['Contenitore Operatori', connection.operators],
-    ['Archivio separato', connection.archive]
-  ]
   return (
     <dl className="space-y-2 break-words text-sm">
       <div>
@@ -298,24 +300,11 @@ function ReadOnlyConnection({ connection }: { connection: Connection }) {
           <dd>{connection.bots.join(', ')}</dd>
         </div>
       )}
-      {paths.map(
-        ([label, value]) =>
-          value && (
-            <div key={label}>
-              <dt className={help}>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          )
-      )}
       <div>
-        <dt className={help}>Condivisioni di reparto</dt>
-        <dd>
-          <ul>
-            {connection.roots?.map(path => (
-              <li key={path}>{path}</li>
-            ))}
-          </ul>
-        </dd>
+        <dt className={help}>Cartelle collegate</dt>
+        <dd>{[connection.kb, connection.personal, connection.archive]
+            .filter((path): path is string => Boolean(path))
+            .map(folderName).join(', ')}</dd>
       </div>
     </dl>
   )
