@@ -33,6 +33,7 @@ from urllib.parse import urlparse
 from agent.auxiliary_unavailable import no_provider_message_for_profile
 from hermes_constants import OPENROUTER_BASE_URL, display_hermes_home, hermes_home_key, mkdir_under_hermes_home, secure_parent_dir
 from agent.credential_persistence import sanitize_borrowed_credential_payload
+from agent.distribution_identity import active_distribution
 from hermes_cli.auth_store_paths import _resolved_key, open_lock_file, store_lock_path
 from hermes_cli.auth_store_read import read_store_text
 from utils import atomic_json_write, env_float, file_cache_version, is_truthy_value
@@ -1597,6 +1598,16 @@ def _env_key_auto_detected(
     return None
 
 
+def _resolve_requrv_provider(requested: str) -> str:
+    if requested == "nous":
+        raise AuthError("Nous inference is not available in ReQurv One. Connect Hive instead.",
+                        provider=requested, code="invalid_provider")
+    if _scoped_key_env_reader()("REQURV_HIVE_API_KEY"):
+        return "requrv-hive"
+    raise AuthError("ReQurv One is not connected. Open Hive and add your organization’s key.",
+                    provider="requrv-hive", code="no_provider_configured")
+
+
 def resolve_provider(
     requested: Optional[str] = None,
     *,
@@ -1620,6 +1631,8 @@ def resolve_provider(
     """
     normalized = (requested or "auto").strip().lower()
     normalized = _plugin_aliases().get(normalized, normalized)
+    if normalized in ("auto", "nous") and active_distribution():
+        return _resolve_requrv_provider(normalized)
 
     if normalized in ("openrouter", "custom") or _registry_lookup(normalized) is not None:
         return normalized
@@ -1684,14 +1697,9 @@ def resolve_provider(
             return "bedrock"
     except ImportError:
         pass  # boto3 not installed
-    # A distribution names itself and its own payload CLI in the fix-it line: the user reads the
-    # product's name, not the fork's ancestry.
-    from agent import distribution_identity as _dist
-    _product = _dist.product_name("Hermes")
-    _cli = _dist.product_cli("hermes")
     raise AuthError(no_provider_message_for_profile() or (
-        f"{_product} is not connected to any AI provider yet. Run `{_cli} model` to pick one, type `/login` in chat, "
-        f"or add a key with `{_cli} auth add <provider>`. (Advanced: put an API key such as OPENROUTER_API_KEY in "
+        "Hermes is not connected to any AI provider yet. Run `hermes model` to pick one, type `/login` in chat, "
+        f"or add a key with `hermes auth add <provider>`. (Advanced: put an API key such as OPENROUTER_API_KEY in "
         f"{display_hermes_home()}/.env.)"),
         code="no_provider_configured")
 

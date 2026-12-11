@@ -1,18 +1,11 @@
-import { getEnvVars, getHermesConfigRecord, saveHermesConfigRecord } from '@/api/config'
-import { getGlobalModelOptions, setGlobalModel } from '@/api/models'
+import { getHermesConfigRecord, saveHermesConfigRecord } from '@/api/config'
 import { renameProfile } from '@/hermes'
 import { $profiles, refreshProfiles } from '@/store/profile'
 
+import { ensureDefaultHiveModel, LAUNCH_HOME_SCOPE, readHive } from './hive/api'
 import { seedDefaultSoul } from './seed-soul'
 
-import {
-  defaultBotName,
-  defaultModelChoice,
-  dictationDefaults,
-  distribution,
-  providerEnvKeys,
-  setCatalogBaseOverride
-} from '.'
+import { defaultBotName, dictationDefaults, distribution } from '.'
 
 // The distribution's name for the `default` profile's bot, written as that
 // profile's display name — the field every surface (Bots roster, group chat,
@@ -73,52 +66,16 @@ async function seedDictation(): Promise<void> {
   } as never)
 }
 
-// The chat model: with one provider there is nothing to auto-detect, so a config still on upstream's
-// default (or `provider: auto`) is repointed at the product's provider once that provider's key
-// exists — to its own model when the organization has it, else to the first model it does have.
-// A config already naming the product's provider is the user's choice and is left alone.
+// An imported local profile can have a Hive key but no Hive model yet. This is the launch home's
+// own `default` profile and stays so even while the window shows another backend.
 async function seedDefaultModel(): Promise<void> {
-  const choice = defaultModelChoice()
-  const envKey = choice ? providerEnvKeys()[choice.provider] : undefined
+  if (typeof window !== 'undefined') {
+    const { keySaved, model } = await readHive(LAUNCH_HOME_SCOPE)
 
-  if (!choice || !envKey || typeof window === 'undefined') {
-    return
+    if (keySaved && !model) {
+      await ensureDefaultHiveModel(LAUNCH_HOME_SCOPE)
+    }
   }
-
-  const vars = await getEnvVars()
-
-  if (!vars?.[envKey]?.is_set) {
-    return
-  }
-
-  const options = await getGlobalModelOptions({ explicitOnly: false, includeUnconfigured: true })
-
-  if (String(options?.provider ?? '').toLowerCase() === choice.provider) {
-    return
-  }
-
-  const row = (options?.providers ?? []).find(p => String(p.slug).toLowerCase() === choice.provider)
-  const models = (row?.models ?? []).map(String)
-  const model = models.includes(choice.model) ? choice.model : models[0]
-
-  if (!model) {
-    return
-  }
-
-  await setGlobalModel(choice.provider, model)
-}
-
-// Where the plugin catalog lives: `catalog.base_url` in config wins over the product's own base, so
-// moving the catalog to another host or organization is a config change, not a release.
-async function seedCatalogBase(): Promise<void> {
-  if (typeof window === 'undefined') {
-    return
-  }
-
-  const config = await getHermesConfigRecord()
-  const base = (config as Record<string, unknown> | null)?.catalog as Record<string, unknown> | undefined
-
-  setCatalogBaseOverride(typeof base?.base_url === 'string' ? base.base_url : null)
 }
 
 if (distribution() !== 'hermes') {
@@ -126,5 +83,4 @@ if (distribution() !== 'hermes') {
   seedDefaultSoul()
   void seedDictation().catch(error => console.warn('[distribution] could not seed dictation', error))
   void seedDefaultModel().catch(error => console.warn('[distribution] could not seed the chat model', error))
-  void seedCatalogBase().catch(error => console.warn('[distribution] could not resolve the catalog base', error))
 }

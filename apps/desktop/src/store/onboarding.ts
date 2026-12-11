@@ -2,6 +2,9 @@ import { LOCAL_CONNECTION_ID, type ModelOptionProvider } from '@hermes/shared'
 import { atom } from 'nanostores'
 
 import { invalidateAllConnectors } from '@/app/capabilities/connectors/data/keys'
+import { apiKeyOptionAllowed, defaultModelChoice, onlyProviders, providerAllowed } from '@/distribution'
+import { ensureDefaultHiveModel } from '@/distribution/hive/api'
+import { hiveCopy } from '@/distribution/hive/i18n'
 import {
   cancelOAuthSession,
   getGlobalModelOptions,
@@ -16,10 +19,11 @@ import {
   validateProviderCredential
 } from '@/hermes'
 import { translateNow } from '@/i18n'
+import { getRuntimeI18nLocale } from '@/i18n/runtime'
 import { writeClipboardText } from '@/lib/clipboard'
 import { restOfLongPollGap } from '@/lib/long-poll'
 import { isProviderSetupErrorMessage } from '@/lib/provider-setup-errors'
-import { evaluateRuntimeReadiness, type RuntimeReadinessResult } from '@/lib/runtime-readiness'
+import { fetchRuntimeReadinessSignals, interpretRuntimeReadiness, type RuntimeReadinessResult } from '@/lib/runtime-readiness'
 import { readKey, writeKey } from '@/lib/storage'
 import {
   $freeTierStatus,
@@ -40,7 +44,6 @@ import { requestRoute } from '@/store/recovery-requests'
 import { setModelPickerOpen } from '@/store/session'
 import { $setupGuideOnboarding } from '@/store/shell-policy'
 import type { AppHandoffStatus, OAuthPollResponse, OAuthProvider, OAuthStartResponse } from '@/types/hermes'
-import { apiKeyOptionAllowed, defaultModelChoice, onlyProviders, providerAllowed } from '@/distribution'
 
 type PkceStart = Extract<OAuthStartResponse, { flow: 'pkce' }>
 type DeviceStart = Extract<OAuthStartResponse, { flow: 'device_code' }>
@@ -247,11 +250,25 @@ function schedulePollExpiry(start: OAuthStartResponse, onExpire: () => void) {
 }
 
 async function checkRuntime(ctx: OnboardingContext, requestedProvider?: string): Promise<RuntimeReadinessResult> {
-  return evaluateRuntimeReadiness(ctx.requestGateway, {
+  const signals = await fetchRuntimeReadinessSignals(ctx.requestGateway, requestedProvider)
+  const result = interpretRuntimeReadiness(signals, {
     defaultReason: DEFAULT_ONBOARDING_REASON,
     requestedProvider,
     unknownReady: false
   })
+  const hive = defaultModelChoice()
+  const connection = ctx.scope?.connectionId
+
+  if (result.ready && hive && (!connection || connection === LOCAL_CONNECTION_ID) && signals.runtime?.provider !== hive.provider) {
+    return {
+      ...result,
+      ready: false,
+      source: signals.runtime ? result.source : 'fallback',
+      reason: hiveCopy(getRuntimeI18nLocale()).notConnected
+    }
+  }
+
+  return result
 }
 
 function shouldPreserveConfiguredOnFallback(runtime: RuntimeReadinessResult, state: DesktopOnboardingState): boolean {
@@ -613,34 +630,6 @@ async function completeWithModelConfirm(
 
   if (!defaults) {
     // Couldn't get a sensible default — proceed without confirm step.
-    notifyReady(providerLabel)
-    completeDesktopOnboarding(true)
-    ctx.onCompleted?.()
-
-    return
-  }
-
-  // A product that ships one provider has nothing to confirm here: its model is its own (the
-  // distribution's default over that provider's catalog), so the wizard ends on the key and the
-  // user lands in the chat. The card stays for upstream, where the choice is real.
-  if (onlyProviders()) {
-    const choice = defaultModelChoice()
-
-    if (choice) {
-      try {
-        const options = await getGlobalModelOptions({ explicitOnly: false, includeUnconfigured: true }, ctx.scope)
-        const row = (options?.providers ?? []).find(p => String(p.slug).toLowerCase() === choice.provider)
-        const models = (row?.models ?? []).map(String)
-        const model = models.includes(choice.model) ? choice.model : models[0]
-
-        if (model) {
-          await setMainModelAssignment({ model, provider: choice.provider }, ctx.scope)
-        }
-      } catch {
-        // The seed repoints the model on the next boot; the key is already saved.
-      }
-    }
-
     notifyReady(providerLabel)
     completeDesktopOnboarding(true)
     ctx.onCompleted?.()
@@ -1408,19 +1397,38 @@ export async function saveOnboardingApiKey(
   //
   // A distribution that ships ONE provider is the exception: the app is useless without a working
   // key, so the one key it asks for is probed first and a bad one keeps the user on the form.
-  if (onlyProviders()?.length && apiKeyOptionAllowed(envKey)) {
-    const probe = await validateProviderCredential(envKey, trimmed, undefined, ctx.scope)
-
-    if (probe.reachable && !probe.ok) {
-      return { ok: false, message: probe.message || 'That key was refused.' }
-    }
-  }
+  const hive = onlyProviders()?.length && apiKeyOptionAllowed(envKey)
 
   try {
+    if (hive) {
+      const probe = await validateProviderCredential(envKey, trimmed, undefined, ctx.scope)
+      if (!probe.reachable || !probe.ok) {
+        return { ok: false, message: hiveCopy(getRuntimeI18nLocale())[probe.reachable ? 'refused' : 'offline'] }
+      }
+      if (generation !== flowGeneration) {
+        return { ok: false }
+      }
+    }
+
     await setEnvVar(envKey, trimmed, ctx.scope, { providerSetup: true })
 
     if (generation !== flowGeneration) {
       return { ok: false }
+    }
+
+    if (hive) {
+      const ready = await ensureDefaultHiveModel(ctx.scope)
+      if (generation !== flowGeneration) {
+        return { ok: false }
+      }
+      if (!ready) {
+        return { ok: false, message: hiveCopy(getRuntimeI18nLocale()).noModel }
+      }
+      notifyReady(label)
+      completeDesktopOnboarding(true)
+      ctx.onCompleted?.()
+
+      return { ok: true }
     }
 
     // For API-key flows we don't have a definitive provider id (the

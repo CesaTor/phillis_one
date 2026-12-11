@@ -25,9 +25,6 @@ _PRODUCT_HELP = (
 
 _DISTRIBUTIONS = {
     "reagent": {
-        "product": "ReQurv One",
-        # The payload CLI the product installs; the app spawns it, so the message must name it.
-        "cli": "requrv-one",
         "identity_opening": "You are ReQurv One, ReQurv's AI agent app, powered by ReQurv Hive.",
         "help_skills": _PRODUCT_HELP
         + "load the `hermes-agent` skill with skill_view(name='hermes-agent') for the actual commands "
@@ -45,18 +42,6 @@ def active_distribution() -> Optional[str]:
     # health: allow HX002 -- the build-time distribution id, re-exported by the desktop; not a new setting
     value = os.environ.get("HERMES_DISTRIBUTION", "").strip().lower()
     return value if value in _DISTRIBUTIONS else None
-
-
-def product_name(upstream: str) -> str:
-    """This distribution's product name, or ``upstream`` for upstream Hermes."""
-    dist = active_distribution()
-    return upstream if dist is None else _DISTRIBUTIONS[dist]["product"]
-
-
-def product_cli(upstream: str) -> str:
-    """This distribution's payload CLI name, or ``upstream`` for upstream Hermes."""
-    dist = active_distribution()
-    return upstream if dist is None else _DISTRIBUTIONS[dist]["cli"]
 
 
 def agent_identity(upstream: str) -> str:

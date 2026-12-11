@@ -47,6 +47,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from agent.distribution_identity import active_distribution
 from hermes_cli.plugins import get_bundled_plugins_dir
 from providers.base import ProviderProfile
 
@@ -996,30 +997,12 @@ def _discover_providers() -> None:
         _sync_auth_registry()
 
 
-# Provider plugins a distribution does not ship at all. The product replaces upstream's own service
-# with its own provider, so upstream's must not be registered: hiding a provider in the UI still
-# leaves it in `/api/model/options` and in auto-detection.
-_PRODUCT_EXCLUDED_PROVIDER_PLUGINS = frozenset({"nous"})
-
-
-def _distribution_name() -> str:
-    import os
-
-    return (os.environ.get("HERMES_DISTRIBUTION") or "").strip().lower()
-
-
-def _product_owns_providers() -> bool:
-    name = _distribution_name()
-
-    return bool(name) and name != "hermes"
-
-
 def _bundled_plugin_dirs() -> list[Path]:
     if not _BUNDLED_PLUGINS_DIR.is_dir():
         return []
+    excluded = "nous" if active_distribution() else "requrv-hive"
     return [child for child in sorted(_BUNDLED_PLUGINS_DIR.iterdir())
-            if child.is_dir() and not child.name.startswith(("_", "."))
-            and not (_product_owns_providers() and child.name in _PRODUCT_EXCLUDED_PROVIDER_PLUGINS)]
+            if child.is_dir() and not child.name.startswith(("_", ".")) and child.name != excluded]
 
 
 def _discover_bundled_providers() -> None:
