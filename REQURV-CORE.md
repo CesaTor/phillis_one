@@ -158,10 +158,10 @@ Oggi: `plugins/hermes-kb/` — `kind: backend`, `name: hermes-kb`, `manifest_ver
 |---|---|---|
 | directory | `plugins/hermes-kb/` | `plugins/requrv-kb/` |
 | `plugin.yaml` | `name: hermes-kb`, description | `name: requrv-kb`, "Base di conoscenza ReQurv" |
-| tool agente | `kb_prepare_skill` | `requrv_kb_prepare_skill` (alias `kb_prepare_skill` per una versione) |
+| tool agente | `kb_prepare_skill` | **resta `kb_prepare_skill`** (deciso: le skill lo citano, il nome non è un marchio) |
 | dashboard | `manifest.json` `{"name":"hermes-kb"}` | `{"name":"requrv-kb"}` |
 | test | `tests/plugins/test_hermes_kb.py` | `tests/plugins/test_requrv_kb.py` |
-| desktop | `src/distribution/knowledge-base/**` | id `requrv-kb`, in `src/plugins/requrv-kb/` |
+| desktop | `src/distribution/knowledge-base/**` | `src/plugins/requrv-kb/`, id `requrv-kb` (deciso: tutto ciò che è nostro sta in `src/plugins`) |
 | Settings | `settings/index.tsx`, `moved-tabs.ts` | riferimenti tolti (la pagina KB ha la sua voce) |
 
 ### Contratto
@@ -174,6 +174,19 @@ Oggi: `plugins/hermes-kb/` — `kind: backend`, `name: hermes-kb`, `manifest_ver
 
 Verifica: `requrv-kb` attivo al primo avvio, toggle funzionante (off → nessun hook), tool
 raggiungibile, dati preesistenti ancora letti.
+
+---
+
+## Decisioni prese
+
+| Domanda | Scelta |
+|---|---|
+| Nome della voce di nav | **Hive** |
+| Nome del tool del KB | **resta `kb_prepare_skill`** — nessun alias, nessuna migrazione delle skill |
+| Dove vive la pagina KB | **`src/plugins/requrv-kb/`** — la regola è "tutto ciò che è nostro in `src/plugins`" |
+
+Fase 0 è in corso: `apps/desktop/src/plugins/requrv-core/{plugin,page,i18n}.tsx` registra la rotta
+`/hive`, la voce di nav e la pagina con le due sezioni (ancora vuote). `typecheck` pulito.
 
 ---
 
