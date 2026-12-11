@@ -8,6 +8,26 @@ import { distribution } from '.'
 // conflict on every sync. Capitalized names only — lowercase `hermes` is a CLI
 // command or a path (`hermes model`, `~/.hermes`) and must stay as written;
 // `\b` keeps env names (`HERMES_HOME`) out of the uppercase rule.
+// Sentences that only make sense with a remote backend, a visible install path or a Python
+// environment: this product has none of the three, and the people installing it are not technical.
+// Rewritten here — before the name rules, so they match whole phrases — rather than edited into
+// the catalogs upstream rewrites every week.
+const REAGENT_PHRASES: readonly (readonly [RegExp, string])[] = [
+  [/Install Hermes locally/g, 'Install ReQurv One'],
+  [
+    /Download Hermes, create its Python environment, and run the backend on this computer\./g,
+    'A one-time setup on this computer. After it, ReQurv One opens like any other app.'
+  ],
+  [
+    /Connect this app to a Hermes gateway you already run, or install Hermes locally on this computer\./g,
+    'ReQurv One is not set up on this computer yet.'
+  ],
+  [
+    /Install Hermes on this computer, or connect to a Hermes gateway you already run\./g,
+    'ReQurv One is not set up on this computer yet.'
+  ]
+]
+
 const REAGENT_NAMES: readonly (readonly [RegExp, string])[] = [
   [/Nous ?Research/g, 'ReQurv'],
   // "sign in with your Nous account", "Nous Portal": the brand alone, never the word in a sentence
@@ -20,7 +40,11 @@ const REAGENT_NAMES: readonly (readonly [RegExp, string])[] = [
   [/\bHERMES( AGENT)?\b/g, 'REQURV ONE']
 ]
 
-const rename = (text: string) => REAGENT_NAMES.reduce((out, [pattern, name]) => out.replace(pattern, name), text)
+const rename = (text: string) =>
+  REAGENT_NAMES.reduce(
+    (out, [pattern, name]) => out.replace(pattern, name),
+    REAGENT_PHRASES.reduce((out, [pattern, phrase]) => out.replace(pattern, phrase), text)
+  )
 
 function brand(value: unknown): unknown {
   if (typeof value === 'string') {

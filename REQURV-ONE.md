@@ -4,7 +4,7 @@
 > stay MIT. See [LICENSING.md](LICENSING.md) before reusing, forking or publishing anything from it.
 
 ReQurv One is upstream Hermes (v1) with ReQurv's identity: its name, icons, logo, palette and
-type, its own home (`~/.requrv-one`), its own app/packaging identity, and ReQurv Hive as its
+type, its own home (`~/.requrv_one`), its own app/packaging identity, and ReQurv Hive as its
 model provider. It is maintained on top of upstream Hermes; see the [product plan](REQURV-PLAN.md).
 
 Build without `HERMES_DISTRIBUTION=reagent` to select stock Hermes. Product-specific hooks leave
@@ -16,7 +16,7 @@ the upstream defaults in place when that variable is unset.
 |---|---|---|
 | Product identity (build) | `apps/desktop/product-identity.cjs` | name, `appId ai.requrv.*`, CLI `requrv-one`, no Nous release feed, `iconDir`, `hermesHomeName`, `packaging` |
 | Typed accessor | `apps/desktop/electron/product-identity.ts` | `PRODUCT_IDENTITY` (baked at build; derived live in dev) |
-| Own home (`~/.requrv-one`, `%LOCALAPPDATA%\requrv-one`) | `apps/desktop/electron/product-home.ts` | default home from `hermesHomeName`, exported as `HERMES_HOME` to every child; never adopts a Hermes install's runtime or `~/.local/bin/hermes` launcher |
+| Own home (`~/.requrv_one`, `%LOCALAPPDATA%\requrv_one`) | `apps/desktop/electron/product-home.ts` | default home from `hermesHomeName`, exported as `HERMES_HOME` to every child; never adopts a Hermes install's runtime or `~/.local/bin/hermes` launcher |
 | Distribution module (identity) | `apps/desktop/src/distribution/index.ts` | product name, handle, theme, logo, asset/link swaps |
 | Product names in copy | `apps/desktop/src/distribution/branding.ts` | applied to the resolved i18n catalog and to plugin bundles |
 | ReQurv theme (Manrope, near-black + neon purple) | `apps/desktop/src/distribution/theme.ts` | registered in `themes/presets.ts`, default skin |
@@ -68,9 +68,9 @@ ships its own Python payload. `HERMES_DISTRIBUTION=reagent` with the `store` var
 
 ## Its own home
 
-ReQurv One never shares state with a Hermes install on the same machine. Its home is `~/.requrv-one`
-(`%LOCALAPPDATA%\requrv-one` on Windows), from the identity's `hermesHomeName`: config, memories,
-profiles, sessions, logs, the gateway and the installed runtime (`~/.requrv-one/hermes-agent`). The
+ReQurv One never shares state with a Hermes install on the same machine. Its home is `~/.requrv_one`
+(`%LOCALAPPDATA%\requrv_one` on Windows), from the identity's `hermesHomeName`: config, memories,
+profiles, sessions, logs, the gateway and the installed runtime (`~/.requrv_one/hermes-agent`). The
 desktop exports that home as `HERMES_HOME` to every child (backend, gateway, `--version` probes,
 installer, terminals) and exports its own id as `HERMES_DISTRIBUTION`, so the backend speaks as
 ReQurv One. An explicit `HERMES_HOME` still wins.

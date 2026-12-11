@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils'
 
 import { localCardPresentation } from './desktop-install-local-card'
 import { FirstRunRemoteSetup } from './remote-setup/first-run'
+import { remoteBackendAllowed } from '@/distribution'
 
 /**
  * DesktopInstallOverlay
@@ -165,6 +166,7 @@ function errorMessage(err: unknown): string {
 
 /** Split "lead sentence\nDetails: raw" into [lead, raw]; no marker → [text, null]. */
 export function splitFailureDetails(text: string | null): [string, string | null] {
+
   const value = (text ?? '').trim()
   const marker = value.search(/\n?\s*Details:\s*/)
 
@@ -294,6 +296,9 @@ function applyEvent(state: DesktopBootstrapState, ev: DesktopBootstrapEvent): De
 }
 
 export function DesktopInstallOverlay({ enabled = true }: DesktopInstallOverlayProps) {
+  // The product installs on this computer only: no second machine, no gateway URL.
+  const remoteAllowed = remoteBackendAllowed()
+
   const { t } = useI18n()
   const copy = t.install
 
@@ -458,7 +463,8 @@ export function DesktopInstallOverlay({ enabled = true }: DesktopInstallOverlayP
             </div>
           </div>
 
-          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+          <div className={cn('mt-6 grid gap-3', remoteAllowed && 'sm:grid-cols-2')}>
+            {remoteAllowed ? (
             <button
               className="rounded-lg border border-(--ui-stroke-tertiary) bg-(--ui-bg-quinary) p-4 text-left transition hover:bg-(--chrome-action-hover)"
               onClick={() => setRemoteOpen(true)}
@@ -470,6 +476,7 @@ export function DesktopInstallOverlay({ enabled = true }: DesktopInstallOverlayP
               </div>
               <p className="mt-2 text-sm leading-5 text-muted-foreground">{copy.connectExistingDesc}</p>
             </button>
+            ) : null}
 
             <button
               className="rounded-lg border border-(--ui-stroke-tertiary) bg-(--ui-bg-quinary) p-4 text-left transition hover:bg-(--chrome-action-hover) disabled:cursor-not-allowed disabled:opacity-60"
@@ -510,7 +517,7 @@ export function DesktopInstallOverlay({ enabled = true }: DesktopInstallOverlayP
             </div>
           ) : null}
 
-          {localPres.showInstallTo ? (
+          {localPres.showInstallTo && remoteAllowed ? (
             <div className="mt-6 text-xs text-muted-foreground">
               {copy.installTo}{' '}
               <code className="font-mono text-(--ui-text-secondary)">{state.setupChoice.activeRoot}</code>

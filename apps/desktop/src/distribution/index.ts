@@ -36,6 +36,8 @@ interface DistributionIdentity {
   hostedConnectors: boolean
   /** Whether the plugin/skill catalog is fetched from upstream's static host (upstream: yes). */
   remoteCatalog?: boolean
+  /** Whether the app can attach to a backend on another machine (upstream: yes). */
+  remoteBackend?: boolean
   /** Whether the catalog shows its "build your own" developer banner (upstream: yes). */
   developerCatalog?: boolean
   /** Upstream URLs this product must not link to at all: `distributionLink` answers `''` for them. */
@@ -95,6 +97,8 @@ const REAGENT: DistributionIdentity = {
   hostedConnectors: false,
   remoteCatalog: false,
   developerCatalog: false,
+  // Local only: the product installs on this computer, and the installer never asks for a URL.
+  remoteBackend: false,
   // Nothing in this product points at Nous: no portal, no terms of theirs, no installer page, no
   // issue tracker, no docs. The surfaces that offered them hide the affordance instead.
   omitLinks: new Set([
@@ -194,6 +198,11 @@ export function apiKeyOptionAllowed(envKey: string): boolean {
 /** Whether upstream's free tier (its own provider's identity) is offered. */
 export function freeTierAllowed(): boolean {
   return providerAllowed('nous')
+}
+
+/** Whether the app may attach to a backend on another machine (upstream: yes). */
+export function remoteBackendAllowed(): boolean {
+  return identity()?.remoteBackend ?? true
 }
 
 /** Whether the catalog offers its developer banner (submissions and catalog docs). */

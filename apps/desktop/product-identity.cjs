@@ -130,7 +130,7 @@ const identity = {
       },
   // ReQurv One keeps its own state (~/.requrv-one): it must never share config,
   // memories, sessions or the gateway with a Hermes install on the machine.
-  hermesHomeName: reagent ? 'requrv-one' : 'hermes',
+  hermesHomeName: reagent ? 'requrv_one' : 'hermes',
   // Exported as HERMES_DISTRIBUTION to every child the app spawns, so the backend speaks as this product.
   distribution: reagent ? 'reagent' : null,
   ...(reagent ? { approvedPluginCatalog: require('../../requrv/plugin-catalog.json') } : {}),
