@@ -19,6 +19,8 @@ import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import { Tip, TipKeybindLabel } from '@/components/ui/tooltip'
 import { useContributions } from '@/contrib/react/use-contributions'
+import { distributionMark } from '@/distribution'
+import { brandText } from '@/distribution/branding'
 import { useI18n } from '@/i18n'
 import { browserUiScale } from '@/lib/browser-zoom'
 import { Search } from '@/lib/icons'
@@ -78,8 +80,6 @@ import type { SidebarNavItem } from '../../types'
 import { INBOX_NAV_ITEM, inboxNavShown } from './inbox-nav-badge'
 import { useIaNavigationMetrics } from './use-ia-navigation-metrics'
 import { useSimplifiedPluginPages } from './use-simplified-plugin-pages'
-import { brandText } from '@/distribution/branding'
-import { distributionMark } from '@/distribution'
 
 interface SimplifiedGlobalNavProps {
   onNavigate: (item: SidebarNavItem) => void

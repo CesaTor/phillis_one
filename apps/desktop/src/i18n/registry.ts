@@ -28,9 +28,8 @@ import {
 } from '@hermes/shared/i18n'
 import { atom } from 'nanostores'
 
-import { portalPresentation } from '@/store/shell-presentation'
-
 import { brandTranslations } from '@/distribution/branding'
+import { portalPresentation } from '@/store/shell-presentation'
 
 import { isBundledLocale, TRANSLATIONS } from './catalog'
 import { redesignCatalog } from './redesign'

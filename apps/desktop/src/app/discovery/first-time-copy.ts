@@ -1,10 +1,10 @@
+import { brandTranslations } from '@/distribution/branding'
 import { isBundledLocale, useI18n } from '@/i18n'
 import type { BundledLocale } from '@/i18n/types'
 import type { FirstTimeSplashPlace } from '@/store/first-time-splash'
 import type { PortalAccent } from '@/store/portal-accent'
 
 import type { Artwork } from '../redesign/artwork'
-import { brandTranslations } from '@/distribution/branding'
 
 /** The redesign's first-run surfaces for someone new to Hermes (Figma "Prod - Desktop" › Onboarding,
  *  01 Discover & sign in): the first-time splash and its "Make it yours" step, its tray entries, the

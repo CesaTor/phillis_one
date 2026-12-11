@@ -2,12 +2,12 @@ import { PLUGIN_CATEGORIES } from '@hermes/shared'
 import { useCallback, useLayoutEffect, useState } from 'react'
 
 import { PageBreadcrumb } from '@/app/redesign/page-breadcrumb'
+import { brandText } from '@/distribution/branding'
 import { useI18n } from '@/i18n'
 
 import { type CatalogEntry, type CatalogKind, catalogLabel } from './catalog-data'
 import type { CatalogFacets, CatalogSortChoice } from './catalog-query'
 import { categoryKey, categoryLabel, type SkillCategoryGrouping } from './skills-category-groups'
-import { brandText } from '@/distribution/branding'
 
 const MARKET_TITLE = brandText('Hermes Market')
 

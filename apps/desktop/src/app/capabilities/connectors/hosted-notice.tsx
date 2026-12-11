@@ -1,8 +1,7 @@
 import { Button } from '@/components/ui/button'
+import { hostedConnectorsAllowed } from '@/distribution'
 import { useI18n } from '@/i18n'
 import { openFreeTierSignIn } from '@/store/free-tier-sign-in'
-
-import { hostedConnectorsAllowed } from '@/distribution'
 
 import type { HostedPhase } from './types'
 

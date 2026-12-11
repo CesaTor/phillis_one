@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { RowButton } from '@/components/ui/row-button'
 import { OverflowTip } from '@/components/ui/tooltip'
+import { settingsLabel } from '@/distribution'
 import type { CronJob, MessagingPlatformsResponse } from '@/hermes'
 import { useI18n } from '@/i18n'
 import { isDesktopToolsetVisible } from '@/lib/desktop-toolsets'
@@ -62,7 +63,6 @@ import { agentOverviewQueries } from './overview-queries'
 import { useAgentSettingsEditorCopy } from './settings-copy'
 import { agentCapabilityCounts } from './settings-counts'
 import { agentConnectionsHref, agentSettingsFullHref } from './settings-routes'
-import { settingsLabel } from '@/distribution'
 
 interface AgentOverviewProps {
   onClose: () => void

@@ -1,5 +1,5 @@
-import { type BundledLocale, isBundledLocale, useI18n } from '@/i18n'
 import { brandTranslations } from '@/distribution/branding'
+import { type BundledLocale, isBundledLocale, useI18n } from '@/i18n'
 
 /** Copy for the Hermes Cloud machines surfaces (the Machines page's Hermes Cloud section, the add
  *  editor's Cloud tab, auto-saved rows). "Machine" is the Hermes Cloud product's

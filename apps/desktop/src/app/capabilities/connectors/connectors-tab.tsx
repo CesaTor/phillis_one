@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router'
 
 import { capabilityScoped } from '@/api/client'
 import { Button } from '@/components/ui/button'
+import { hostedConnectorsAllowed } from '@/distribution'
 import type { HermesGateway, ProfileScope } from '@/hermes'
 import { useI18n } from '@/i18n'
 import { $freeTierStatus } from '@/store/free-tier'
@@ -44,7 +45,6 @@ import { useConnectionsCopy } from './redesign/connections-copy'
 import { ConnectionsView } from './redesign/connections-view'
 import { openToolsList, resetOpenedTools } from './tools-summary'
 import type { AccountRow, ConnectorCardModel, ConnectorsFilter } from './types'
-import { hostedConnectorsAllowed } from '@/distribution'
 
 const toolsListKey = (card: ConnectorCardModel) => (card.residency === 'local' ? localServerName(card) : card.slug)
 

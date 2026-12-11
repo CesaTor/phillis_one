@@ -1,10 +1,10 @@
 import { useStore } from '@nanostores/react'
 
+import { distributionLink } from '@/distribution'
 import { useI18n } from '@/i18n'
 import { ExternalLink } from '@/lib/external-link'
 import { type ButterbarItem, useButterbar } from '@/store/butterbar'
 import { $freeTierStatus } from '@/store/free-tier'
-import { distributionLink } from '@/distribution'
 
 // No upstream account terms here: a product that names no links renders no notice at all.
 const TERMS_URL = distributionLink('https://portal.nousresearch.com/terms')

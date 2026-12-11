@@ -1,5 +1,5 @@
-import { type BundledLocale, isBundledLocale, useI18n } from '@/i18n'
 import { brandTranslations } from '@/distribution/branding'
+import { type BundledLocale, isBundledLocale, useI18n } from '@/i18n'
 
 /** Every destination row on the full-page Settings home (HADESK-440), keyed by destination. */
 export type SettingsHomeRowId =

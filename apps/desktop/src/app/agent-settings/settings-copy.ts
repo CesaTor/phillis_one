@@ -1,9 +1,9 @@
+import { settingsLabel } from '@/distribution'
+import { brandTranslations } from '@/distribution/branding'
 import { isBundledLocale, useI18n } from '@/i18n'
 import type { BundledLocale } from '@/i18n/types'
 
 import type { AgentSettingsSection } from './settings-routes'
-import { settingsLabel } from '@/distribution'
-import { brandTranslations } from '@/distribution/branding'
 
 export interface EditorCopy {
   general: string

@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 import { TabDropdown } from '@/components/ui/tab-dropdown'
+import { onlyProviders, settingsLabel } from '@/distribution'
 import { useI18n } from '@/i18n'
 
 import { CapabilitiesView } from '../capabilities'
@@ -38,7 +39,6 @@ import {
   resolveAgentSettingsSection
 } from './settings-routes'
 import { AgentUserDeviceSetting } from './user-device-setting'
-import { onlyProviders, settingsLabel } from '@/distribution'
 
 interface AgentSettingsEditorProps extends SettingsPageProps {
   owner: AgentRouteOwner

@@ -7,6 +7,7 @@ import { Link, useNavigate } from 'react-router'
 
 import { PageLoader } from '@/components/page-loader'
 import { Button } from '@/components/ui/button'
+import { brandText } from '@/distribution/branding'
 import type { ProfileScope } from '@/hermes'
 import { type Translations, useI18n } from '@/i18n'
 import { queryClient } from '@/lib/query-client'
@@ -49,7 +50,6 @@ import { TOOLSETS_QUERY_KEY, toolsetSearchTerms, useToolsetsQuery, visibleToolse
 import { ToolsetsTab } from './toolsets/toolsets-tab'
 import { AgentCapabilitySkeleton } from './ui/agent-capability'
 import { CapabilitySearch } from './ui/capability-search'
-import { brandText } from '@/distribution/branding'
 
 // Skills Hub browsing lives inside the Skills tab. Legacy `?tab=hub` links resolve to
 // 'skills' through the tab aliases below, while a bare page opens on Plugins.

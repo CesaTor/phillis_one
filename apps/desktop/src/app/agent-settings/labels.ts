@@ -1,10 +1,10 @@
+import { settingsLabel } from '@/distribution'
+import { brandTranslations } from '@/distribution/branding'
 import type { Translations } from '@/i18n'
 
 import { agentSettingsCopy } from './copy'
 import { agentSettingsEditorCopy } from './settings-copy'
 import type { AgentSettingsSection } from './settings-routes'
-import { brandTranslations } from '@/distribution/branding'
-import { settingsLabel } from '@/distribution'
 
 export type AgentSettingsLabels = Record<
   AgentSettingsSection | 'agent' | 'behavior' | 'capabilities' | 'access' | 'runtime',

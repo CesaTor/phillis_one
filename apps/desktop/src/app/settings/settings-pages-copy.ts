@@ -1,7 +1,7 @@
+import { brandTranslations } from '@/distribution/branding'
 import { type BundledLocale, isBundledLocale, useI18n } from '@/i18n'
 import { RU_PLURAL } from '@/i18n/ru_plural'
 import { hostHas } from '@/lib/host-capabilities'
-import { brandTranslations } from '@/distribution/branding'
 
 /** Copy the redesigned global Settings pages draw that classic never shows (Figma 856:*, 895:*):
  *  page descriptions, section names and the few row labels that differ from classic. */

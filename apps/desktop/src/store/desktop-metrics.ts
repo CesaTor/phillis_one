@@ -41,6 +41,7 @@ import { atom } from 'nanostores'
 
 import { $apiRequestScope } from '@/api/client'
 import { $workspaceMode } from '@/components/pane-shell/workspace-scope'
+import { metricsAllowed } from '@/distribution'
 import { KEYBIND_ACTION_IDS, KEYBIND_READONLY } from '@/lib/keybinds/actions'
 import { readJson, writeJson } from '@/lib/storage'
 
@@ -57,7 +58,6 @@ import { sendDesktopDaily } from './desktop-metrics-daily'
 import { type DesktopFrameConsent, DesktopFrameMetrics } from './desktop-metrics-frames'
 import { IA_ACTION_IDS } from './ia-metrics-contract'
 import type { SharedMetricsRequester } from './shared-metrics'
-import { metricsAllowed } from '@/distribution'
 
 // ── closed vocabularies ───────────────────────────────────────────────────────
 

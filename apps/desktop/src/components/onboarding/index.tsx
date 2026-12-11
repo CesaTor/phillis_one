@@ -69,9 +69,9 @@ export {
   sortProviders
 } from './providers'
 
+import { apiKeyOptionAllowed, onlyProviders, providerAllowed } from '@/distribution'
 import { $gateway, activeGatewayConnectionId } from '@/store/gateway'
 import { captureOnboardingScope, requestOnboardingGateway } from '@/store/onboarding-scope'
-import { apiKeyOptionAllowed, onlyProviders, providerAllowed } from '@/distribution'
 
 interface DesktopOnboardingOverlayProps {
   enabled: boolean

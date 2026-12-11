@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button'
 import { RowButton } from '@/components/ui/row-button'
 import { SearchField } from '@/components/ui/search-field'
 import { Tip } from '@/components/ui/tooltip'
+import { apiKeyOptionAllowed, onlyProviders, providerAllowed, providerEnvKeys, providerKeysEmpty } from '@/distribution'
 import { disconnectOAuthProvider, listOAuthProviders, type ProfileScope } from '@/hermes'
 import { useI18n } from '@/i18n'
 import { Check, ChevronDown, ChevronRight, KeyRound, Loader2, Terminal, Trash2 } from '@/lib/icons'
@@ -53,7 +54,6 @@ import {
 import { useSettingsPagesCopy } from './settings-pages-copy'
 import { SettingsSubviewTabs } from './settings-subview-tabs'
 import { useDeepLinkHighlight } from './use-deep-link-highlight'
-import { apiKeyOptionAllowed, onlyProviders, providerAllowed, providerEnvKeys, providerKeysEmpty } from '@/distribution'
 
 type RemoveMode = 'disconnect' | 'sign_out'
 
