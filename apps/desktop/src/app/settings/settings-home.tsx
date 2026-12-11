@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import { settingsLabel, settingsSectionCopy, settingsViewAllowed } from '@/distribution'
+import { hiveCopy } from '@/distribution/hive/i18n'
 import { useKnowledgeBaseAvailable } from '@/distribution/knowledge-base/availability'
 import { useI18n } from '@/i18n'
 import { DOCS_URL } from '@/lib/docs'
@@ -55,7 +56,7 @@ export const $settingsHomeBannerDismissed = persistentAtom(
 type Edge = 'first' | 'last' | 'only'
 
 interface HomeRow {
-  id: SettingsHomeRowId | 'knowledge-base'
+  id: SettingsHomeRowId | 'hive' | 'knowledge-base'
   label: string
   description: string
   icon: IconComponent
@@ -131,6 +132,7 @@ function SettingsHomeSearch() {
 export function SettingsHome() {
   const { t, locale } = useI18n()
   const copy = useSettingsHomeCopy()
+  const showStockModel = settingsViewAllowed('config:model')
   const labels = redesignSettingsLabels(t, redesignNavigationCopy(locale))
   const editorCopy = useAgentSettingsEditorCopy()
   const dismissed = useStore($settingsHomeBannerDismissed)
@@ -186,11 +188,11 @@ export function SettingsHome() {
       description: copy.sections.models.description,
       rows: [
         {
-          id: 'models',
-          label: copy.modelsRowLabel,
-          description: copy.rows.models,
+          id: showStockModel ? 'models' : 'hive',
+          label: showStockModel ? copy.modelsRowLabel : 'Hive',
+          description: showStockModel ? copy.rows.models : hiveCopy(locale).intro,
           icon: Cpu,
-          onSelect: () => openTab('config:model')
+          onSelect: () => showStockModel ? openTab('config:model') : void navigate('/hive')
         },
         {
           id: 'providers',
@@ -296,7 +298,11 @@ export function SettingsHome() {
       // A section whose rows changed may no longer be about what upstream says it is.
       ...(settingsSectionCopy(section.id) ?? {}),
       rows: section.rows
-        .filter(row => settingsViewAllowed(row.id) && (row.id !== 'knowledge-base' || knowledgeBaseAvailable))
+        .filter(row =>
+          settingsViewAllowed(row.id) &&
+          (row.id !== 'documentation' || showStockModel) &&
+          (row.id !== 'knowledge-base' || knowledgeBaseAvailable)
+        )
         .map(row => ({ ...row, label: settingsLabel(row.id, row.label) }))
     }))
     .filter(section => section.rows.length > 0)

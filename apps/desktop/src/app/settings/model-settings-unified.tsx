@@ -26,7 +26,6 @@ import { getNested } from './helpers'
 import { ModelSelect } from './model-select'
 import { ListRow } from './primitives'
 import { SettingsCard, SettingsGroup, SettingsLinkRow } from './settings-card'
-import { modelRolesAllowed, onlyProviders, providerAllowed } from '@/distribution'
 export type ModelSettingsSubpage = 'auxiliary' | 'delegation' | 'moa'
 
 /** Count complete `{ provider, model }` fallback pairs in `fallback_providers`. */
@@ -131,8 +130,6 @@ function delegationSummary(config: HermesConfigRecord | undefined): string {
   return model || 'Inherits main'
 }
 
-const MOA_PROVIDER_ID = 'moa'
-
 function moaSummary(moa: MoaConfigResponse | null): string {
   if (!moa) {
     return 'Off'
@@ -160,13 +157,6 @@ export function MoreModelSettingsSection({
   onOpenSubpage: (page: ModelSettingsSubpage) => void
 }) {
   const { t } = useI18n()
-  const moaAllowed = providerAllowed(MOA_PROVIDER_ID)
-
-  // Nothing left to configure per role where the product ships one provider: no section at all,
-  // rather than a card whose every row is hidden.
-  if (!moaAllowed && !modelRolesAllowed()) {
-    return null
-  }
 
   return (
     <SettingsGroup
@@ -174,32 +164,24 @@ export function MoreModelSettingsSection({
       title="More model settings"
     >
       <SettingsCard data-slot="more-model-settings-card">
-        {modelRolesAllowed() ? (
-          <SettingsLinkRow
-            description="Vision, compression, web extraction, and background tasks"
-            meta={auxiliarySummary(auxiliary)}
-            onClick={() => onOpenSubpage('auxiliary')}
-            title={t.settings.subpages.modelAuxiliary}
-          />
-        ) : null}
-        {modelRolesAllowed() ? (
-          <SettingsLinkRow
-            description="Model, provider, and routing rules for delegated subagents"
-            meta={delegationSummary(config)}
-            onClick={() => onOpenSubpage('delegation')}
-            title={t.settings.subpages.advancedDelegation}
-          />
-        ) : null}
-        {/* Mixture of Agents mixes several providers' models; a product with one provider has
-            nothing to mix, so the row goes with it. */}
-        {moaAllowed ? (
-          <SettingsLinkRow
-            description="Combine multiple reference models and an aggregator preset"
-            meta={moaSummary(moa)}
-            onClick={() => onOpenSubpage('moa')}
-            title={t.settings.subpages.modelMoa}
-          />
-        ) : null}
+        <SettingsLinkRow
+          description="Vision, compression, web extraction, and background tasks"
+          meta={auxiliarySummary(auxiliary)}
+          onClick={() => onOpenSubpage('auxiliary')}
+          title={t.settings.subpages.modelAuxiliary}
+        />
+        <SettingsLinkRow
+          description="Model, provider, and routing rules for delegated subagents"
+          meta={delegationSummary(config)}
+          onClick={() => onOpenSubpage('delegation')}
+          title={t.settings.subpages.advancedDelegation}
+        />
+        <SettingsLinkRow
+          description="Combine multiple reference models and an aggregator preset"
+          meta={moaSummary(moa)}
+          onClick={() => onOpenSubpage('moa')}
+          title={t.settings.subpages.modelMoa}
+        />
       </SettingsCard>
     </SettingsGroup>
   )
@@ -418,31 +400,24 @@ export function MainModelSection(props: MainModelSectionProps) {
     <>
       <ListRow
         action={
-          // One provider is not a choice: name it instead of offering a list of one.
-          onlyProviders() ? (
-            <span className={cn('text-sm text-muted-foreground', CONTROL_TEXT)} data-slot="model-provider-name">
-              {selectedProviderRow?.name ?? selectedProvider}
-            </span>
-          ) : (
-            <Select onValueChange={onSwitchProvider} value={selectedProviderRow?.slug ?? selectedProvider}>
-              <SelectTrigger
-                aria-label={m.provider}
-                className={cn(
-                  'w-full min-w-0 max-w-full @2xl:w-72 [&_[data-slot=select-value]]:truncate',
-                  CONTROL_TEXT
-                )}
-              >
-                <SelectValue placeholder={m.provider} />
-              </SelectTrigger>
-              <SelectContent>
-                {mainProviderOptions.map(provider => (
-                  <SelectItem key={provider.slug || 'none'} value={provider.slug || 'none'}>
-                    {provider.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )
+          <Select onValueChange={onSwitchProvider} value={selectedProviderRow?.slug ?? selectedProvider}>
+            <SelectTrigger
+              aria-label={m.provider}
+              className={cn(
+                'w-full min-w-0 max-w-full @2xl:w-72 [&_[data-slot=select-value]]:truncate',
+                CONTROL_TEXT
+              )}
+            >
+              <SelectValue placeholder={m.provider} />
+            </SelectTrigger>
+            <SelectContent>
+              {mainProviderOptions.map(provider => (
+                <SelectItem key={provider.slug || 'none'} value={provider.slug || 'none'}>
+                  {provider.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         }
         title={m.provider}
       />

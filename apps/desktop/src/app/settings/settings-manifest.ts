@@ -1,3 +1,4 @@
+import { settingsViewAllowed } from '@/distribution'
 import type { Translations } from '@/i18n'
 import { getRuntimeI18nLocale } from '@/i18n/runtime'
 import { isLocalGatewayTarget } from '@/lib/gateway-autostart'
@@ -570,14 +571,16 @@ export function settingSearchTargets(
   portal: boolean = $portalShell.get(),
   locale: string = getRuntimeI18nLocale()
 ): SettingSearchTarget[] {
-  return (Object.keys(SETTINGS_MANIFEST) as ManifestViewKey[]).flatMap(viewKey =>
-    Object.entries(definitions(viewKey))
-      .filter(([, setting]) => setting.available?.(portal) ?? true)
-      .map(([key, setting]) => ({
-        id: SETTING_IDS[viewKey][key as keyof (typeof SETTING_IDS)[typeof viewKey]],
-        keywords: [...setting.keywords, ...(setting.extraKeywords?.(t, portal) ?? [])],
-        view: manifestView(viewKey),
-        ...setting.copy(t, portal, locale)
-      }))
-  )
+  return (Object.keys(SETTINGS_MANIFEST) as ManifestViewKey[])
+    .filter(key => settingsViewAllowed(manifestView(key)))
+    .flatMap(viewKey =>
+      Object.entries(definitions(viewKey))
+        .filter(([, setting]) => setting.available?.(portal) ?? true)
+        .map(([key, setting]) => ({
+          id: SETTING_IDS[viewKey][key as keyof (typeof SETTING_IDS)[typeof viewKey]],
+          keywords: [...setting.keywords, ...(setting.extraKeywords?.(t, portal) ?? [])],
+          view: manifestView(viewKey),
+          ...setting.copy(t, portal, locale)
+        }))
+    )
 }

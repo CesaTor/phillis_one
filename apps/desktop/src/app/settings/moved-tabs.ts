@@ -1,4 +1,4 @@
-import { distribution } from '@/distribution'
+import { distribution, settingsViewAllowed } from '@/distribution'
 
 import { CAPABILITIES_ROUTE } from '../routes'
 
@@ -10,6 +10,11 @@ const MOVED_TO_CAPABILITIES: Record<string, { param: string; tab: string }> = {
 
 export function movedSettingsTabRedirect(search: string): null | string {
   const params = new URLSearchParams(search)
+  const tab = params.get('tab') ?? ''
+
+  if (distribution() === 'reagent' && !settingsViewAllowed(tab)) {
+    return ['providers', 'keys', 'config:model'].includes(tab) ? '/hive' : '/settings'
+  }
 
   if (
     params.get('tab') === 'config:advanced' &&

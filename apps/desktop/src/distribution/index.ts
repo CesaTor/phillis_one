@@ -36,8 +36,6 @@ interface DistributionIdentity {
   hostedConnectors: boolean
   /** Whether the plugin/skill catalog is fetched from upstream's static host (upstream: yes). */
   remoteCatalog?: boolean
-  /** Base URL of the product's own catalog (directory holding ``plugins.json``/``skills.json``). */
-  catalogBase?: string
   /** Whether the catalog shows its "build your own" developer banner (upstream: yes). */
   developerCatalog?: boolean
   /** Upstream URLs this product must not link to at all: `distributionLink` answers `''` for them. */
@@ -96,9 +94,6 @@ const REAGENT: DistributionIdentity = {
   // catalog fetched from upstream's host: the Library lists what is installed on this machine.
   hostedConnectors: false,
   remoteCatalog: false,
-  // The catalog we maintain (repo `requrv-skills`, published on Pages). Replaceable at runtime by
-  // `catalog.base_url` in config, so changing host or organization needs no new build.
-  catalogBase: 'https://cesare.torchia.eu/requrv-skills',
   developerCatalog: false,
   // Nothing in this product points at Nous: no portal, no terms of theirs, no installer page, no
   // issue tracker, no docs. The surfaces that offered them hide the affordance instead.
@@ -115,7 +110,7 @@ const REAGENT: DistributionIdentity = {
   ]),
   metrics: false,
   // No ReQurv account, plan or billing lives in this app: the portal owns them.
-  hiddenSettings: new Set(['billing', 'usage', 'config:advanced', 'advanced']),
+  hiddenSettings: new Set(['billing', 'usage', 'config:advanced', 'advanced', 'config:model', 'providers', 'keys', 'shared-metrics']),
   // One provider, one key: the destination is the key, not a provider catalog.
   settingsLabels: {
     providers: 'Hive Keys',
@@ -124,10 +119,7 @@ const REAGENT: DistributionIdentity = {
   // Without plans, usage or an Advanced page, these two groups hold only chats and help.
   settingsSections: {
     account: { title: 'Your data', description: 'Your past chats, and where new ones start.' },
-    models: {
-      title: 'Models',
-      description: 'Which ReQurv Hive model new chats start with, and how hard it thinks.'
-    },
+    models: { title: 'AI', description: '' },
     help: { title: 'Help', description: 'Updates and guides.' }
   },
   themes: new Set(['requrv'])
@@ -199,15 +191,6 @@ export function apiKeyOptionAllowed(envKey: string): boolean {
   return Object.values(id.providerEnvKeys).includes(envKey)
 }
 
-/**
- * Whether per-role model settings exist: auxiliary models, subagent routing and the context-window
- * override. They exist to point different roles at different providers' models; a product with one
- * provider picks a chat model and its effort, nothing else.
- */
-export function modelRolesAllowed(): boolean {
-  return !identity()?.onlyProviders
-}
-
 /** Whether upstream's free tier (its own provider's identity) is offered. */
 export function freeTierAllowed(): boolean {
   return providerAllowed('nous')
@@ -216,17 +199,6 @@ export function freeTierAllowed(): boolean {
 /** Whether the catalog offers its developer banner (submissions and catalog docs). */
 export function developerCatalogAllowed(): boolean {
   return identity()?.developerCatalog ?? true
-}
-
-/** Where the catalog index lives: a runtime override, else the product's own base, else upstream. */
-let catalogBaseOverride: string | null = null
-
-export function setCatalogBaseOverride(base: null | string): void {
-  catalogBaseOverride = base?.trim() ? base.trim().replace(/\/+$/, '') : null
-}
-
-export function catalogBase(): string | null {
-  return catalogBaseOverride ?? identity()?.catalogBase ?? null
 }
 
 /** Whether the plugin/skill catalog may be fetched from upstream's host at all. */
@@ -261,7 +233,11 @@ export function settingsLabel(id: string, fallback: string): string {
 
 /** Whether a Settings section exists in this product (upstream's account/plans are not ours). */
 export function settingsViewAllowed(view: string): boolean {
-  return view === 'knowledge-base' ? distribution() === 'reagent' : !(identity()?.hiddenSettings.has(view) ?? false)
+  if (view === 'knowledge-base') {
+    return distribution() === 'reagent'
+  }
+
+  return !(identity()?.hiddenSettings.has(view.split('&')[0]) ?? false)
 }
 
 /** The in-app mark (rail badge, brand badge); null keeps upstream's artwork. */

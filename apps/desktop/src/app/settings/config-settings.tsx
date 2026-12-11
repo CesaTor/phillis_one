@@ -88,7 +88,6 @@ import { SharedMetricsSettings } from './shared-metrics-settings'
 import { settingsSubpages } from './subpages'
 import { useDeepLinkHighlight } from './use-deep-link-highlight'
 import { useSettingDeepLink } from './use-setting-deep-link'
-import { modelRolesAllowed } from '@/distribution'
 
 const VOICE_MODE_LABELS = { chained: 'Chained', 'gpt-live': 'GPT-Live' }
 
@@ -783,17 +782,14 @@ function ConfigSettingsInner({
     searchParams,
     setSearchParams
   })
-  // One provider, no fallback chain to configure: the section is not rendered at all.
-  const fallbackSection = modelRolesAllowed()
-    ? renderFallbackSection({
-        agentModel,
-        config,
-        description: pages.model.fallbacksDesc,
-        title: pages.model.fallbacks,
-        unifiedGlobalModel,
-        updateConfig
-      })
-    : null
+  const fallbackSection = renderFallbackSection({
+    agentModel,
+    config,
+    description: pages.model.fallbacksDesc,
+    title: pages.model.fallbacks,
+    unifiedGlobalModel,
+    updateConfig
+  })
   // Keep the model controller and pending MoA saves at a stable position when
   // selecting siblings or returning to the first page through the parent.
   const renderPage = (children: ReactNode, defaultsExtra?: ReactNode) => (
@@ -853,12 +849,7 @@ function ConfigSettingsInner({
     )
   }
 
-  // A product with one provider has nothing to pin per role: the main model's context-window
-  // override only exists to correct a model that misreports it.
-  const productFields = modelRolesAllowed()
-    ? fields
-    : fields.filter(([key]) => key !== 'model_context_length')
-  const visibleFields = filterConfigVisibleFields(activeSectionId, productFields, config, agentModel, unifiedGlobalModel)
+  const visibleFields = filterConfigVisibleFields(activeSectionId, fields, config, agentModel, unifiedGlobalModel)
   if (portalSafety) {
     return renderPage(
       <PortalSafetySettings

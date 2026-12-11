@@ -1,3 +1,4 @@
+import { settingsViewAllowed } from '@/distribution'
 import {
   Archive,
   Bell,
@@ -96,6 +97,10 @@ export function settingsSubpageIcon(page: SettingsSubpage, fallback: IconCompone
 }
 
 export function settingsSubpages(view: SettingsView): readonly SettingsSubpage[] {
+  if (!settingsViewAllowed(view)) {
+    return []
+  }
+
   if (view === 'config:appearance') {
     return APPEARANCE_SUBPAGES
   }

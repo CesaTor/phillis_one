@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { codiconIcon } from '@/components/ui/codicon'
 import { KbdCombo } from '@/components/ui/kbd'
 import { Tip } from '@/components/ui/tooltip'
-import { onlyProviders, settingsLabel, settingsViewAllowed } from '@/distribution'
+import { settingsViewAllowed } from '@/distribution'
 import { useKnowledgeBaseAvailable } from '@/distribution/knowledge-base/availability'
 import { KnowledgeBasePage } from '@/distribution/knowledge-base/plugin'
 import { type Translations, useI18n } from '@/i18n'
@@ -349,7 +349,7 @@ function ClassicCommandCenterTabRedirect({ simplified, view }: { simplified: boo
   const navigate = useNavigate()
 
   useEffect(() => {
-    if (simplified || (view !== 'usage' && view !== 'system')) {
+    if (simplified || !settingsViewAllowed(view) || (view !== 'usage' && view !== 'system')) {
       return
     }
 
@@ -398,7 +398,7 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
   const [activeView] = useRouteEnumParam(
     'tab',
     SETTINGS_VIEWS,
-    (settingsViewAllowed('billing') && simplified ? 'billing' : 'config:model') as SettingsViewId
+    !settingsViewAllowed('config:model') ? 'config:appearance' : simplified ? 'billing' : 'config:model'
   )
 
   useEffect(() => recordSettingsUse(showsHome, activeView), [activeView, showsHome])
@@ -448,8 +448,8 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
   const [providerView, setProviderView] = useRouteEnumParam<ProviderView>('pview', PROVIDER_VIEWS, 'accounts')
   const [keysView] = useRouteEnumParam<KeysView>('kview', KEYS_VIEWS, 'tools')
   const [billingView] = useRouteEnumParam<BillingSubView>('bview', BILLING_VIEWS, 'overview')
-  const billingState = useBillingState()
-  const subscriptionState = useSubscriptionState()
+  const billingState = useBillingState(settingsViewAllowed('billing'))
+  const subscriptionState = useSubscriptionState(settingsViewAllowed('billing'))
   const billingPresentation = deriveBillingView(billingState.data, subscriptionState.data)
   const canViewPlans = billingPresentation.status === 'normal' && Boolean(billingPresentation.plan?.action)
 
@@ -494,19 +494,11 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
   const webAccessAvailable = useWebAccessAvailable()
   const knowledgeBaseAvailable = useKnowledgeBaseAvailable()
 
-  // A deep link to a section this product does not have (upstream's account and plans) lands on
-  // Model, the one place a ReQurv One install configures anything.
-  useEffect(() => {
-    if (!settingsViewAllowed(activeView)) {
-      setActiveView('config:model')
-    }
-  }, [activeView, setActiveView])
-
   // The Knowledge Base page configures the hermes-kb plugin: when that plugin is switched off the
   // page leaves the nav, so a deep link must not land on it either.
   useEffect(() => {
     if (activeView === 'knowledge-base' && !knowledgeBaseAvailable) {
-      setActiveView('config:model')
+      setActiveView(settingsViewAllowed('config:model') ? 'config:model' : 'config:appearance')
     }
   }, [activeView, knowledgeBaseAvailable, setActiveView])
 
@@ -749,19 +741,7 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
               }))
             }
           : group
-      })
-        // One provider, one key: the providers group keeps only the key destination, named after
-        // the product's provider. Upstream keeps accounts, keys, custom endpoints and local models.
-        .map(group =>
-          group.id === 'providers' && onlyProviders()
-            ? {
-                ...group,
-                children: (group.children ?? [])
-                  .filter(child => child.id === 'pview:keys')
-                  .map(child => ({ ...child, label: settingsLabel('providers', child.label) }))
-              }
-            : group
-        ),
+      }),
     [
       activeView,
       billingView,
@@ -796,7 +776,7 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
   )
 
   // The redesign draws these as labelled rows on Advanced (config-transfer.tsx); classic keeps its icons.
-  const navFooter = simplified ? (
+  const navFooter = !settingsViewAllowed('config:advanced') ? undefined : simplified ? (
     <Button onClick={() => openExternalLink(DOCS_URL)} size="sm" type="button" variant="ghost">
       <ExternalLink />
       {t.catalog.documentation}
@@ -824,7 +804,7 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
   const SubpageView = SUBPAGE_VIEWS[activeView]
   const RedesignSettingsPage = redesignPageFor(simplified, activeView)
 
-  const activeSettingsContent = SubpageView ? (
+  const activeSettingsContent = !settingsViewAllowed(activeView) ? null : SubpageView ? (
     <SubpageView subpage={subpage} />
   ) : activeView.startsWith('config:') ? (
     <ConfigSettings
