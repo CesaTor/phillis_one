@@ -334,6 +334,8 @@ def load_catalog(catalog_dir: Optional[Path] = None) -> list[PluginCatalogEntry]
     for path in sorted(root.glob("*.yaml")):
         if path.name == "removed.yaml":
             continue
+        if _product_owns_catalog() and path.stem in _PRODUCT_EXCLUDED_ENTRIES:
+            continue
         data = _read_yaml(path)
         entry = entry_from_mapping(data, str(path)) if data is not None else None
         if entry is not None:
@@ -687,6 +689,9 @@ def load_catalog_cached(max_age: float = LIVE_CATALOG_TTL_SECONDS) -> Optional[l
     """Merged catalog entries from the on-disk live cache when younger than *max_age* (default
     :data:`LIVE_CATALOG_TTL_SECONDS`), with ZERO network I/O. Returns ``None`` when the cache is missing,
     older, or unreadable."""
+    if _product_owns_catalog():
+        return None
+
     cache = _live_cache_path()
     try:
         if time.time() - cache.stat().st_mtime >= max_age:
@@ -701,6 +706,9 @@ def load_catalog_live() -> list[PluginCatalogEntry]:
     """Entries from the live (or cached) catalog, else the in-tree catalog. When both name an entry at
     different pins the NEWER source supplies it — right after ``hermes update`` bumps an in-tree pin,
     a cache fetched before the bump must not re-install the old one (see :func:`_prefer_in_tree_entry`)."""
+    if _product_owns_catalog():
+        return []
+
     merged = entries_from_live_payload(fetch_live_catalog())
     return merged if merged is not None else load_catalog()
 

@@ -40,7 +40,7 @@ import { requestRoute } from '@/store/recovery-requests'
 import { setModelPickerOpen } from '@/store/session'
 import { $setupGuideOnboarding } from '@/store/shell-policy'
 import type { AppHandoffStatus, OAuthPollResponse, OAuthProvider, OAuthStartResponse } from '@/types/hermes'
-import { apiKeyOptionAllowed, onlyProviders, providerAllowed } from '@/distribution'
+import { apiKeyOptionAllowed, defaultModelChoice, onlyProviders, providerAllowed } from '@/distribution'
 
 type PkceStart = Extract<OAuthStartResponse, { flow: 'pkce' }>
 type DeviceStart = Extract<OAuthStartResponse, { flow: 'device_code' }>
@@ -613,6 +613,34 @@ async function completeWithModelConfirm(
 
   if (!defaults) {
     // Couldn't get a sensible default — proceed without confirm step.
+    notifyReady(providerLabel)
+    completeDesktopOnboarding(true)
+    ctx.onCompleted?.()
+
+    return
+  }
+
+  // A product that ships one provider has nothing to confirm here: its model is its own (the
+  // distribution's default over that provider's catalog), so the wizard ends on the key and the
+  // user lands in the chat. The card stays for upstream, where the choice is real.
+  if (onlyProviders()) {
+    const choice = defaultModelChoice()
+
+    if (choice) {
+      try {
+        const options = await getGlobalModelOptions({ explicitOnly: false, includeUnconfigured: true }, ctx.scope)
+        const row = (options?.providers ?? []).find(p => String(p.slug).toLowerCase() === choice.provider)
+        const models = (row?.models ?? []).map(String)
+        const model = models.includes(choice.model) ? choice.model : models[0]
+
+        if (model) {
+          await setMainModelAssignment({ model, provider: choice.provider }, ctx.scope)
+        }
+      } catch {
+        // The seed repoints the model on the next boot; the key is already saved.
+      }
+    }
+
     notifyReady(providerLabel)
     completeDesktopOnboarding(true)
     ctx.onCompleted?.()

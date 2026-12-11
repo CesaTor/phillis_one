@@ -81,6 +81,7 @@ import {
 } from './plugin-uninstall'
 import { runPluginUpdate, updateTargetLabel } from './plugin-update'
 import { checkPluginUpdates, PluginUpdateAllActions, updateAllPlugins } from './plugin-update-all'
+import { brandTranslations } from '@/distribution/branding'
 
 /** Deep-link anchor for a package row (`/capabilities?tab=plugins&plugin=<key>`).
  *  Accepts the agent key, the agent name, or the desktop record id. */
@@ -477,7 +478,7 @@ function PackageRow({
         <div className="flex w-full min-w-0 flex-1 items-start gap-2" role="cell">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2 text-[length:var(--conversation-text-font-size)] font-medium text-foreground">
-              <span>{pkg.name}</span>
+              <span>{brandTranslations(pkg.name)}</span>
               {agent?.version && <span className="text-(--ui-text-quaternary)">v{agent.version}</span>}
               <KindBadge kind={pkg.kind} />
               <ProvenancePill pkg={pkg} />
@@ -496,7 +497,7 @@ function PackageRow({
                   desktop?.status === 'error' ? 'text-(--ui-danger,#f87171)' : 'text-(--ui-text-tertiary)'
                 )}
               >
-                {desktop?.status === 'error' ? desktop.error : pkg.description}
+                {desktop?.status === 'error' ? desktop.error : brandTranslations(pkg.description)}
               </div>
             )}
             <PluginPageAccess plugin={desktop} pluginName={pkg.name} />

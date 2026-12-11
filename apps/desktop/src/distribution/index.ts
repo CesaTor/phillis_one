@@ -38,6 +38,8 @@ interface DistributionIdentity {
   remoteCatalog?: boolean
   /** Base URL of the product's own catalog (directory holding ``plugins.json``/``skills.json``). */
   catalogBase?: string
+  /** Whether the catalog shows its "build your own" developer banner (upstream: yes). */
+  developerCatalog?: boolean
   /** Upstream URLs this product must not link to at all: `distributionLink` answers `''` for them. */
   omitLinks?: ReadonlySet<string>
   /** The model the product starts on once its provider's key exists (upstream: null). */
@@ -97,6 +99,7 @@ const REAGENT: DistributionIdentity = {
   // The catalog we maintain (repo `requrv-skills`, published on Pages). Replaceable at runtime by
   // `catalog.base_url` in config, so changing host or organization needs no new build.
   catalogBase: 'https://cesare.torchia.eu/requrv-skills',
+  developerCatalog: false,
   // Nothing in this product points at Nous: no portal, no terms of theirs, no installer page, no
   // issue tracker, no docs. The surfaces that offered them hide the affordance instead.
   omitLinks: new Set([
@@ -208,6 +211,11 @@ export function modelRolesAllowed(): boolean {
 /** Whether upstream's free tier (its own provider's identity) is offered. */
 export function freeTierAllowed(): boolean {
   return providerAllowed('nous')
+}
+
+/** Whether the catalog offers its developer banner (submissions and catalog docs). */
+export function developerCatalogAllowed(): boolean {
+  return identity()?.developerCatalog ?? true
 }
 
 /** Where the catalog index lives: a runtime override, else the product's own base, else upstream. */

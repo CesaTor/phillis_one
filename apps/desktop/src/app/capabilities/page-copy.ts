@@ -1,3 +1,4 @@
+import { brandTranslations } from '@/distribution/branding'
 import { type BundledLocale, isBundledLocale, useI18n } from '@/i18n'
 
 /** The redesigned Capabilities heading's description (Figma 919:9095). */
@@ -57,7 +58,9 @@ export interface CapabilitiesPageCopy {
 
 export function useCapabilitiesPageCopy(managedHere = false): CapabilitiesPageCopy {
   const { locale } = useI18n()
-  const [what, before, after] = DESCRIPTION[isBundledLocale(locale) ? locale : 'en']
+  // These sentences name the product inline (not through the i18n catalog), so the distribution's
+  // names are applied here too.
+  const [what, before, after] = brandTranslations(DESCRIPTION[isBundledLocale(locale) ? locale : 'en'])
 
   return managedHere ? { what } : { what, beforeAgentSettings: before, afterAgentSettings: after }
 }
