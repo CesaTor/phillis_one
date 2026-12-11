@@ -126,6 +126,10 @@ gh run download <run-id> -R CesaTor/phillis_one -D out          # all artifacts
 Remotes: `origin` is ReQurv's fork (github.com/CesaTor/phillis_one), `upstream` is
 NousResearch/hermes-agent with pushing disabled.
 
+`main` is a mirror of `upstream/main` and carries no product commits: it only ever fast-forwards.
+`reagent` is this product's main branch and is the one that gets aligned, by merging (not rebasing:
+the branch is public).
+
 ```bash
 git fetch upstream
 git merge upstream/main           # on branch reagent (merge, not rebase: the branch is public)
