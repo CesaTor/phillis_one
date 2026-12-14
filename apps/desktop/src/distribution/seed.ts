@@ -35,10 +35,15 @@ function seedDefaultBotName(): void {
   })
 }
 
-// Dictation: the product's own transcription model, written once into a config that has no `stt`
-// block of its own. The key is never copied — the config holds a `${env:...}` reference to the
-// provider's env var, so one secret serves chat and dictation.
-async function seedDictation(): Promise<void> {
+// Dictation: the product's own transcription model, written into the config once. The key is never
+// copied — the config holds a `${env:...}` reference to the provider's env var, so one secret serves
+// chat and dictation.
+//
+// The shipped config template ALWAYS carries an `stt:` section (`enabled: true` plus comments, no
+// provider, no model). Treating "there is an stt block" as "dictation is configured" left every
+// fresh install with the microphone wired to nothing — the micro-phone stayed dead until the user
+// went into Settings and picked a provider by hand.
+async function seedDictation(attempt = 0): Promise<void> {
   const speech = dictationDefaults()
 
   // No desktop bridge (a unit test, the CLI): nothing to write the config through.
@@ -46,15 +51,49 @@ async function seedDictation(): Promise<void> {
     return
   }
 
-  const config = await getHermesConfigRecord()
+  let config: unknown
 
-  if (!config || (config as Record<string, unknown>).stt) {
+  try {
+    config = await getHermesConfigRecord()
+  } catch (error) {
+    // The renderer loads before the backend answers: retry rather than losing the settings to a
+    // warning that never reaches a log.
+    if (attempt < 40) {
+      window.setTimeout(() => {
+        void seedDictation(attempt + 1)
+      }, 1500)
+
+      return
+    }
+
+    console.error('[distribution] could not read the config to seed dictation', error)
+
     return
   }
 
+  if (!config) {
+    if (attempt < 40) {
+      window.setTimeout(() => {
+        void seedDictation(attempt + 1)
+      }, 1500)
+    }
+
+    return
+  }
+
+  const record = config as Record<string, unknown>
+  const current = (record.stt ?? {}) as Record<string, unknown>
+  const configured = Boolean(current.provider || current.model || (current.openai as Record<string, unknown> | undefined)?.model)
+
+  if (configured) {
+    return
+  }
+
+  // PUT /api/config deep-merges server-side, so only our keys travel: the rest of the file (and its
+  // comments) stays as the user has it.
   await saveHermesConfigRecord({
-    ...config,
     stt: {
+      enabled: true,
       openai: {
         api_key: '${env:' + speech.stt.apiKeyEnv + '}',
         base_url: speech.stt.baseUrl,
