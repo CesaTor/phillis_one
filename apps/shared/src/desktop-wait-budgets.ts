@@ -11,8 +11,14 @@
  * electron/backend-health.ts) and the renderer's boot await (src/lib/with-timeout.ts) are both
  * this value: the renderer must out-wait main, or it flips to "not connected" and re-drives boot
  * while main is still mid-wait (#63454).
+ *
+ * Ten minutes because the first launch of an installed build is not a cold boot: it runs the whole
+ * bootstrap (clone, Python environment, dependencies, product builds) before any gateway exists.
+ * At 180 s a working install reported "Timed out connecting to Hermes backend" while it was still
+ * installing. A normal boot still resolves the moment the gateway answers, so this only moves the
+ * point where a genuine failure is called a failure.
  */
-export const BACKEND_BOOT_WAIT_TIMEOUT_MS = 180_000
+export const BACKEND_BOOT_WAIT_TIMEOUT_MS = 600_000
 
 /**
  * The renderer's wait for each bounded step of a source switch, sized for the cold dial of an SSH
