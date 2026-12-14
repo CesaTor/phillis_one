@@ -19,6 +19,7 @@ from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
 from . import files as fs
+from . import hybrid
 
 ID = "hermes-kb"
 FAILURES = (OSError, ValueError, UnicodeError)
@@ -311,6 +312,8 @@ def persist_connection(report):
     if not report["valid"]:
         raise fs.KBError("\n".join(report["errors"]))
     cfg = report["connection"]
+    if connection().get("assignment"):
+        raise fs.KBError("Connessione ibrida: usa un ambiente separato per il formato precedente.")
     if cfg != connection():
         check_account(cfg)
         (data_dir() / "last.json").unlink(missing_ok=True)
@@ -432,6 +435,8 @@ def store(bot):
 
 
 def official(bot, state):
+    if state.get("view"):
+        return fs.child(store(bot), "views", state["view"])
     return store(bot) / "cache" / state["version"] / "skills"
 
 
@@ -662,6 +667,8 @@ def reconcile():
             raise fs.KBError("Collega prima le cartelle della KB.")
         if cfg.get("kb"):
             cfg = persist_connection(inspect_kb(cfg["kb"]))
+        if cfg.get("assignment"):
+            return hybrid.align(cfg)
         catalog = bot_folders(cfg)
         known = (data_dir() / "bots").glob("*/profile.json")
         for marker in known:
