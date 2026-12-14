@@ -139,6 +139,22 @@ jobs:
       - name: Disable Spotlight indexing for DMG staging
         run: sudo mdutil -a -i off || true
 
+      # A stable build is versioned by an attempt ref (rc.<N>-vX.Y.Z) whose annotated tag object
+      # the driver verifies. It is created here, on the release commit, and never pushed.
+      - name: Claim the stable version
+        shell: bash
+        env:
+          TAG: ${{ needs.guard.outputs.version }}
+        run: |
+          set -euo pipefail
+          claim="rc.1-${TAG}"
+          git tag -a "$claim" -m "ReQurv One ${TAG#v} release claim"
+          {
+            echo "RELEASE_CLAIM_TAG=$claim"
+            echo "RELEASE_CLAIM_OBJECT=$(git rev-parse "$claim")"
+          } >> "$GITHUB_ENV"
+          echo "claim $claim -> $(git rev-parse "$claim")"
+
       - name: Build, sign and notarize
         timeout-minutes: 340
         env:
