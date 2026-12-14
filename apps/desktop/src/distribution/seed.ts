@@ -5,7 +5,8 @@ import { $profiles, refreshProfiles } from '@/store/profile'
 import { ensureDefaultHiveModel, LAUNCH_HOME_SCOPE, readHive } from './hive/api'
 import { seedDefaultSoul } from './seed-soul'
 
-import { defaultBotName, dictationDefaults, distribution } from '.'
+import { defaultBotName, defaultModelChoice, dictationDefaults, distribution } from '.'
+import { setMainModelAssignment } from '@/store/model-assignment'
 
 // The distribution's name for the `default` profile's bot, written as that
 // profile's display name — the field every surface (Bots roster, group chat,
@@ -74,6 +75,17 @@ async function seedDefaultModel(): Promise<void> {
 
     if (keySaved && !model) {
       await ensureDefaultHiveModel(LAUNCH_HOME_SCOPE)
+    }
+
+    if (!keySaved) {
+      // No key yet: the config still names the upstream default (Opus 4.6), and a pill advertising
+      // a provider this product does not offer is a lie. Point it at ours; the chat waits for the
+      // key, the label tells the truth.
+      const choice = defaultModelChoice()
+
+      if (choice) {
+        await setMainModelAssignment(choice, LAUNCH_HOME_SCOPE, { skipConfirmPrompt: true })
+      }
     }
   }
 }

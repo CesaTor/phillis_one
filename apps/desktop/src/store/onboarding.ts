@@ -2,7 +2,7 @@ import { LOCAL_CONNECTION_ID, type ModelOptionProvider } from '@hermes/shared'
 import { atom } from 'nanostores'
 
 import { invalidateAllConnectors } from '@/app/capabilities/connectors/data/keys'
-import { apiKeyOptionAllowed, defaultModelChoice, onlyProviders, providerAllowed } from '@/distribution'
+import { apiKeyOptionAllowed, defaultModelChoice, onlyProviders, providerAllowed, remoteBackendAllowed } from '@/distribution'
 import { ensureDefaultHiveModel } from '@/distribution/hive/api'
 import { hiveCopy } from '@/distribution/hive/i18n'
 import {
@@ -259,7 +259,19 @@ async function checkRuntime(ctx: OnboardingContext, requestedProvider?: string):
   const hive = defaultModelChoice()
   const connection = ctx.scope?.connectionId
 
-  if (result.ready && hive && (!connection || connection === LOCAL_CONNECTION_ID) && signals.runtime?.provider !== hive.provider) {
+  // A product with one provider has nothing to fall back to: if the running backend answers with
+  // somebody else's provider (or the upstream default before any key exists), the install is not
+  // configured. That used to be checked only on the plain `local` connection, which a
+  // bootstrapped install does not use — so a fresh Windows install skipped onboarding entirely and
+  // opened a chat on Opus 4.6 with no Hive key.
+  const productHasNowhereElse = !remoteBackendAllowed()
+
+  if (
+    result.ready &&
+    hive &&
+    (productHasNowhereElse || !connection || connection === LOCAL_CONNECTION_ID) &&
+    signals.runtime?.provider !== hive.provider
+  ) {
     return {
       ...result,
       ready: false,
