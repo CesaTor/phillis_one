@@ -318,7 +318,7 @@ jobs:
             Write-Host 'installing NSIS'
             choco install nsis -y --no-progress
           }
-          $out = Join-Path $env:SRC ("apps\desktop\release\ReQurv One Setup {0}.exe" -f $version)
+          $out = Join-Path $env:SRC ("apps\desktop\release\ReQurvOne-Setup-{0}.exe" -f $version)
           python scripts/build_windows_installer.py --app-dir $unpacked --version $version --out-file $out
           exit $LASTEXITCODE
 
@@ -402,5 +402,11 @@ jobs:
           if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             gh release create "$TAG" --repo "$REPO" --title "ReQurv One ${TAG#v}" --generate-notes
           fi
-          gh release upload "$TAG" --repo "$REPO" --clobber dist/*.dmg dist/*.exe dist/*.msix dist/*.zip dist/SHA256SUMS-*.txt
+          # Only the packages this run actually built: a Windows-only release has no DMGs, and an
+          # unmatched glob would abort the whole upload.
+          shopt -s nullglob
+          assets=(dist/*.dmg dist/*.exe dist/*.msix dist/*.zip dist/SHA256SUMS-*.txt)
+          ((${#assets[@]})) || { echo '::error::nothing to upload'; exit 1; }
+          printf 'uploading: %s\n' "${assets[@]}"
+          gh release upload "$TAG" --repo "$REPO" --clobber "${assets[@]}"
           gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[] | "\(.name)\t\(.size)"'
