@@ -277,6 +277,10 @@ export function buildStampPayload(stamp, env = process.env, platform = process.p
     ...base,
     payload: variant === "store" ? "bundled" : variant || "bootstrap",
     distribution: "desktop-app",
+    // The product this artifact belongs to. The packaged app is launched without the build's
+    // environment, so product-identity.cjs reads this back from resources/install-stamp.json to
+    // pick its own userData directory, deeplink scheme and name.
+    productDistribution: env.HERMES_DISTRIBUTION || null,
 
     updateMechanism: commitBuild ? 'external' : updateMechanism,
     tag: channelBuild?.receiverCandidate ? channelBuild.releaseTag : env.HERMES_PAYLOAD_TAG || null,

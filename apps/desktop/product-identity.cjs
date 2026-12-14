@@ -27,11 +27,34 @@ if (!['', 'light', 'bundled', 'store'].includes(variant)) {
   throw new Error(`Unknown HERMES_DESKTOP_VARIANT ${variant}. expected one of (empty), light, bundled, store`)
 }
 
+// The packaged app is started from Explorer, without the build's environment: the distribution has
+// to travel inside the artifact. Without this the main process fell back to the upstream identity —
+// userData `%APPDATA%\Hermes`, `hermes://` deeplinks, and Electron state shared with any real Hermes
+// on the same machine (the "configured" flag then survived every reinstall).
+function distributionFromStamp() {
+  const resourcesPath = /** @type {string | undefined} */ (/** @type {any} */ (process).resourcesPath)
+
+  if (!resourcesPath) {
+    return ''
+  }
+
+  try {
+    const fs = require('node:fs')
+    const path = require('node:path')
+    const raw = fs.readFileSync(path.join(resourcesPath, 'install-stamp.json'), 'utf8')
+    const stamp = JSON.parse(raw)
+
+    return typeof stamp.productDistribution === 'string' ? stamp.productDistribution : ''
+  } catch {
+    return ''
+  }
+}
+
 // HERMES_DISTRIBUTION is the product, orthogonal to the variant (the payload
 // shape): `reagent` is ReQurv One's distribution — its own name, app identity and
 // state, and no Nous release feed. The renderer reads the same variable
 // (src/distribution) to curate its surface.
-const distribution = process.env.HERMES_DISTRIBUTION || ''
+const distribution = process.env.HERMES_DISTRIBUTION || distributionFromStamp()
 if (!['', 'reagent'].includes(distribution)) {
   throw new Error(`Unknown HERMES_DISTRIBUTION ${distribution}. expected one of (empty), reagent`)
 }
