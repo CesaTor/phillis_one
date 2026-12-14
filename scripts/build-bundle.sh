@@ -55,11 +55,17 @@ if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
 fi
 commit="$(git rev-parse HEAD)"
 
-# A local build never signs or notarizes with credentials from the caller's shell.
-# CSC_IDENTITY_AUTO_DISCOVERY=false is the same switch the desktop rebuild command uses.
-unset APPLE_API_KEY APPLE_API_KEY_ID APPLE_API_ISSUER APPLE_NOTARY_PROFILE APPLE_SIGNING_IDENTITY \
-      CSC_LINK CSC_KEY_PASSWORD CSC_NAME CSC_KEYCHAIN
-export CSC_IDENTITY_AUTO_DISCOVERY=false
+# A local build never signs or notarizes with credentials from the caller's shell: they are
+# unset here, and CSC_IDENTITY_AUTO_DISCOVERY=false is the same switch the desktop rebuild command
+# uses. The release job is the one caller that asks for the opposite (REQURV_SIGNED=1) and hands
+# the Apple credentials in as environment secrets.
+if [ "${REQURV_SIGNED:-0}" = "1" ]; then
+  echo "build-bundle: signing and notarizing with the credentials in the environment"
+else
+  unset APPLE_API_KEY APPLE_API_KEY_ID APPLE_API_ISSUER APPLE_NOTARY_PROFILE APPLE_SIGNING_IDENTITY \
+        CSC_LINK CSC_KEY_PASSWORD CSC_NAME CSC_KEYCHAIN
+  export CSC_IDENTITY_AUTO_DISCOVERY=false
+fi
 
 # --clean removes the previous outputs after the driver holds the checkout lock, so a
 # second invocation cannot delete the files of a build that is still running.
