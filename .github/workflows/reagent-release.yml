@@ -302,6 +302,26 @@ jobs:
           & .\scripts\build-bundle.ps1 -Tag $env:TAG *>&1 | Tee-Object -FilePath (Join-Path $env:LOG_DIR 'build.log')
           exit $LASTEXITCODE
 
+      - name: Compile the installer
+        shell: pwsh
+        timeout-minutes: 40
+        working-directory: C:\hsb
+        env:
+          TAG: ${{ needs.guard.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:TAG.TrimStart('v')
+          $unpacked = Join-Path $env:SRC 'apps\desktop\release\win-unpacked'
+          if (-not (Test-Path -LiteralPath $unpacked)) { throw "electron-builder produced no win-unpacked at $unpacked" }
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue) -and
+              -not (Test-Path -LiteralPath 'C:\Program Files (x86)\NSIS\makensis.exe')) {
+            Write-Host 'installing NSIS'
+            choco install nsis -y --no-progress
+          }
+          $out = Join-Path $env:SRC ("apps\desktop\release\ReQurv One Setup {0}.exe" -f $version)
+          & .\scripts\build-windows-installer.ps1 -AppDir $unpacked -Version $version -OutFile $out
+          exit $LASTEXITCODE
+
       - name: Verify the Authenticode signature
         shell: pwsh
         run: |

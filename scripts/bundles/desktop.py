@@ -143,7 +143,7 @@ def _build_prepared(prepared, builder_args: list[str], variant: str | None,
     if request.release_epoch is not None:
         env["HERMES_RELEASE_EPOCH"] = str(request.release_epoch)
     desktop = repo / "apps/desktop"
-    win_targets = ["nsis", "portable"] if os.environ.get("REQURV_WINDOWS_INSTALLER") == "1" else ["msix"]
+    win_targets = ["dir"] if os.environ.get("REQURV_WINDOWS_INSTALLER") == "1" else ["msix"]
     targets = {"win32": ["--win", *win_targets], "darwin": ["--mac", "dmg", "zip"],
                "linux": ["--linux", "AppImage"]}[sys.platform]
     package_args = ["--prepared", str(prepared.packager), "--native-deps", str(prepared.native),

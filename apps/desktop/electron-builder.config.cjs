@@ -286,7 +286,10 @@ module.exports = {
     // MSIX is what the Store and the signed enterprise path use; an unsigned MSIX cannot be
     // installed at all. The product's own download is a plain NSIS installer plus a portable
     // build — the shape every unsigned desktop app ships — so REQURV_WINDOWS_INSTALLER picks that.
-    target: process.env.REQURV_WINDOWS_INSTALLER === '1' ? ['nsis', 'portable'] : ['msix'],
+    // electron-builder's own NSIS pass mis-quotes our defines on this pinned alpha, so the
+    // product builds the unpacked app here and compiles the installer with makensis itself
+    // (scripts/build-windows-installer.ps1). The Store/signed path keeps msix.
+    target: process.env.REQURV_WINDOWS_INSTALLER === '1' ? ['dir'] : ['msix'],
     // The updaters' relaunch waiter is PowerShell run outside the package. The
     // sealed payload's snapshot omits scripts/, so it ships as a resource
     // (RELAUNCH_WAITER_SCRIPT in electron/updater/relaunch-waiter.ts).
