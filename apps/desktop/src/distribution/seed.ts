@@ -58,7 +58,7 @@ async function seedDictation(attempt = 0): Promise<void> {
   } catch (error) {
     // The renderer loads before the backend answers: retry rather than losing the settings to a
     // warning that never reaches a log.
-    if (attempt < 40) {
+    if (attempt < 100) {
       window.setTimeout(() => {
         void seedDictation(attempt + 1)
       }, 1500)
@@ -72,7 +72,7 @@ async function seedDictation(attempt = 0): Promise<void> {
   }
 
   if (!config) {
-    if (attempt < 40) {
+    if (attempt < 100) {
       window.setTimeout(() => {
         void seedDictation(attempt + 1)
       }, 1500)
@@ -83,9 +83,22 @@ async function seedDictation(attempt = 0): Promise<void> {
 
   const record = config as Record<string, unknown>
   const current = (record.stt ?? {}) as Record<string, unknown>
-  const configured = Boolean(current.provider || current.model || (current.openai as Record<string, unknown> | undefined)?.model)
+  const openai = ((current.openai ?? {}) as Record<string, unknown>)
+  const provider = typeof current.provider === 'string' ? current.provider : ''
+  const model = typeof openai.model === 'string' ? openai.model : ''
+  const plainModel = typeof current.model === 'string' ? current.model : ''
 
-  if (configured) {
+  // The config API answers with the STOCK defaults filled in, not with what the file says: a fresh
+  // install reports provider unset (or 'local'), local.model 'base' and openai.model 'whisper-1'.
+  // Anything else is a choice someone made — the product's own model already written, or a provider
+  // picked by hand — and is left alone.
+  const stock =
+    (provider === '' || provider === 'local') &&
+    (model === '' || model === 'whisper-1') &&
+    plainModel === '' &&
+    !openai.base_url
+
+  if (!stock) {
     return
   }
 

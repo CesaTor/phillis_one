@@ -40,9 +40,13 @@ describe('dictation seed', () => {
     vi.unstubAllEnvs()
   })
 
-  it('writes the product STT into a config whose stt block has only enabled: true', async () => {
-    // What the shipped config template really looks like: the section exists, nothing is configured.
-    getHermesConfigRecord.mockResolvedValue({ model: { default: 'requrv-small-3.8' }, stt: { enabled: true } })
+  it('writes the product STT when the config answers with the stock defaults', async () => {
+    // What GET /api/config really returns on a fresh install: enabled plus the default models
+    // (local 'base', openai 'whisper-1') and no provider.
+    getHermesConfigRecord.mockResolvedValue({
+      model: { default: 'requrv-small-3.8' },
+      stt: { enabled: true, local: { model: 'base' }, openai: { model: 'whisper-1' } }
+    })
 
     await boot()
 
@@ -64,6 +68,21 @@ describe('dictation seed', () => {
 
   it('leaves a dictation provider the user already chose', async () => {
     getHermesConfigRecord.mockResolvedValue({ stt: { enabled: true, provider: 'local', model: 'whisper-large' } })
+
+    await boot()
+
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(saveHermesConfigRecord).not.toHaveBeenCalled()
+  })
+
+  it('leaves the product STT alone once it is written', async () => {
+    getHermesConfigRecord.mockResolvedValue({
+      stt: {
+        enabled: true,
+        openai: { base_url: 'https://hive.requrv.ai/api/v1', model: 'requrv-transcription' },
+        provider: 'openai'
+      }
+    })
 
     await boot()
 

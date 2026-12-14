@@ -190,7 +190,7 @@ export async function enforceProductKeyGate(attempt = 0): Promise<boolean> {
     // This module loads before the backend answers, so the first ask fails. Swallowing that is how
     // a key-less install ended up sitting in a chat on the upstream default model: the gate simply
     // never reached its verdict. Ask again until the backend is up, then fail closed.
-    if (attempt < 40) {
+    if (attempt < 100) {
       window.setTimeout(() => {
         void enforceProductKeyGate(attempt + 1)
       }, 1500)
