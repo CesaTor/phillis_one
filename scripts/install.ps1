@@ -61,6 +61,45 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# SHA256 without Get-FileHash: that cmdlet comes from Microsoft.PowerShell.Utility via module
+# autoloading, which breaks when the launcher inherits another PowerShell's PSModulePath (a pwsh 7
+# list in a Windows PowerShell 5.1 process): the prerequisites stage died on Windows with
+# "Termine 'Get-FileHash' non riconosciuto". .NET is there in either shell.
+function Get-Sha256Hex {
+    param([Parameter(Mandatory = $true)][string]$Path)
+
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+
+    try {
+        $stream = [System.IO.File]::OpenRead($Path)
+
+        try {
+            $bytes = $sha.ComputeHash($stream)
+        } finally {
+            $stream.Dispose()
+        }
+    } finally {
+        $sha.Dispose()
+    }
+
+    return ([System.BitConverter]::ToString($bytes) -replace '-', '').ToLowerInvariant()
+}
+
+# Expand-Archive has the same problem (Microsoft.PowerShell.Archive); ZipFile is part of the runtime.
+function Expand-ZipArchive {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][string]$DestinationPath
+    )
+
+    Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction SilentlyContinue
+    if (-not (Test-Path -LiteralPath $DestinationPath)) {
+        New-Item -ItemType Directory -Force -Path $DestinationPath | Out-Null
+    }
+
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($Path, $DestinationPath)
+}
+
 # -SkipSetup is the pre-rework spelling of -NonInteractive.
 if ($SkipSetup) { $NonInteractive = $true }
 
@@ -433,7 +472,7 @@ function Invoke-VerifiedDownload {
             $httpFailure = $_.Exception.Message
             continue
         }
-        $digest = (Get-FileHash -Path $OutFile -Algorithm SHA256).Hash.ToLowerInvariant()
+        $digest = Get-Sha256Hex -Path $OutFile
         if ($digest -eq $Sha256.ToLowerInvariant()) { return }
         Remove-Item -Path $OutFile -Force -ErrorAction SilentlyContinue
         # Wrong bytes = tampering or a corrupt mirror, not a routing problem.
@@ -548,7 +587,7 @@ function Get-Uv {
         $zipPath = Join-Path $tmpDir "uv.zip"
         Invoke-VerifiedDownload -Url $pin.Url -MirrorUrl $pin.MirrorUrl -Sha256 $pin.Sha256 -OutFile $zipPath
         $extractDir = Join-Path $tmpDir "unpacked"
-        Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force
+        Expand-ZipArchive -Path $zipPath -DestinationPath $extractDir
         # The zip carries uv.exe (+ uvx.exe) at the root or under one
         # versioned wrapper dir — take whichever layout arrived.
         $found = Get-ChildItem -Path $extractDir -Filter "uv.exe" -Recurse | Select-Object -First 1
