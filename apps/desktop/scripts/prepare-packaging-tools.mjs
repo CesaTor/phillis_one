@@ -86,7 +86,9 @@ async function preparePackagingTools({ source, out, cache, target = `${process.p
   const config = require(path.join(source, 'apps/desktop/electron-builder.config.cjs'))
   // The product's Windows download is a plain installer, not an MSIX (an unsigned MSIX cannot be
   // installed at all); the Store and signed paths keep msix.
-  const windowsFormats = process.env.REQURV_WINDOWS_INSTALLER === '1' ? ['dir'] : ['msix']
+  // `dir` alone would make the preparation skip 7-Zip ("unpacked only"), but the native probe
+  // unpacks Electron with it: asking for `zip` too prepares the archive toolset we rely on.
+  const windowsFormats = process.env.REQURV_WINDOWS_INSTALLER === '1' ? ['dir', 'zip'] : ['msix']
   formats ??= process.platform === 'win32' ? windowsFormats : process.platform === 'darwin' ? ['dmg', 'zip'] : ['AppImage']
   if (process.env.CUSTOM_DMGBUILD_PATH) throw new Error('Preparation must select the pinned dmgbuild supplier, not CUSTOM_DMGBUILD_PATH')
   const supported = process.platform === 'win32' ? ['dir', 'msix', 'zip', 'nsis', 'portable'] : process.platform === 'darwin' ? ['dir', 'dmg', 'zip'] : ['dir', 'AppImage', 'deb', 'rpm', 'zip']
