@@ -6,7 +6,7 @@ import { ensureDefaultHiveModel, LAUNCH_HOME_SCOPE, readHive } from './hive/api'
 import { seedDefaultSoul } from './seed-soul'
 
 import { defaultBotName, defaultModelChoice, dictationDefaults, distribution } from '.'
-import { setMainModelAssignment } from '@/store/model-assignment'
+import { enforceProductKeyGate } from '@/store/onboarding'
 
 // The distribution's name for the `default` profile's bot, written as that
 // profile's display name — the field every surface (Bots roster, group chat,
@@ -76,17 +76,9 @@ async function seedDefaultModel(): Promise<void> {
     if (keySaved && !model) {
       await ensureDefaultHiveModel(LAUNCH_HOME_SCOPE)
     }
-
-    if (!keySaved) {
-      // No key yet: the config still names the upstream default (Opus 4.6), and a pill advertising
-      // a provider this product does not offer is a lie. Point it at ours; the chat waits for the
-      // key, the label tells the truth.
-      const choice = defaultModelChoice()
-
-      if (choice) {
-        await setMainModelAssignment(choice, LAUNCH_HOME_SCOPE, { skipConfirmPrompt: true })
-      }
-    }
+    // Without a key there is nothing to seed: the backend refuses a model assignment for a
+    // provider with no credential ("ReQurv Hive is not connected", HTTP 400), and the product does
+    // not let a key-less install reach a chat anyway (`enforceProductKeyGate`, called below).
   }
 }
 
@@ -95,4 +87,6 @@ if (distribution() !== 'hermes') {
   seedDefaultSoul()
   void seedDictation().catch(error => console.warn('[distribution] could not seed dictation', error))
   void seedDefaultModel().catch(error => console.warn('[distribution] could not seed the chat model', error))
+  // Before anything renders a chat: no key, no product.
+  void enforceProductKeyGate().catch(error => console.warn('[distribution] key gate failed', error))
 }

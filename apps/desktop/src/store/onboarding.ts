@@ -3,7 +3,7 @@ import { atom } from 'nanostores'
 
 import { invalidateAllConnectors } from '@/app/capabilities/connectors/data/keys'
 import { apiKeyOptionAllowed, defaultModelChoice, onlyProviders, providerAllowed, remoteBackendAllowed } from '@/distribution'
-import { ensureDefaultHiveModel } from '@/distribution/hive/api'
+import { ensureDefaultHiveModel, LAUNCH_HOME_SCOPE, readHive } from '@/distribution/hive/api'
 import { hiveCopy } from '@/distribution/hive/i18n'
 import {
   cancelOAuthSession,
@@ -168,6 +168,33 @@ function writeCachedConfigured(value: boolean) {
   } catch {
     // localStorage unavailable — degrade silently.
   }
+}
+
+/**
+ * The product runs on one provider and one key, so an install without that key is not configured —
+ * whatever an earlier session cached. The onboarding overlay only mounts while `configured` is
+ * false, and the readiness gate lives inside it: relying on that alone let a stale "configured"
+ * (or a runtime still answering with the upstream default model) open a chat on Opus 4.6 with no
+ * Hive key. This runs at every boot, before any surface decides what to show.
+ */
+export async function enforceProductKeyGate(): Promise<boolean> {
+  if (typeof window === 'undefined' || !onlyProviders()?.length) {
+    return false
+  }
+
+  const { keySaved } = await readHive(LAUNCH_HOME_SCOPE)
+
+  if (keySaved) {
+    return false
+  }
+
+  writeCachedConfigured(false)
+
+  if ($desktopOnboarding.get().configured !== false) {
+    patch({ configured: false })
+  }
+
+  return true
 }
 
 // Through the storage choke point: the skip is a machine-level preference,
