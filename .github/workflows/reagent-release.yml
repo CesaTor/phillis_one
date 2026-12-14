@@ -319,7 +319,7 @@ jobs:
             choco install nsis -y --no-progress
           }
           $out = Join-Path $env:SRC ("apps\desktop\release\ReQurv One Setup {0}.exe" -f $version)
-          & .\scripts\build-windows-installer.ps1 -AppDir $unpacked -Version $version -OutFile $out
+          python scripts/build_windows_installer.py --app-dir $unpacked --version $version --out-file $out
           exit $LASTEXITCODE
 
       - name: Verify the Authenticode signature
