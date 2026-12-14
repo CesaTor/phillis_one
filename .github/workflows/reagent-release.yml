@@ -30,15 +30,14 @@ name: ReQurv One release
 #           AZURE_TENANT_ID / AZURE_CLIENT_ID / AZURE_CLIENT_SECRET
 #                                      the service principal allowed to sign with that profile
 #
-# Trigger:
+# Trigger: dispatch, on an existing tag. A tag push used to start a second, redundant run with
+# default inputs (all targets, signed) that could only fail without signing secrets — and it fought
+# with the dispatched run for the same concurrency group.
 #   git tag -a v2.0.1 -m "ReQurv One 2.0.1" && git push origin v2.0.1
-# or Actions > ReQurv One release > Run workflow with an existing tag (dry runs may set
-# allow_unsigned, which builds the same packages without signing and does not publish).
+#   gh workflow run "ReQurv One release" -f release_tag=v2.0.1 -f targets=all
+# Dry runs may set allow_unsigned: the same packages, unsigned.
 
 on:
-  push:
-    tags:
-      - 'v[0-9]*'
   workflow_dispatch:
     inputs:
       release_tag:
@@ -73,7 +72,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: reagent-release-${{ github.ref }}
+  # Per tag and target: a macOS pilot and a Windows build of the same version must be able to run
+  # side by side, and a newer dispatch must not queue behind an older one.
+  group: reagent-release-${{ inputs.release_tag || github.ref_name }}-${{ inputs.targets || 'all' }}
   cancel-in-progress: false
 
 jobs:
