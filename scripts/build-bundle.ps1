@@ -42,7 +42,10 @@ param(
   [switch]$Store,
   [string]$Tag = '',
   [string]$Python = '',
-  [string]$Remote = 'origin'
+  [string]$Remote = 'origin',
+  # bundled ships the agent payload inside the app; light leaves it out and the app installs its
+  # backend on first run (what the product's own installer does).
+  [ValidateSet('bundled', 'light')][string]$Variant = 'bundled'
 )
 
 # 'Stop' turns the native stderr progress lines of the build into terminating errors on Windows PowerShell 5.
@@ -147,10 +150,10 @@ try {
     $env:RELEASE_CLAIM_OBJECT = $claimObject
     $env:HERMES_PAYLOAD_TAG = "v$version"
     $env:HERMES_PAYLOAD_VERSION = $version
-    $env:HERMES_DESKTOP_VARIANT = 'bundled'
+    $env:HERMES_DESKTOP_VARIANT = $Variant
     if ($Tag) {
       Write-Host "build-bundle: building $sha as release v$version (sideload, local claim $claim)"
-      & $py scripts/bundles/desktop.py --tag "v$version" --release-commit $sha --variant bundled --clean
+      & $py scripts/bundles/desktop.py --tag "v$version" --release-commit $sha --variant $Variant --clean
       if ($LASTEXITCODE) { Fail "build failed (exit $LASTEXITCODE)" }
     } else {
       Write-Host "build-bundle: building $sha as Store v$version (local claim $claim)"
@@ -164,7 +167,7 @@ try {
     }
   } else {
     Write-Host "build-bundle: building $sha (sideload)"
-    & $py scripts/bundles/desktop.py --commit $sha --variant bundled --clean
+    & $py scripts/bundles/desktop.py --commit $sha --variant $Variant --clean
     if ($LASTEXITCODE) { Fail "build failed (exit $LASTEXITCODE)" }
   }
 } finally {

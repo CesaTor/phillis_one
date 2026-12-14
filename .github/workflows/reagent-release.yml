@@ -299,7 +299,7 @@ jobs:
             'SIGNED=1' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           }
           $global:LASTEXITCODE = 0
-          & .\scripts\build-bundle.ps1 -Tag $env:TAG *>&1 | Tee-Object -FilePath (Join-Path $env:LOG_DIR 'build.log')
+          & .\scripts\build-bundle.ps1 -Tag $env:TAG -Variant light *>&1 | Tee-Object -FilePath (Join-Path $env:LOG_DIR 'build.log')
           exit $LASTEXITCODE
 
       - name: Compile the installer

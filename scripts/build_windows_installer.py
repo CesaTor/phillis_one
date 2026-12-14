@@ -159,7 +159,13 @@ def main() -> int:
         (stage / "installer.nsi").write_text(INSTALLER, encoding="utf-8")
         result = subprocess.run(
             [makensis, "-V2", "installer.nsi"], cwd=stage, check=False, text=True,
+            capture_output=True,
         )
+        # makensis explains itself on stdout/stderr; a bare exit code is useless in CI.
+        if result.stdout:
+            print(result.stdout, flush=True)
+        if result.stderr:
+            print(result.stderr, file=sys.stderr, flush=True)
         if result.returncode != 0:
             raise SystemExit(f"makensis failed ({result.returncode})")
 
