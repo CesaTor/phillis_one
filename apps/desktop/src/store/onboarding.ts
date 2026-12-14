@@ -177,12 +177,31 @@ function writeCachedConfigured(value: boolean) {
  * (or a runtime still answering with the upstream default model) open a chat on Opus 4.6 with no
  * Hive key. This runs at every boot, before any surface decides what to show.
  */
-export async function enforceProductKeyGate(): Promise<boolean> {
+export async function enforceProductKeyGate(attempt = 0): Promise<boolean> {
   if (typeof window === 'undefined' || !onlyProviders()?.length) {
     return false
   }
 
-  const { keySaved } = await readHive(LAUNCH_HOME_SCOPE)
+  let keySaved: boolean
+
+  try {
+    ({ keySaved } = await readHive(LAUNCH_HOME_SCOPE))
+  } catch (error) {
+    // This module loads before the backend answers, so the first ask fails. Swallowing that is how
+    // a key-less install ended up sitting in a chat on the upstream default model: the gate simply
+    // never reached its verdict. Ask again until the backend is up, then fail closed.
+    if (attempt < 40) {
+      window.setTimeout(() => {
+        void enforceProductKeyGate(attempt + 1)
+      }, 1500)
+
+      return false
+    }
+
+    // console.warn is not forwarded to desktop.log (renderer-log keeps errors), so say it loud.
+    console.error('[distribution] Hive key state unknown, treating the install as not configured', error)
+    keySaved = false
+  }
 
   if (keySaved) {
     return false
