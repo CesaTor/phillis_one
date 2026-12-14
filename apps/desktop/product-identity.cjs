@@ -97,6 +97,10 @@ const identity = {
   windowsExecutableName: kebabSuffix ? cliName : displayName,
   cliName,
   msixAppIdWithOrg: `${reagent ? 'ReQurv' : 'NousResearch'}.${name.pascal}${pascalSuffix}`,
+  // Where the first launch downloads scripts/install.{sh,ps1} from. A product's installer must come
+  // from the product's own repository, or the bootstrap asks Nous for a branch that does not exist
+  // there ("HTTP 404 …/NousResearch/hermes-agent/reagent/scripts/install.ps1").
+  sourceRepository: reagent ? 'CesaTor/phillis_one' : 'NousResearch/hermes-agent',
   iconDir: reagent ? 'assets/reagent' : 'assets',
   // Windows exe version-info strings; null keeps upstream's (set-exe-identity.mjs).
   exeVersionStrings: reagent

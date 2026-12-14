@@ -19,6 +19,8 @@ interface ProductIdentity {
   msixAppIdWithOrg: string
   /** Directory (relative to apps/desktop) holding this product's icons. */
   iconDir: string
+  /** `owner/name` the first launch downloads scripts/install.{sh,ps1} from. */
+  sourceRepository: string
   /** Windows exe version-info strings (set-exe-identity.mjs); null keeps upstream's. */
   exeVersionStrings: null | {
     ProductName: string
