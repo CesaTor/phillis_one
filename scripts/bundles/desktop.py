@@ -143,7 +143,9 @@ def _build_prepared(prepared, builder_args: list[str], variant: str | None,
     if request.release_epoch is not None:
         env["HERMES_RELEASE_EPOCH"] = str(request.release_epoch)
     desktop = repo / "apps/desktop"
-    targets = {"win32": ["--win", "msix"], "darwin": ["--mac", "dmg", "zip"], "linux": ["--linux", "AppImage"]}[sys.platform]
+    win_targets = ["nsis", "portable"] if os.environ.get("REQURV_WINDOWS_INSTALLER") == "1" else ["msix"]
+    targets = {"win32": ["--win", *win_targets], "darwin": ["--mac", "dmg", "zip"],
+               "linux": ["--linux", "AppImage"]}[sys.platform]
     package_args = ["--prepared", str(prepared.packager), "--native-deps", str(prepared.native),
                     *targets, f"-c.extraMetadata.version={request.version}"]
     run([node, "scripts/run-electron-builder.mjs", "--validate-only", *package_args, *builder_args],

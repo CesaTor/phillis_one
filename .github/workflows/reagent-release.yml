@@ -15,7 +15,8 @@ name: ReQurv One release
 #
 #   macOS  ReQurv One-<version>-mac-<arch>.dmg   Developer ID + hardened runtime + notarization
 #          + stapling (electron-builder signs, scripts/notarize.mjs + notarize-dmg.mjs notarize)
-#   Windows  ReQurv One.msix / portable ZIP        Azure Trusted Signing (signtool + dlib)
+#   Windows  ReQurv One Setup .exe + portable .exe  unsigned NSIS (one SmartScreen prompt), or
+#            Azure Trusted Signing when the AZURE_SIGN_* secrets are present
 #
 # Secrets (Settings > Secrets and variables > Actions):
 #   macOS  MACOS_CSC_LINK              base64 of the Developer ID Application .p12
@@ -209,6 +210,8 @@ jobs:
     timeout-minutes: 360
     env:
       HERMES_DISTRIBUTION: reagent
+      # An unsigned MSIX cannot be installed; a plain installer can, after one SmartScreen prompt.
+      REQURV_WINDOWS_INSTALLER: '1'
       SRC: C:\hsb
       LOG_DIR: C:\hsb-logs
     steps:
@@ -267,10 +270,13 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $release = Join-Path $env:SRC 'apps\desktop\release'
-          $signed = Get-ChildItem -LiteralPath $release -Filter *.msix -File
-          if (-not $signed) { throw 'No MSIX produced' }
-          if ($env:SIGNED -ne '1') { Write-Host 'unsigned dry run: skipping signature check'; exit 0 }
-          foreach ($file in $signed) {
+          $packages = Get-ChildItem -LiteralPath $release -Filter *.exe -File
+          if (-not $packages) { throw 'No Windows installer produced' }
+          if ($env:SIGNED -ne '1') {
+            Write-Host 'unsigned build: Windows will show SmartScreen > More info > Run anyway'
+            exit 0
+          }
+          foreach ($file in $packages) {
             $sig = Get-AuthenticodeSignature -LiteralPath $file.FullName
             Write-Host ("{0}: {1} — {2}" -f $file.Name, $sig.Status, $sig.SignerCertificate.Subject)
             if ($sig.Status -ne 'Valid') { throw "$($file.Name) is not validly signed" }
@@ -281,7 +287,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $release = Join-Path $env:SRC 'apps\desktop\release'
-          $files = Get-ChildItem -LiteralPath $release -File | Where-Object { $_.Extension -in '.msix', '.zip' } | Sort-Object Name
+          $files = Get-ChildItem -LiteralPath $release -File | Where-Object { $_.Extension -in '.exe', '.zip', '.msix' } | Sort-Object Name
           if (-not $files) { throw 'No Windows packages to hash' }
           $files | ForEach-Object { "{0}  {1}" -f (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLowerInvariant(), $_.Name } |
             Set-Content -LiteralPath (Join-Path $release 'SHA256SUMS-windows-x64.txt') -Encoding ascii
@@ -290,8 +296,9 @@ jobs:
         with:
           name: release-windows-x64
           path: |
-            C:/hsb/apps/desktop/release/*.msix
+            C:/hsb/apps/desktop/release/*.exe
             C:/hsb/apps/desktop/release/*.zip
+            C:/hsb/apps/desktop/release/*.msix
             C:/hsb/apps/desktop/release/SHA256SUMS-windows-x64.txt
           if-no-files-found: error
           retention-days: 7
@@ -312,7 +319,7 @@ jobs:
     needs: [guard, macos, windows]
     # One target may be skipped on purpose (a macOS-only release): skipped counts as done.
     if: >-
-      ${{ always() && needs.guard.result == 'success' && needs.guard.outputs.signed == '1' &&
+      ${{ always() && needs.guard.result == 'success' &&
           (needs.macos.result == 'success' || needs.macos.result == 'skipped') &&
           (needs.windows.result == 'success' || needs.windows.result == 'skipped') }}
     runs-on: ubuntu-latest
@@ -338,5 +345,5 @@ jobs:
           if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             gh release create "$TAG" --repo "$REPO" --title "ReQurv One ${TAG#v}" --generate-notes
           fi
-          gh release upload "$TAG" --repo "$REPO" --clobber dist/*.dmg dist/*.msix dist/*.zip dist/SHA256SUMS-*.txt
+          gh release upload "$TAG" --repo "$REPO" --clobber dist/*.dmg dist/*.exe dist/*.msix dist/*.zip dist/SHA256SUMS-*.txt
           gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[] | "\(.name)\t\(.size)"'
