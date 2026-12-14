@@ -1067,6 +1067,39 @@ function Get-RealDirectoryPath([string]$Path) {
     return $real
 }
 
+# A reinstall after an uninstall finds the previous checkout still there, and a gateway left running
+# from it holds the directory: "Impossibile rimuovere l'elemento … hermes-agent … in uso da un altro
+# processo". Stop what this install owns (everything whose executable lives in the home: the gateway,
+# tool pythons) before touching the tree. Never matches the app or this script — they live outside.
+function Stop-ProcessesUnder([string]$Root) {
+    if (-not (Test-Path -LiteralPath $Root)) { return }
+    $prefix = [IO.Path]::GetFullPath($Root).TrimEnd('\') + '\'
+    try {
+        Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object {
+            $_.ExecutablePath -and $_.ProcessId -ne $PID -and
+            $_.ExecutablePath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)
+        } | ForEach-Object {
+            Write-Host "stopping $($_.Name) ($($_.ProcessId)) so the old install can be replaced"
+            Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+        }
+    } catch { }
+}
+
+function Remove-PreviousCheckout([string]$Dir) {
+    if (-not (Test-Path -LiteralPath $Dir)) { return }
+    Stop-ProcessesUnder (Split-Path -Parent $Dir)
+    Start-Sleep -Milliseconds 500
+    try {
+        Remove-Item -LiteralPath $Dir -Recurse -Force -ErrorAction Stop
+    } catch {
+        # A process can take a moment to exit; one more try, then let the stage report the real error.
+        Write-Warn "the previous checkout is still in use; retrying"
+        Start-Sleep -Seconds 2
+        Stop-ProcessesUnder (Split-Path -Parent $Dir)
+        Remove-Item -LiteralPath $Dir -Recurse -Force
+    }
+}
+
 function Stage-Repository {
     $pinned = $false
     # Not $channel: variables are case-insensitive, and the helpers below read the -Channel
@@ -1265,7 +1298,7 @@ function Stage-Repository {
         # Moving a clone onto an existing directory would nest it. The
         # preflight above already refused nonempty or linked destinations.
         if (Test-Path -LiteralPath $InstallDir) {
-            Remove-Item -LiteralPath $InstallDir -Force
+            Remove-PreviousCheckout $InstallDir
         }
         $parent = Split-Path $InstallDir
         New-Item -ItemType Directory -Force -Path $parent | Out-Null
