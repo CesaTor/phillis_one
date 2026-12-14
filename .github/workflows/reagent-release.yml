@@ -159,6 +159,7 @@ jobs:
         timeout-minutes: 340
         env:
           TAG: ${{ needs.guard.outputs.version }}
+          HERMES_INSTALL_BRANCH: reagent
           REQURV_SIGNED: ${{ needs.guard.outputs.signed }}
           CSC_LINK: ${{ secrets.MACOS_CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.MACOS_CSC_KEY_PASSWORD }}
@@ -238,6 +239,9 @@ jobs:
     timeout-minutes: 360
     env:
       HERMES_DISTRIBUTION: reagent
+      # The artifact must tell the first-launch bootstrap which branch to track: a release tag is
+      # not a branch, and the installer refuses "commit … is not on branch v2.0.8".
+      HERMES_INSTALL_BRANCH: reagent
       # An unsigned MSIX cannot be installed; a plain installer can, after one SmartScreen prompt.
       REQURV_WINDOWS_INSTALLER: '1'
       SRC: C:\hsb
