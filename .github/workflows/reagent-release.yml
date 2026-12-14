@@ -169,22 +169,34 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/reagent-logs"
           ulimit -n 16384 2>/dev/null || true
+          # No certificate, no signing: an empty CSC_LINK makes electron-builder try to open a
+          # keychain that isn't there and fail the build. Unsigned (ad-hoc) is the supported
+          # default; the moment the secrets exist, this same step signs and notarizes.
+          if [ -z "${CSC_LINK:-}" ] || [ "${REQURV_SIGNED}" != "1" ]; then
+            echo "no signing credentials: building unsigned (Gatekeeper: Open Anyway once)"
+            export REQURV_SIGNED=0
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_API_KEY APPLE_API_KEY_ID APPLE_API_ISSUER
+            echo "SIGNED=0" >> "$GITHUB_ENV"
+          else
+            echo "signing with the Developer ID certificate and notarizing"
+            echo "SIGNED=1" >> "$GITHUB_ENV"
+          fi
           scripts/build-bundle.sh --tag "$TAG" 2>&1 | tee "$RUNNER_TEMP/reagent-logs/build.log"
 
       - name: Verify the signature and the notarization ticket
         shell: bash
-        env:
-          SIGNED: ${{ needs.guard.outputs.signed }}
         run: |
           set -euo pipefail
           shopt -s nullglob
           apps=(apps/desktop/release/mac*/*.app apps/desktop/release/*.app)
           if ((${#apps[@]}==0)); then echo '::error::no packaged .app to verify'; exit 1; fi
           for app in "${apps[@]}"; do
-            codesign --verify --deep --strict --verbose=2 "$app"
-            if [ "$SIGNED" = 1 ]; then
+            if [ "${SIGNED:-0}" = 1 ]; then
+              codesign --verify --deep --strict --verbose=2 "$app"
               spctl --assess --type execute --verbose=4 "$app" || { echo "::error::Gatekeeper rejected $app"; exit 1; }
               xcrun stapler validate "$app"
+            else
+              echo "unsigned build: $app will need 'Open Anyway' on first launch"
             fi
           done
           for dmg in apps/desktop/release/*.dmg; do hdiutil verify "$dmg"; done
@@ -275,14 +287,23 @@ jobs:
         run: |
           $ErrorActionPreference = 'Continue'
           New-Item -ItemType Directory -Force -Path $env:LOG_DIR | Out-Null
+          # Same rule as macOS: without signing credentials the build is unsigned, and an unsigned
+          # NSIS installer is installable after one SmartScreen prompt. Signing switches on by
+          # itself when the AZURE_SIGN_* secrets exist.
+          if (-not $env:AZURE_SIGN_ENDPOINT) {
+            Write-Host 'no signing credentials: building unsigned (SmartScreen: More info > Run anyway)'
+            $env:REQURV_SIGNED = '0'
+            'SIGNED=0' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          } else {
+            $env:REQURV_SIGNED = '1'
+            'SIGNED=1' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          }
           $global:LASTEXITCODE = 0
           & .\scripts\build-bundle.ps1 -Tag $env:TAG *>&1 | Tee-Object -FilePath (Join-Path $env:LOG_DIR 'build.log')
           exit $LASTEXITCODE
 
       - name: Verify the Authenticode signature
         shell: pwsh
-        env:
-          SIGNED: ${{ needs.guard.outputs.signed }}
         run: |
           $ErrorActionPreference = 'Stop'
           $release = Join-Path $env:SRC 'apps\desktop\release'
