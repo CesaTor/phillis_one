@@ -132,9 +132,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.macos_arch == 'arm64' && '[{"arch":"arm64","runner":"macos-14"}]'
+        include: ${{ fromJSON(inputs.macos_arch == 'arm64' && '[{"arch":"arm64","runner":"macos-15"}]'
           || inputs.macos_arch == 'x64' && '[{"arch":"x64","runner":"macos-15-intel"}]'
-          || '[{"arch":"arm64","runner":"macos-14"},{"arch":"x64","runner":"macos-15-intel"}]') }}
+          || '[{"arch":"arm64","runner":"macos-15"},{"arch":"x64","runner":"macos-15-intel"}]') }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
         with:
