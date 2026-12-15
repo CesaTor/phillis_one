@@ -137,7 +137,7 @@ def register(ctx):
             protected = [lib.store(bot), lib.profile(bot) / "skills"]
             protected.extend(Path(p) for p in cfg.get("roots", []))
             protected.extend(
-                Path(cfg[k]) for k in ("personal", "archive", "operators") if cfg.get(k)
+                Path(cfg[k]) for k in ("personal", "archive", "operators", "assignment") if cfg.get(k)
             )
             raw = [args.get("path"), args.get("file_path")]
             patch = args.get("patch")
@@ -221,6 +221,8 @@ def register(ctx):
             if isinstance(op, dict):
                 save_skill(op.get("name") or args.get("name"))
 
+    lib.hybrid.register_reader(ctx, current)
+
     def prepare(args, **_):
         try:
             bot, state, cfg = current()
@@ -272,6 +274,10 @@ def register(ctx):
 
 def parser(p):
     actions = p.add_subparsers(dest="action", required=True)
+    trial = actions.add_parser("hybrid", help="Prova C su un ambiente vuoto")
+    trial.add_argument("--root", action="append", required=True)
+    trial.add_argument("--assignment", required=True)
+    trial.add_argument("--personal", required=True)
     for name in ("verify", "connect"):
         command = actions.add_parser(name)
         source = command.add_mutually_exclusive_group(required=True)
@@ -294,6 +300,9 @@ def parser(p):
 
 def cli(args: argparse.Namespace):
     try:
+        if args.action == "hybrid":
+            print(json.dumps(lib.hybrid.connect(args.root, args.assignment, args.personal)))
+            return 0
         connection_commands = {"connect": lib.connect, "verify": lib.inspect_connection}
         if command := connection_commands.get(args.action):
             if args.kb:

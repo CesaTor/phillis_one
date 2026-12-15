@@ -134,6 +134,10 @@ def valid_closure(path, operator, bot, skill):
 
 
 def decisions(personal, operator, bot, skill):
+    cfg = lib.connection()
+    if cfg.get("assignment"):
+        yield from lib.hybrid.receipts(cfg, operator, bot, skill)
+        return
     path = fs.child(history(personal, bot), "gestite", skill)
     for folder in fs.directories(path):
         try:
