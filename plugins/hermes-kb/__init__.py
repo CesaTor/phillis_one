@@ -274,7 +274,7 @@ def register(ctx):
 
 def parser(p):
     actions = p.add_subparsers(dest="action", required=True)
-    trial = actions.add_parser("hybrid", help="Prova C su un ambiente vuoto")
+    trial = actions.add_parser("hybrid", help="Collega KB2 con biblioteche, profilo assegnato e deposito separati")
     trial.add_argument("--root", action="append", required=True)
     trial.add_argument("--assignment", required=True)
     trial.add_argument("--personal", required=True)

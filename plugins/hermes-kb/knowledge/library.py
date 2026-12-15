@@ -23,6 +23,10 @@ from . import hybrid
 
 ID = "hermes-kb"
 FAILURES = (OSError, ValueError, UnicodeError)
+KB2_CLI_HINT = (
+    "KB2: per la connessione ibrida usa --kb <cartella dell’operatore>: "
+    "la cartella offline dell’operatore contiene biblioteche, profilo e deposito."
+)
 
 
 def yaml_at(path):
@@ -122,8 +126,100 @@ def discover_kb(path):
     )
 
 
+def kb2_delivery(folder):
+    """A received KB2 profile declares its assigned bots in operatore.yaml."""
+    marker = fs.child(folder, "operatore.yaml")
+    if not marker.is_file():
+        return False
+    try:
+        data = yaml_at(marker)
+    except fs.KBError:
+        return False  # another check reports the malformed marker
+    bots = data.get("bots")
+    return isinstance(bots, dict) and bool(bots)
+
+
+def kb2_markers(folder):
+    """Explicit KB2 markers: root marker, sealed library skills, assigned profile.
+
+    A classic operator carries ``operatore_id``+``revisione`` and a classic bot
+    package keeps ``release.json`` inside the bot folder: neither is a KB2 marker,
+    and a plain ``skills`` folder without its seal is not one either, so directory
+    contents never decide the format.
+    """
+    return (
+        fs.child(folder, "kb2.yaml").is_file()
+        or fs.child(folder, "skills", "release.json").is_file()
+        or kb2_delivery(folder)
+    )
+
+
+def kb2_format(base):
+    """Recognize KB2 only by explicit markers in the selected root or its folders."""
+    base = Path(base)
+    return kb2_markers(base) or any(kb2_markers(folder) for folder in fs.directories(base))
+
+
+def inspect_selective(base):
+    """An operator groups the independently shared KB2 folders locally, in any order."""
+    sources, deliveries, deposits = [], [], []
+    for folder in fs.directories(base):
+        if fs.child(folder, "reparto.yaml").is_file():
+            sources.append(str(folder))
+        marker = fs.child(folder, "operatore.yaml")
+        if marker.is_file():
+            data = yaml_at(marker)
+            # Inside KB2 only: the received profile carries the assignment.
+            if "bots" in data or fs.child(folder, "release.json").is_file():
+                deliveries.append(folder)
+            else:
+                deposits.append(folder)
+    if not sources or len(deliveries) != 1 or len(deposits) != 1:
+        raise fs.KBError(
+            "KB2: seleziona la cartella offline di un solo operatore con le biblioteche, "
+            "il profilo e il deposito. Non selezionare l’archivio IT."
+        )
+    cfg = {"roots": roots(sources), "assignment": str(deliveries[0]), "personal": str(deposits[0])}
+    # Read-only pre-check: validate and connect must reject the same format/account changes.
+    check_format({**cfg, "operator": operator_id(deliveries[0])})
+    plan = hybrid.plan(**cfg)
+    for bot in plan["bots"]:
+        check_profile(bot, managed(bot))
+    marker = data_dir() / "assegnazione.json"
+    hybrid.check_revision(fs.read(marker) if marker.exists() else {}, plan)
+    depts = sorted({key for spec in plan["bots"].values() for key in spec["knowledge"] if key != "sistema"})
+    cfg.update(kb=str(base), operator=plan["operator"], departments=depts, bots=sorted(plan["bots"]))
+    return {"connection": cfg, "departments": depts, "bots": cfg["bots"], "valid": True,
+            "errors": [], "warnings": [], "switches_account": False}
+
+
+def check_format(cfg):
+    """Refuse a different KB format or account before anything is written."""
+    previous = connection()
+    old_selective = bool(previous.get("assignment"))
+    selective = bool(cfg.get("assignment"))
+    if previous and old_selective != selective:
+        current = "KB2" if old_selective else "classica"
+        raise fs.KBError(
+            "Usa un’installazione ReQurv One separata per cambiare formato KB: "
+            f"la connessione attuale è {current}."
+        )
+    if selective:
+        if previous and previous.get("operator") != cfg.get("operator"):
+            raise fs.KBError(
+                "Usa un’installazione ReQurv One separata per cambiare utenza: "
+                "i bot KB2 sono associati a un altro operatore."
+            )
+        if not previous and any(data_dir().glob("bots/*/profile.json")):
+            raise fs.KBError("Sono presenti bot già gestiti: usa un’installazione separata per KB2.")
+    check_account(cfg)
+
+
 def inspect_kb(path):
-    base, sources, personal, operators = discover_kb(path)
+    base = resolve_folder(path)
+    if kb2_format(base):
+        return inspect_selective(base)
+    base, sources, personal, operators = discover_kb(str(base))
     previous = connection()
     cfg = {"roots": roots(sources)}
     if personal:
@@ -217,6 +313,8 @@ def bot_folders(cfg, *, areas=None):
 def inspect_connection(paths, personal="", archive="", operators=""):
     """Use exactly the same read-only checks for preview and save."""
     cfg = {"roots": roots(paths)}
+    if any(kb2_format(Path(path)) for path in cfg["roots"]):
+        raise fs.KBError(KB2_CLI_HINT)
     areas = departments(cfg["roots"])
     if not areas:
         raise fs.KBError(
@@ -243,11 +341,21 @@ def inspect_connection(paths, personal="", archive="", operators=""):
         Path(p).is_relative_to(Path(cfg["operators"])) for p in cfg["roots"]
     ):
         raise fs.KBError("Il contenitore Operatori non è una condivisione di reparto.")
-    check_account(cfg)
     return inspect_releases(cfg, areas)
 
 
+def require_classic(cfg, areas):
+    """A classic selection must never read a KB2 root, even through explicit --root paths."""
+    candidates = [*map(Path, cfg.get("roots", [])), *map(Path, areas.values())]
+    if cfg.get("personal"):
+        candidates.append(Path(cfg["personal"]))
+    if any(kb2_format(path) for path in candidates):
+        raise fs.KBError(KB2_CLI_HINT)
+
+
 def inspect_releases(cfg, areas):
+    require_classic(cfg, areas)
+    check_format(cfg)
     bots = bot_folders(cfg, areas=areas)
     errors = [] if bots else ["Nessun bot pubblicato nelle condivisioni selezionate."]
     warnings = []
@@ -312,10 +420,8 @@ def persist_connection(report):
     if not report["valid"]:
         raise fs.KBError("\n".join(report["errors"]))
     cfg = report["connection"]
-    if connection().get("assignment"):
-        raise fs.KBError("Connessione ibrida: usa un ambiente separato per il formato precedente.")
+    check_format(cfg)
     if cfg != connection():
-        check_account(cfg)
         (data_dir() / "last.json").unlink(missing_ok=True)
         fs.save(data_dir() / "connection.json", cfg)
     return cfg
@@ -669,7 +775,9 @@ def reconcile():
             cfg = persist_connection(inspect_kb(cfg["kb"]))
         if cfg.get("assignment"):
             return hybrid.align(cfg)
-        catalog = bot_folders(cfg)
+        areas = departments(cfg["roots"])
+        require_classic(cfg, areas)
+        catalog = bot_folders(cfg, areas=areas)
         known = (data_dir() / "bots").glob("*/profile.json")
         for marker in known:
             if marker.parent.name not in catalog:
