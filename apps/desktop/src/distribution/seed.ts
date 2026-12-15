@@ -137,8 +137,22 @@ async function seedDefaultModel(): Promise<void> {
 if (distribution() !== 'hermes') {
   seedDefaultBotName()
   seedDefaultSoul()
-  void seedDictation().catch(error => console.warn('[distribution] could not seed dictation', error))
-  void seedDefaultModel().catch(error => console.warn('[distribution] could not seed the chat model', error))
+  // The chat model first, then dictation: both write the same config, and the model assignment
+  // sends a whole record. Fired together they raced, and the model's write landed last — the stt
+  // block came back as the template's every time.
+  void (async () => {
+    try {
+      await seedDefaultModel()
+    } catch (error) {
+      console.warn('[distribution] could not seed the chat model', error)
+    }
+
+    try {
+      await seedDictation()
+    } catch (error) {
+      console.warn('[distribution] could not seed dictation', error)
+    }
+  })()
   // Before anything renders a chat: no key, no product.
   void enforceProductKeyGate().catch(error => console.warn('[distribution] key gate failed', error))
 }
