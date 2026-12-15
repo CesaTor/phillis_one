@@ -20,11 +20,20 @@ interface Connection {
   operator?: string
 }
 
+interface OperatorInfo {
+  id: string
+  departments: string[]
+  bots: string[]
+  deposit?: boolean
+}
+
 interface Report {
   valid: boolean
+  mode?: 'it' | 'operator'
   connection: Connection
   departments: string[]
   bots: string[]
+  operators?: OperatorInfo[]
   errors: string[]
   warnings: string[]
 }
@@ -67,6 +76,7 @@ export function KnowledgeBasePage() {
 export function KnowledgeBaseSettings({ ctx }: { ctx: PluginContext }) {
   const [state, setState] = useState<State>()
   const [report, setReport] = useState<Report>()
+  const [itSelection, setItSelection] = useState<{ path: string; operators: OperatorInfo[]; operator: string }>()
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
@@ -140,11 +150,39 @@ export function KnowledgeBaseSettings({ ctx }: { ctx: PluginContext }) {
         return
       }
       setReport(undefined)
+      setItSelection(undefined)
       const body = { path: result.folder.path }
+      const preview = await ctx.rest<Report>('/validate', { method: 'POST', body })
+      if (preview.valid && preview.mode === 'it' && preview.operators?.length) {
+        setItSelection({
+          path: result.folder.path,
+          operators: preview.operators,
+          operator: preview.operators[0].id
+        })
+        return
+      }
+      if (!preview.valid) {
+        setReport(preview)
+        return
+      }
       const saved = await ctx.rest<State>('/connect', { method: 'POST', body })
       setState(saved)
       setReport(saved.report)
     })
+
+  const applyOperator = () => {
+    if (!itSelection) {
+      return
+    }
+    const choice = itSelection
+    void perform('Applicazione vista utente', async () => {
+      const body = { path: choice.path, operator: choice.operator }
+      const saved = await ctx.rest<State>('/apply', { method: 'POST', body })
+      setState(saved)
+      setReport(saved.report)
+      setItSelection(undefined)
+    })
+  }
 
   if (!state) {
     return (
@@ -197,6 +235,37 @@ export function KnowledgeBaseSettings({ ctx }: { ctx: PluginContext }) {
           </p>
         )}
         {report && <ValidationReport report={report} />}
+        {itSelection && (
+          <div className="space-y-3 rounded-md border border-border p-4">
+            <div>
+              <h3 className="text-sm font-semibold">Vista IT rilevata</h3>
+              <p className={help}>
+                Seleziona l’utente e premi Applica: l’app resetta gli agenti locali e apre la vista operatore senza
+                modificare la KB su cloud.
+              </p>
+            </div>
+            <label className="flex flex-col gap-1 text-sm" htmlFor="kb-it-operator">
+              Utente
+            </label>
+            <select
+              aria-label="Utente"
+              className="rounded-md border border-border bg-background px-3 py-2 text-sm"
+              disabled={blocked}
+              id="kb-it-operator"
+              onChange={event => setItSelection({ ...itSelection, operator: event.target.value })}
+              value={itSelection.operator}
+            >
+              {itSelection.operators.map(operator => (
+                <option key={operator.id} value={operator.id}>
+                  {operator.id}
+                </option>
+              ))}
+            </select>
+            <Button disabled={blocked || !itSelection.operator} onClick={applyOperator} type="button">
+              Applica
+            </Button>
+          </div>
+        )}
       </section>
       <section aria-labelledby="kb-saved" className="space-y-3 border-t border-border pt-4">
         <h2 className="text-base font-semibold" id="kb-saved">

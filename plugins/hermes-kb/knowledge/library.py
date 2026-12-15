@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -160,7 +161,26 @@ def kb2_format(base):
     return kb2_markers(base) or any(kb2_markers(folder) for folder in fs.directories(base))
 
 
-def inspect_selective(base):
+def kb2_it_tree(base):
+    """Recognize the IT view: root marker or the two IT containers with profiles."""
+    base = Path(base)
+    try:
+        marker = fs.child(base, "kb2.yaml")
+        if marker.is_file() and yaml_at(marker).get("vista") == "IT":
+            return True
+        profiles = fs.child(base, "20-Profili")
+        deposits = fs.child(base, "30-Depositi")
+        if not (profiles.is_dir() and deposits.is_dir()):
+            return False
+        return any(
+            fs.child(entry, "operatore.yaml").is_file()
+            for entry in fs.directories(profiles)
+        )
+    except FAILURES:
+        return False
+
+
+def inspect_selective(base, *, check_previous=True):
     """An operator groups the independently shared KB2 folders locally, in any order."""
     sources, deliveries, deposits = [], [], []
     for folder in fs.directories(base):
@@ -181,16 +201,193 @@ def inspect_selective(base):
         )
     cfg = {"roots": roots(sources), "assignment": str(deliveries[0]), "personal": str(deposits[0])}
     # Read-only pre-check: validate and connect must reject the same format/account changes.
-    check_format({**cfg, "operator": operator_id(deliveries[0])})
+    if check_previous:
+        check_format({**cfg, "operator": operator_id(deliveries[0])})
     plan = hybrid.plan(**cfg)
-    for bot in plan["bots"]:
-        check_profile(bot, managed(bot))
-    marker = data_dir() / "assegnazione.json"
-    hybrid.check_revision(fs.read(marker) if marker.exists() else {}, plan)
+    if check_previous:
+        for bot in plan["bots"]:
+            check_profile(bot, managed(bot))
+    if check_previous:
+        marker = data_dir() / "assegnazione.json"
+        hybrid.check_revision(fs.read(marker) if marker.exists() else {}, plan)
     depts = sorted({key for spec in plan["bots"].values() for key in spec["knowledge"] if key != "sistema"})
     cfg.update(kb=str(base), operator=plan["operator"], departments=depts, bots=sorted(plan["bots"]))
     return {"connection": cfg, "departments": depts, "bots": cfg["bots"], "valid": True,
             "errors": [], "warnings": [], "switches_account": False}
+
+
+def inspect_it_tree(base):
+    """Describe the IT tree and list the operator profiles available for impersonation."""
+    base = Path(base)
+    profiles = fs.child(base, "20-Profili")
+    deposits = fs.child(base, "30-Depositi")
+    if not profiles.is_dir() or not deposits.is_dir():
+        raise fs.KBError("Vista IT KB2 incompleta: mancano 20-Profili o 30-Depositi.")
+    deposit_ids = set()
+    for folder in fs.directories(deposits):
+        marker = fs.child(folder, "operatore.yaml")
+        if not marker.is_file():
+            continue
+        try:
+            deposit_ids.add(operator_id(folder))
+        except FAILURES:
+            continue
+    operators, seen, warnings = [], set(), []
+    for folder in fs.directories(profiles):
+        marker = fs.child(folder, "operatore.yaml")
+        if not marker.is_file():
+            continue
+        try:
+            doc = yaml_at(marker)
+            person = fs.slug(doc.get("operatore_id"))
+        except FAILURES as exc:
+            warnings.append(str(exc))
+            continue
+        if person in seen:
+            warnings.append(f"Profilo duplicato per {person}.")
+            continue
+        seen.add(person)
+        bots = doc.get("bots") if isinstance(doc.get("bots"), dict) else {}
+        departments = sorted({
+            fs.slug(spec.get("reparto"))
+            for spec in bots.values()
+            if isinstance(spec, dict) and spec.get("reparto")
+        })
+        has_deposit = person in deposit_ids
+        if not has_deposit:
+            warnings.append(f"Deposito mancante per {person}.")
+        operators.append({
+            "id": person,
+            "bots": sorted(str(bot) for bot in bots),
+            "departments": departments,
+            "deposit": has_deposit,
+        })
+    if not operators:
+        raise fs.KBError("Nessun profilo utente trovato nella vista IT.")
+    return {
+        "valid": True,
+        "mode": "it",
+        "connection": {},
+        "departments": sorted({dept for row in operators for dept in row["departments"]}),
+        "bots": sorted({bot for row in operators for bot in row["bots"]}),
+        "operators": operators,
+        "errors": [],
+        "warnings": warnings,
+        "switches_account": False,
+    }
+
+
+def _it_operator_paths(base, operator):
+    person = fs.slug(operator)
+    profiles = []
+    for folder in fs.directories(fs.child(base, "20-Profili")):
+        marker = fs.child(folder, "operatore.yaml")
+        if marker.is_file():
+            try:
+                if operator_id(folder) == person:
+                    profiles.append(folder)
+            except FAILURES:
+                continue
+    deposits = []
+    for folder in fs.directories(fs.child(base, "30-Depositi")):
+        marker = fs.child(folder, "operatore.yaml")
+        if marker.is_file():
+            try:
+                if operator_id(folder) == person:
+                    deposits.append(folder)
+            except FAILURES:
+                continue
+    if len(profiles) != 1:
+        raise fs.KBError(f"Profilo utente non trovato o ambiguo: {person}.")
+    if len(deposits) != 1:
+        raise fs.KBError(f"Deposito personale non trovato o ambiguo: {person}.")
+    return profiles[0], deposits[0]
+
+
+def _it_library_map(base):
+    libraries = {}
+    for folder in fs.directories(fs.child(base, "01-Biblioteca")):
+        marker = fs.child(folder, "reparto.yaml")
+        if not marker.is_file():
+            continue
+        ident = fs.slug(yaml_at(marker).get("reparto_id"))
+        if ident in libraries:
+            raise fs.KBError(f"Due biblioteche dichiarano lo stesso reparto: {ident}.")
+        libraries[ident] = folder
+    return libraries
+
+
+def materialize_it_view(base, operator):
+    """Build the local operator view from the IT tree; never write to the cloud tree."""
+    base = Path(base)
+    profile, deposit = _it_operator_paths(base, operator)
+    doc = yaml_at(fs.child(profile, "operatore.yaml"))
+    bots = doc.get("bots")
+    if (
+        doc.get("schema") != 1
+        or type(doc.get("revisione")) is not int
+        or doc["revisione"] < 1
+        or not isinstance(bots, dict)
+        or not bots
+    ):
+        raise fs.KBError("Manifesto operatore incompleto.")
+    libraries = _it_library_map(base)
+    needed = {"sistema"}
+    for bot, spec in bots.items():
+        if not isinstance(spec, dict) or not spec.get("reparto"):
+            raise fs.KBError(f"Configurazione bot non valida: {bot}.")
+        needed.add(fs.slug(spec.get("reparto")))
+    missing = sorted(needed - set(libraries))
+    if missing:
+        raise fs.KBError(f"Biblioteca non disponibile: {', '.join(missing)}.")
+    target = Path(tempfile.gettempdir()) / "requrv-one-kb-views" / fs.slug(operator)
+    if target.exists() or target.is_symlink():
+        shutil.rmtree(target)
+    target.mkdir(parents=True)
+    ignore = shutil.ignore_patterns(".DS_Store", "._*", "Thumbs.db")
+    try:
+        for ident in sorted(needed):
+            folder = libraries[ident]
+            shutil.copytree(folder, target / folder.name, ignore=ignore)
+        shutil.copytree(profile, target / profile.name, ignore=ignore)
+        shutil.copytree(deposit, target / deposit.name, ignore=ignore)
+        report = inspect_selective(target, check_previous=False)
+        return target, report
+    except FAILURES:
+        shutil.rmtree(target, ignore_errors=True)
+        raise
+
+
+def reset_local_operator_state():
+    """Clear only the local KB/operator session before impersonating another person."""
+    data = data_dir()
+    if not data.exists():
+        return
+    with fs.lock(data / "check.lock"):
+        bots = data / "bots"
+        if bots.is_dir():
+            for folder in sorted(bots.iterdir()):
+                if not folder.is_dir() or fs.linked(folder):
+                    continue
+                if (folder / "profile.json").is_file():
+                    target = root() / "profiles" / fs.slug(folder.name)
+                    if target.is_dir() and not fs.linked(target.parent) and not fs.linked(target):
+                        shutil.rmtree(target)
+            shutil.rmtree(bots)
+        for name in ("connection.json", "last.json", "assegnazione.json"):
+            path = data / name
+            if path.exists() or path.is_symlink():
+                path.unlink()
+
+
+def apply_it_operator(base, operator):
+    """Validate and activate an operator view from the IT tree after a local reset."""
+    base = resolve_folder(base)
+    if not kb2_it_tree(base):
+        raise fs.KBError("La cartella selezionata non è una vista IT KB2.")
+    _view, report = materialize_it_view(base, operator)
+    reset_local_operator_state()
+    return save_connection(report)
 
 
 def check_format(cfg):
@@ -217,6 +414,8 @@ def check_format(cfg):
 
 def inspect_kb(path):
     base = resolve_folder(path)
+    if kb2_it_tree(base):
+        return inspect_it_tree(base)
     if kb2_format(base):
         return inspect_selective(base)
     base, sources, personal, operators = discover_kb(str(base))
@@ -401,6 +600,9 @@ def connect(paths, personal="", archive="", operators=""):
 
 
 def connect_kb(path):
+    base = resolve_folder(path)
+    if kb2_it_tree(base):
+        raise fs.KBError("Vista IT: seleziona un utente e premi Applica.")
     return save_connection(inspect_kb(path))
 
 

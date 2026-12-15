@@ -410,6 +410,82 @@ def test_classic_transition_from_kb2_is_refused_without_mutation(kb, monkeypatch
     assert calls == [home]
 
 
+def _make_it_tree(base):
+    make_kb2(base)
+    biblioteca = base / "01-Biblioteca"
+    biblioteca.mkdir()
+    (base / "Commerciale").rename(biblioteca / "05-Vendite")
+    (base / "Comune").rename(biblioteca / "00-Sistema")
+    profili = base / "20-Profili"
+    profili.mkdir()
+    (base / "Ricevuta da IT").rename(profili / "Profilo-martina")
+    depositi = base / "30-Depositi"
+    depositi.mkdir()
+    (base / "nome-cartella").rename(depositi / "Deposito-martina")
+    (base / "kb2.yaml").write_text("formato: KB2\nschema: 1\nvista: IT\n", encoding="utf-8")
+    return base
+
+
+def test_kb2_it_tree_lists_users_and_apply_resets_local_state(kb, monkeypatch):
+    client, home, _, body = kb
+    base = _make_it_tree(Path(body["path"]))
+    library = connect_endpoint(client).__globals__["library"]
+    monkeypatch.setattr(library.tempfile, "gettempdir", lambda: str(base.parent))
+    endpoint = next(route.endpoint for route in client.app.routes if getattr(route, "path", None) == "/apply")
+    monkeypatch.setitem(endpoint.__globals__, "start_check", lambda _: False)
+
+    # IT tree is read-only: validation lists the user and writes nothing locally.
+    preview = client.post("/validate", json={"path": str(base)}).json()
+    assert preview["valid"] is True
+    assert preview["mode"] == "it"
+    assert [row["id"] for row in preview["operators"]] == ["martina"]
+    assert list(home.iterdir()) == []
+    assert not (base / "20-Profili" / "Profilo-antonella").exists()
+
+    # Pre-existing local agents/connection must be cleared by Applica.
+    managed = home / "plugin-data" / "hermes-kb" / "bots" / "vendite"
+    managed.mkdir(parents=True)
+    (managed / "profile.json").write_text("{}", encoding="utf-8")
+    agent = home / "profiles" / "vendite"
+    agent.mkdir(parents=True)
+    (agent / "config.yaml").write_text("name: vendite\n", encoding="utf-8")
+    assert client.post("/connect", json={"path": str(base)}).json()["report"]["valid"] is False
+
+    applied = client.post("/apply", json={"path": str(base), "operator": "martina"}).json()
+    assert applied["report"]["valid"] is True
+    saved = client.get("/state").json()["connection"]
+    assert saved["operator"] == "martina"
+    assert saved["kb"].endswith("requrv-one-kb-views/martina")
+    assert not (home / "profiles" / "vendite").exists()
+    assert not managed.exists()
+    # The source IT tree is untouched.
+    assert (base / "20-Profili" / "Profilo-martina" / "operatore.yaml").is_file()
+    assert not (base / "Profilo-martina").exists()
+
+    bad = client.post("/apply", json={"path": str(base), "operator": "nessuno"}).json()
+    assert bad["report"]["valid"] is False
+    assert client.get("/state").json()["connection"]["operator"] == "martina"
+
+
+def test_kb2_it_tree_rejects_unknown_operator_without_resetting(kb, monkeypatch):
+    client, _home, _, body = kb
+    base = _make_it_tree(Path(body["path"]))
+    library = connect_endpoint(client).__globals__["library"]
+    monkeypatch.setattr(library.tempfile, "gettempdir", lambda: str(base.parent))
+    endpoint = next(route.endpoint for route in client.app.routes if getattr(route, "path", None) == "/apply")
+    monkeypatch.setitem(endpoint.__globals__, "start_check", lambda _: False)
+    applied = client.post("/apply", json={"path": str(base), "operator": "martina"}).json()
+    assert applied["report"]["valid"] is True
+    before = client.get("/state").json()["connection"]
+    (base / "20-Profili" / "Profilo-martina" / "operatore.yaml").write_text(
+        '{"schema": 1, "operatore_id": "martina", "revisione": 1, "bots": {}}',
+        encoding="utf-8",
+    )
+    bad = client.post("/apply", json={"path": str(base), "operator": "martina"}).json()
+    assert bad["report"]["valid"] is False
+    assert client.get("/state").json()["connection"] == before
+
+
 def test_classic_operator_change_is_refused_with_a_clear_error(kb, monkeypatch):
     client, home, _, body = kb
     monkeypatch.setitem(connect_endpoint(client).__globals__, "start_check", lambda _: False)

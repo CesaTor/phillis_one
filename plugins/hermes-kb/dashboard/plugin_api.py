@@ -59,6 +59,11 @@ class KBFolder(BaseModel, frozen=True, extra="forbid"):
     path: str
 
 
+class OperatorChoice(BaseModel, frozen=True, extra="forbid"):
+    path: str
+    operator: str
+
+
 class Proposal(BaseModel, frozen=True):
     operator: str
     bot: str
@@ -116,6 +121,18 @@ async def connect(body: KBFolder):
     # check was already running, this joins it rather than starting a second one.
     start_check(owner)
     return {**result, "checking": True}
+
+
+@router.post("/apply")
+async def apply_operator(body: OperatorChoice):
+    owner = library.root()
+    try:
+        result = await asyncio.to_thread(library.apply_it_operator, body.path, body.operator)
+    except library.FAILURES as exc:
+        report = {"valid": False, "errors": str(exc).splitlines(), "warnings": []}
+        return {**status(), "report": report}
+    start_check(owner)
+    return {**result, "checking": True, "mode": "operator"}
 
 
 @router.post("/check")
