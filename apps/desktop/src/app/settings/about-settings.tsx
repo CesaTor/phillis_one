@@ -33,6 +33,7 @@ import {
   type UpdateTarget
 } from '@/store/updates'
 import { packagedUpdateChannel, sourceUpdateChannel, sourceUpdateTrack } from '@/store/updates-channel'
+import { ProductReleaseChannelRow } from '@/distribution/updates/channel-row'
 
 import { ListRow, SectionHeading, SettingsContent, ToggleRow } from './primitives'
 import {
@@ -47,7 +48,7 @@ import { useSettingsPagesCopy } from './settings-pages-copy'
 import { UninstallSection } from './uninstall-section'
 import { UpdateChannelRow } from './update-channel-row'
 import { useSettingDeepLink } from './use-setting-deep-link'
-import { updateChannelChoiceAllowed, updateFeedAllowed } from '@/distribution'
+import { productReleaseChannels, updateChannelChoiceAllowed, updateFeedAllowed } from '@/distribution'
 
 interface AboutSettingsProps {
   subpage?: string
@@ -119,6 +120,7 @@ function AppUpdatesSettings({ includeUninstall }: AppUpdatesSettingsProps): Reac
             <SectionHeading icon={RefreshCw} title={t.settings.about.updates} />
             <div className="grid gap-3" id={settingElementId(SETTING_IDS.about.updates)}>
               <UpdateStatusCard target="client" version={version} />
+              {productReleaseChannels() && <ProductReleaseChannelRow />}
               {updateChannelChoiceAllowed() && <UpdateChannelRow />}
               {updateChannelChoiceAllowed() && <PrestageUpdatesRow />}
               {/* Client and remote backend updates are independent. Only the client has release notes. */}
@@ -172,6 +174,7 @@ function RedesignAbout({ clientOwned, includeUninstall, remote, showBackend, ver
         <SettingsGroup id={settingElementId(SETTING_IDS.about.updates)} title={pages.version}>
           <SettingsCard>
             <AppVersionRow clientOwned={clientOwned} separateGateway={showBackend} version={version} />
+            {!clientOwned && productReleaseChannels() && <ProductReleaseChannelRow />}
             {showBackend && <GatewayVersionRow version={version} />}
             {!remote && <LocalAgentVersionRow version={version} />}
             {!clientOwned && updateChannelChoiceAllowed() && <UpdateChannelRow />}

@@ -1,36 +1,29 @@
-# ReQurv One — Harness update channels (piano)
+# ReQurv One — release channels stable/canary
 
 Data: 2026-12-16
 Branch: `reagent`
-Stato: piano da approvare, nessuna modifica codice produttivo inclusa
+Stato: decisioni confermate; fase 1 implementata localmente, build non ancora prodotta
 
 ## Obiettivo
 
-ReQurv One deve capire se il proprio harness — il runtime agent ReQurv/Hermes contenuto o
-installato dall'app — ha aggiornamenti disponibili, e deve esporre due canali separati:
+ReQurv One / phillis_one, inteso come prodotto completo, deve capire se ci sono
+aggiornamenti disponibili e offrire due canali separati:
 
 - **stable**, canale predefinito;
 - **canary**, canale che include anche le pre-release.
 
 Il canale non riguarda la KB, le skill, i profili, il provider ReQurv Hive o le credenziali.
 
-## Definizioni operative
+## Decisioni confermate
 
-Per **harness** intendo il runtime agent ReQurv One: il codice `hermes-agent` usato dal
-gateway. Nelle installazioni ReQurv One può avere due forme:
-
-1. **bundled**: il payload è dentro l'app (`agent-payload`), aggiornato insieme all'app;
-2. **source/bootstrap**: il backend è una checkout Git sotto `~/.requrv_one`, aggiornato da
-   `hermes update` / installer.
-
-Per **canale harness** intendo la linea di release osservata:
-
-- `stable`: ultima GitHub Release non draft e non pre-release del repository ReQurv One;
-- `canary`: ultima GitHub Release non draft marcata come pre-release, oppure tag canary
-  espliciti se in futuro li useremo.
-
-Questa definizione non introduce un terzo canale `main`: ReQurv One non deve seguire commit non
-rilasciati come comportamento prodotto.
+1. Il canale riguarda **ReQurv One / phillis_one come prodotto completo**, non solo il
+   backend/runtime interno.
+2. Nella prima fase l'app **rileva** l'aggiornamento e **apre la release**; non sostituisce
+   l'app in automatico e non sostituisce il payload bundled in-place.
+3. Il canale canary usa le **GitHub pre-release** (`isPrerelease=true`), senza introdurre
+   subito tag canary dedicati.
+4. Il canale scelto è salvato **per installazione ReQurv locale**, non per profilo/utente e
+   non globalmente.
 
 ## Stato attuale verificato
 
@@ -53,7 +46,7 @@ rilasciati come comportamento prodotto.
 }
 ```
 
-Quindi l'app locale è bundled, non è una checkout Git e non ha un canale baked.
+La build locale è bundled, non è una checkout Git e non ha un canale baked.
 
 ### GitHub releases ReQurv One
 
@@ -61,278 +54,203 @@ Al 2026-12-16:
 
 - ultima release **non pre-release**: `v2.0.21`;
 - ultima release **pre-release**: `v2.1.0`;
-- `v2.1.1` e `v2.1.2` esistono solo come build locali/tag locale, non ancora come release
-  GitHub pubblicate.
+- `v2.1.1` e `v2.1.2` esistono come build locali/tag locale, non ancora come release GitHub
+  pubbliche.
 
-### Codice attuale
+### Codice a monte
 
-- `apps/desktop/src/distribution/index.ts` per ReQurv One ha:
-  - `updateFeed: true`;
-  - `updateChannelChoice: false`;
-  - `releaseRepository: 'CesaTor/phillis_one'`.
-- La UI alette upstream ha già canali `stable`/`canary`/`main`, ma:
-  - il selettore è nascosto per ReQurv One;
-  - `main` non è un canale prodotto ReQurv One;
-  - le URL canary/docs puntano a Nous e non vanno riusate.
-- `hermes_cli/source_check.py` e `hermes_cli/source_releases.py` sanno già risolvere
-  release GitHub stable/canary, ma il controllo backend è fatto per installazioni Git;
-  le installazioni bundled rispondono `not-a-git-checkout`.
-- `hermes_cli/web_routers/actions.py` espone `/api/hermes/update/check` e
-  `/api/hermes/update/channel`; il canale è salvabile solo per installazioni Git.
-- `hermes_cli/update_channel.py` contiene la grammatica upstream dei tag canary
-  `canary.<timestamp>-vX.Y.Z`; per ora ReQurv One non la usa.
+- `apps/desktop/src/distribution/index.ts` per ReQurv One ha `updateFeed: true`,
+  `updateChannelChoice: false` e `releaseRepository: 'CesaTor/phillis_one'`.
+- La UI upstream ha canali `stable`/`canary`/`main`, ma il selettore è nascosto per ReQurv
+  One e le URL canary/docs puntano a Nous: non vanno riusate.
+- Il controllo backend upstream esiste per installazioni Git; le installazioni bundled
+  rispondono `not-a-git-checkout`.
 - `.github/workflows/reagent-release.yml` produce release `vX.Y.Z`; non distingue ancora
-  stabilamente il canale canary/pre-release.
+  stabilmente il canale canary/pre-release.
 
-## Scelta raccomandata
+## Architettura fase 1
 
-Fare prima un controllo **read-only** dedicato al canale harness, senza cambiare ancora il
-meccanismo di installazione/aggiornamento dell'app.
+### Controllo read-only nel renderer ReQurv
 
-Motivo: la build ReQurv One attuale è bundled e il feed electron-updater non è ancora una
-infrastruttura ReQurv completa. Introdurre subito il canale canary come vero canale di
-pacchetti significherebbe pubblicare feed separati, gestire identità app parallele e
-rischiare di aggiornare il payload dentro l'app. Per la prima integrazione serve prima
-la capacità di rispondere correttamente:
-
-> «Su questo canale harness c'è una versione più nuova. Vuoi aprire la release?»
-
-Poi, in una fase separata, decideremo se:
-
-- usare il canale solo informativo;
-- applicare l'aggiornamento alle installazioni source;
-- pubblicare package canary side-by-side;
-- sostituire il payload bundled in-place.
-
-## Architettura proposta
-
-### 1. Controllo harness nel backend ReQurv One
-
-Aggiungere un endpoint piccolo e dedicato, attivo solo con `HERMES_DISTRIBUTION=reagent`,
-per esempio:
+Aggiungere un modulo ReQurv dedicato che legge le GitHub Release del repository prodotto:
 
 ```text
-GET  /api/requrv/harness/updates
-POST /api/requrv/harness/channel
+https://api.github.com/repos/CesaTor/phillis_one/releases?per_page=50
 ```
 
-L'endpoint legge:
+Regole:
 
-- versione/commit/tag correnti dall'install stamp o dal codice runtime;
-- canale salvato in `~/.requrv_one/config.yaml`, chiave proposta `harness.channel`;
-- releases GitHub del repository ReQurv One.
-
-Non deve:
-
-- chiamare Nous Research;
-- leggere o mostrare chiavi;
-- modificare la KB;
-- aggiornare nulla senza azione esplicita.
-
-Risposta minima:
-
-```json
-{
-  "currentVersion": "2.1.2",
-  "currentCommit": "3dbca35d784b3c1a919acd00ece4c7271854cdcd",
-  "channel": "stable",
-  "channelSelectable": true,
-  "updateAvailable": false,
-  "latest": {
-    "stable": {
-      "version": "2.0.21",
-      "tag": "v2.0.21",
-      "prerelease": false,
-      "publishedAt": "2026-12-15T00:41:28Z"
-    },
-    "canary": {
-      "version": "2.1.0",
-      "tag": "v2.1.0",
-      "prerelease": true,
-      "publishedAt": "2026-12-15T09:15:35Z"
-    }
-  },
-  "message": "Nessun aggiornamento disponibile sul canale stable."
-}
-```
-
-Regole di confronto:
-
-- la versione locale `2.1.2` è più nuova di `v2.0.21`, quindi stable non offre update;
-- canary mostra `v2.1.0` solo se il canale è canary e la versione è più nuova;
-- a parità di versione, il tag/commit decide se c'è differenza;
-- GitHub irraggiungibile: errore esplicito, mai «aggiornato» falso;
 - release draft escluse;
-- pre-release incluse solo nel canale canary.
+- `stable`: ultima release non draft e non pre-release;
+- `canary`: ultima release non draft marcata come pre-release;
+- nessuna richiesta a Nous;
+- nessuna chiave o dato locale inviato;
+- cache breve in memoria (5 minuti) e «Controlla ora» per forzare il controllo;
+- GitHub irraggiungibile o risposta HTTP non valida: errore esplicito, mai «aggiornato»
+  falso.
 
-### 2. Persistenza del canale
+### Confronto versioni
 
-Usare una chiave piccola e separata dal canale Git upstream:
+La versione corrente arriva da `$desktopVersion` (`appVersion` o `baseVersion`). Un
+aggiornamento è disponibile solo se la versione della release più recente del canale scelto
+è semanticamente più nuova della versione locale.
 
-```yaml
-harness:
-  channel: stable
+Esempi con la situazione attuale:
+
+| Versione locale | Canale | Release più recente | Esito |
+|---|---|---|---|
+| `2.1.2` | stable | `v2.0.21` | nessun aggiornamento |
+| `2.1.2` | canary | `v2.1.0` | nessun aggiornamento |
+| `2.0.21` | canary | `v2.1.0` | aggiornamento disponibile |
+
+A parità di versione non viene mostrato un aggiornamento: la prima fase non confronta tag
+equivoci o commit diversi.
+
+### Persistenza del canale
+
+Usare la chiave locale ReQurv:
+
+```text
+hermes.desktop.requrvReleaseChannel.v1
 ```
 
-Preferenze:
+Valori:
 
-- default `stable`;
-- valore ammesso: `stable | canary`;
-- per installazione locale, non globale per tutti i profili Hermes;
-- nessuna modifica al record upstream `update.installs.<sha16>`.
+- `stable` (default);
+- `canary`.
 
-Il backend rifiuta valori sconosciuti e non scrive il canale se la richiesta non è valida.
+La chiave usa il persistence store dell'app, per installazione locale. Non modifica il record
+upstream `update.installs.<sha16>` e non scrive nel `config.yaml` del backend.
 
-### 3. UI ReQurv One
+### UI
 
-Aggiungere una riga dedicata nelle impostazioni/aggiornamenti ReQurv One, non riusando le
-URL Nous.
+Aggiungere una riga ReQurv nella pagina Aggiornamenti/Info prodotto, visibile solo quando
+`productReleaseChannels()` esiste (ossia solo per ReQurv One).
 
-Contenuto minimo:
+Contenuto:
 
-- titolo: `Canale harness`;
+- titolo: `Aggiornamenti ReQurv One`;
 - descrizione: `Stable è il canale consigliato. Canary include le pre-release.`;
 - selettore: `Stable` / `Canary`;
 - stato:
-  - `Aggiornato`;
-  - `Aggiornamento disponibile`;
-  - `Controllo non riuscito`;
-- azione:
-  - `Apri release` quando c'è un aggiornamento;
+  - controllo in corso;
+  - nessuna release pubblicata;
+  - aggiornato alla release più recente del canale;
+  - aggiornamento disponibile;
+  - controllo non riuscito;
+- azioni:
   - `Controlla ora`;
-- nessun percorso assoluto;
-- nessun link a Nous;
-- link solo a `https://github.com/CesaTor/phillis_one/releases`.
+  - `Apri release` quando c'è un aggiornamento.
 
-Per la build bundled attuale, il pulsante «Apri release» apre la GitHub Release. Non deve
-provare a sostituire il payload dentro `/Applications`.
+`Apri release` apre solo l'URL GitHub Release della release scelta. Non prova a sostituire
+payload bundled o checkout Git.
 
-Per installazioni source future, lo stesso stato potrà diventare «Aggiorna» usando il
-meccanismo Git esistente; questo piano non lo cambia.
+Nella UI non devono comparire percorsi assoluti, link Nous, chiavi o dettagli di installazione
+non necessari.
 
-### 4. Pubblicazione canary
+## File modificati / introdotti
 
-Due possibilità:
+Fase 1:
 
-#### Opzione A — pre-release GitHub su tag `vX.Y.Z` (raccomandata subito)
+- `apps/desktop/src/distribution/index.ts`
+  - nuova predicate `productReleaseChannels()`;
+  - ReQurv One espone `['stable', 'canary']`;
+  - `updateChannelChoice` resta `false` per non riattivare il selettore upstream con `main`
+    e link Nous.
+- `apps/desktop/src/distribution/updates/releases.ts`
+  - parsing e confronto versioni;
+  - lettura GitHub Release;
+  - scelta stable/canary;
+  - cache breve.
+- `apps/desktop/src/distribution/updates/channel-row.tsx`
+  - riga UI ReQurv;
+  - persistenza canale per installazione;
+  - stato, errore, controllo manuale e apertura release.
+- `apps/desktop/src/app/settings/about-settings.tsx`
+  - mostra la riga ReQurv solo quando `productReleaseChannels()` esiste.
+- `apps/desktop/src/distribution/updates/channel-row.test.tsx`
+  - default stable;
+  - scelta canary persistita;
+  - aggiornamento disponibile/pre-release;
+  - apertura release;
+  - errore GitHub senza fake latest.
 
-- stable: release GitHub non pre-release;
-- canary: release GitHub pre-release;
-- nessun cambio della grammatica tag;
-- il workflow ReQurv One deve poter creare una release `--prerelease` su richiesta;
-- il controllo harness legge `isPrerelease` da GitHub.
+## Test eseguiti
 
-Vantaggio: minimo, compatibile con la release pipeline attuale.
-Svantaggio: il canale canary dipende dal flag GitHub, non dal nome del tag.
+- `vitest` su `src/distribution/updates/channel-row.test.tsx`: 3 test passati.
+- `vitest` su `src/app/settings/about-settings.test.tsx`: test pagina aggiornati, nessuna
+  regressione osservata nei test esistenti.
 
-#### Opzione B — tag canary upstream-style (`canary.<timestamp>-vX.Y.Z`)
+Da ripetere prima della build:
 
-- più vicino al codice upstream;
-- migliore separazione a livello di tag;
-- richiede modifiche alla release pipeline e alla grammatica delle versioni;
-- non serve per la prima capability utile.
-
-Raccomandazione: partire da A, valutare B solo se il canary diventa un canale automatico
-quotidiano.
-
-## File previsti
-
-Fase 1 — controllo read-only e UI:
-
-- `hermes_cli/web_routers/` nuovo router ReQurv harness, oppure estensione minima esistente
-  se il seam ReQurv lo consente;
-- eventuale piccolo helper in `hermes_cli/` per parsing/confronto release;
-- `apps/desktop/src/distribution/index.ts` per expose product predicate/copy;
-- nuova UI ReQurv nelle impostazioni/aggiornamenti, senza usare le URL upstream;
-- i18n/copy ReQurv in italiano/inglese secondo il catalogo esistente;
-- test backend e test frontend.
-
-Fase 2 — workflow release:
-
-- `.github/workflows/reagent-release.yml` o un workflow dedicato per pubblicare
-  pre-release canary;
-- eventuale input `channel=canary` o comando manuale `gh release create --prerelease`;
-- verifica che stable latest non cambi quando si pubblica una pre-release.
-
-Fase 3 — applicazione aggiornamento (non inclusa nella prima integrazione):
-
-- source install: riusare `hermes update` / checkout updater;
-- bundled install: decidere se scaricare un nuovo installer, side-by-side app, o payload
-  update in-place;
-- questa fase non deve partire senza conferma separata.
-
-## Test previsti
-
-### Backend
-
-- default `stable` quando `harness.channel` manca;
-- `stable` non.includes pre-release;
-- `canary` include pre-release;
-- release draft ignorate;
-- GitHub 403/429/timeout produce errore leggibile;
-- locale `2.1.2` contro stable `2.0.21`: nessun update;
-- locale `2.1.2` contro canary `2.1.0`: nessun update;
-- locale `2.0.21` contro canary `2.1.0`: update disponibile;
-- canale sconosciuto rifiutato;
-- nessuna richiesta a Nous.
-
-### Frontend
-
-- canale di default `Stable`;
-- selezione `Canary` persistita;
-- stato «aggiornamento disponibile» e pulsante «Apri release»;
-- errore GitHub mostrato senza fake latest;
-- nessun path assoluto;
-- nessun link Nous;
-- il selettore non rompe About/Updates esistenti.
-
-### Build
-
-- probe con `HERMES_DISTRIBUTION=reagent` e senza, per conferma che la feature è solo
-  ReQurv One;
+- test mirati ReQurv One con `HERMES_DISTRIBUTION=reagent` e senza;
+- typecheck completo del progetto desktop (eventuali errori esistenti non correlati vanno
+  separati da questi);
 - build macOS bundled locale;
 - verifica install stamp;
 - verifica che la app non modifichi KB/provider/chiavi.
+
+## Pubblicazione canary
+
+Per ora il canale canary è letto dalle GitHub pre-release. La pubblicazione manuale è:
+
+```bash
+gh release create vX.Y.Z \
+  --repo CesaTor/phillis_one \
+  --prerelease \
+  --verify-tag \
+  --title "ReQurv One X.Y.Z (pre-release)" \
+  --notes-file notes.md
+```
+
+Verifiche dopo la pubblicazione:
+
+```bash
+gh release view vX.Y.Z --repo CesaTor/phillis_one --json isPrerelease,assets
+gh api repos/CesaTor/phillis_one/releases/latest \
+  --jq '.tag_name'
+```
+
+La release `latest` GitHub non deve cambiare quando si pubblica una pre-release.
+
+## Fuori da questa fase
+
+- sostituzione in-place del payload bundled;
+- package canary side-by-side;
+- feed electron-updater dedicati ReQurv;
+- canale `main` o commit non rilasciati;
+- aggiornamento automatico senza azione dell'utente;
+- modifiche a tag, KB, skill, provider o chiavi.
 
 ## Rischi e mitigazioni
 
 | Rischio | Mitigazione |
 |---|---|
-| Confondere aggiornamento app e aggiornamento harness | UI e API parlano esplicitamente di «harness» |
 | Canary pubblicata come stable | stable legge solo release non pre-release; test dedicato |
 | GitHub rate limit | cache breve, messaggio errore chiaro, no fake latest |
-| Build locale più nuova delle release GitHub | confronto semantico version, no downgrade automatico |
-| UI upstream che punta a Nous | nessuna URL upstream; link solo repo ReQurv |
-| Canale salvato globalmente | chiave per installazione ReQurv, non record upstream |
-| Aggiornamento bundled in-place rischioso | fuori dalla prima fase; solo aprire release |
+| Build locale più nuova delle release GitHub | confronto semantico version, no downgrade |
+| UI upstream che punta a Nous | riga ReQurv separata, nessuna URL upstream |
+| Canale salvato nel posto sbagliato | chiave locale ReQurv, non record upstream |
+| Aggiornamento bundled in-place rischioso | fuori dalla fase 1; solo aprire release |
 
 ## Rollback
 
-La prima fase è separata e reversibile:
+La fase 1 è reversibile:
 
-- rimuovere il router/endpoint;
-- rimuovere la riga UI ReQurv;
-- rimuovere la chiave `harness.channel` dal config locale;
-- nessun migration dato;
+- rimuovere la riga UI ReQurv da `about-settings.tsx`;
+- rimuovere `apps/desktop/src/distribution/updates/`;
+- rimuovere `productReleaseChannels()` da `distribution/index.ts`;
+- cancellare la chiave `hermes.desktop.requrvReleaseChannel.v1` dal locale;
+- nessuna migration dati;
 - nessuna modifica a tag, release o feed.
 
-## Domande aperte
+## Checklist
 
-1. **Bundled app**: per ora il canale harness deve essere solo informativo/«apri release»,
-   o vuoi che ReQurv One provi già a sostituire il payload bundled? Raccomandazione: solo
-   informativo/«apri release» in questa prima fase.
-2. **Canary**: va bene partire da GitHub pre-release (`isPrerelease=true`) senza cambiare i
-   tag? Raccomandazione: sì.
-3. **Ambito canale**: il canale è per installazione ReQurv locale (`~/.requrv_one`) o deve
-   essere per profilo/utente? Raccomandazione: per installazione locale.
-4. **Canale canary automatico**: vuoi release canary manuali oppure daily/automatiche come
-   upstream? Raccomandazione: manuali prima, automatici solo se servono.
-
-## Checklist approvazione
-
-- [ ] Confermata definizione di harness come runtime agent, non app/desktop shell.
-- [ ] Confermato default `stable`.
-- [ ] Confermato che canary include pre-release GitHub.
-- [ ] Confermato che la prima fase non aggiorna in-place il payload bundled.
-- [ ] Confermato che il canale è per installazione locale ReQurv One.
-- [ ] Approvata pubblicazione canary come GitHub pre-release.
+- [x] Il canale riguarda ReQurv One / phillis_one come prodotto completo.
+- [x] Default `stable`.
+- [x] Canary include pre-release GitHub.
+- [x] La prima fase non aggiorna in-place il payload bundled.
+- [x] Il canale è per installazione locale ReQurv One.
+- [x] Pubblicazione canary come GitHub pre-release.
+- [ ] Build macOS bundled con la nuova riga UI.
+- [ ] Verifica su app installata.

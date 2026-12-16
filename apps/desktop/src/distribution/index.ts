@@ -41,6 +41,8 @@ interface DistributionIdentity {
   /** Whether people may pick the update channel and see upstream build details (upstream: yes).
    *  A product has one channel — its own tagged releases — and no upstream commit to link to. */
   updateChannelChoice?: boolean
+  /** Product release channels exposed by ReQurv's own update checker; upstream has no such seam. */
+  productReleaseChannels?: ReadonlyArray<'stable' | 'canary'>
   /** `owner/name` whose releases and commits this build follows (upstream: the official repo). */
   releaseRepository?: string
   /** Whether people may personalise the look (accent, backgrounds, spacing) and see the first-run
@@ -114,6 +116,7 @@ const REAGENT: DistributionIdentity = {
   // Updates are our own tagged releases, checked here and applied only when asked.
   updateFeed: true,
   updateChannelChoice: false,
+  productReleaseChannels: ['stable', 'canary'],
   releaseRepository: 'CesaTor/phillis_one',
   // Nothing in this product points at Nous: no portal, no terms of theirs, no installer page, no
   // issue tracker, no docs. The surfaces that offered them hide the affordance instead.
@@ -224,6 +227,11 @@ export function updateFeedAllowed(): boolean {
 /** Whether people may pick the update channel and see upstream build details. */
 export function updateChannelChoiceAllowed(): boolean {
   return identity()?.updateChannelChoice ?? true
+}
+
+/** The product's own release channels, or null where no product checker exists. */
+export function productReleaseChannels(): ReadonlyArray<'stable' | 'canary'> | null {
+  return identity()?.productReleaseChannels ?? null
 }
 
 /** `owner/name` whose releases and commits this build follows. */
