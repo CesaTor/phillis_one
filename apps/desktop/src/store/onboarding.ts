@@ -1475,7 +1475,7 @@ export async function saveOnboardingApiKey(
     }
 
     if (hive) {
-      const ready = await ensureDefaultHiveModel(ctx.scope)
+      const ready = await ensureDefaultHiveModel(ctx.scope, { refresh: true })
       if (generation !== flowGeneration) {
         return { ok: false }
       }

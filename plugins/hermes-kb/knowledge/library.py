@@ -358,8 +358,31 @@ def materialize_it_view(base, operator):
         raise
 
 
+def _remove_local_profile(target):
+    """Delete one local profile through the CLI so a live gateway releases its stores first.
+
+    Removing a served profile's directory under the gateway replaces its ``state.db`` from under
+    the writer and turns every later session write into ``storage_unavailable``. ``profile delete``
+    stops the profile's backend and notifies the multiplexer before it removes the tree.
+    """
+    if not target.is_dir() or fs.linked(target.parent) or fs.linked(target):
+        return
+    try:
+        run("profile", "delete", target.name, "--yes")
+    except FAILURES:
+        # Leave a profile this host refuses to delete; the next check reports it instead of
+        # pulling the directory out from under a running store.
+        return
+
+
 def reset_local_operator_state():
-    """Clear only the local KB/operator session before impersonating another person."""
+    """Clear the local KB/operator session before impersonating another person.
+
+    The IT view has to start from what the operator sees, so this removes the bot profiles the
+    KB managed *and* any other local profile left behind by a previous impersonation or by an
+    interrupted provisioning. The launch `default` profile, symlinks and profiles owned by
+    another gateway stay untouched.
+    """
     data = data_dir()
     if not data.exists():
         return
@@ -370,10 +393,16 @@ def reset_local_operator_state():
                 if not folder.is_dir() or fs.linked(folder):
                     continue
                 if (folder / "profile.json").is_file():
-                    target = root() / "profiles" / fs.slug(folder.name)
-                    if target.is_dir() and not fs.linked(target.parent) and not fs.linked(target):
-                        shutil.rmtree(target)
+                    _remove_local_profile(root() / "profiles" / fs.slug(folder.name))
             shutil.rmtree(bots)
+        profiles = root() / "profiles"
+        if profiles.is_dir():
+            for target in sorted(profiles.iterdir()):
+                if not target.is_dir() or target.name == "default":
+                    continue
+                if run_elsewhere(target.name, root=root()) is not None:
+                    continue
+                _remove_local_profile(target)
         for name in ("connection.json", "last.json", "assegnazione.json"):
             path = data / name
             if path.exists() or path.is_symlink():

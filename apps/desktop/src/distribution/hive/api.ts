@@ -49,23 +49,31 @@ export async function saveHiveKey(key: string, scope: ProfileScope) {
   return 'saved'
 }
 
-/** Make sure new chats have one of the org's models. Returns the model now in effect. */
-export async function ensureDefaultHiveModel(scope: ProfileScope): Promise<string | null> {
+/** Make sure new chats have one of the org's models. Returns the model now in effect.
+ *  `refresh` asks the backend to re-read the provider catalog with the saved key instead of
+ *  serving the cache written before the key existed. */
+export async function ensureDefaultHiveModel(
+  scope: ProfileScope,
+  options?: { refresh?: boolean }
+): Promise<string | null> {
   const choice = defaultModelChoice()
 
   if (!choice) {
     return null
   }
 
-  const options = await getGlobalModelOptions({ explicitOnly: false }, scope)
-  const models = options.providers.find(row => row.slug === choice.provider)?.models ?? []
+  const optionsCatalog = await getGlobalModelOptions(
+    { explicitOnly: false, refresh: options?.refresh === true },
+    scope
+  )
+  const models = optionsCatalog.providers.find(row => row.slug === choice.provider)?.models ?? []
   const model = models.includes(choice.model) ? choice.model : models[0]
 
   if (!model) {
     return null
   }
 
-  if (options.provider !== choice.provider || !models.includes(options.model ?? '')) {
+  if (optionsCatalog.provider !== choice.provider || !models.includes(optionsCatalog.model ?? '')) {
     await setMainModelAssignment({ ...choice, model }, scope, { skipConfirmPrompt: true })
   }
 

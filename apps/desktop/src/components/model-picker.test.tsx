@@ -106,6 +106,34 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+  vi.unstubAllEnvs()
+})
+
+describe('ModelPickerDialog product footer', () => {
+  it('hides provider and custom-model setup and offers a model refresh for ReQurv One', async () => {
+    vi.stubEnv('HERMES_DISTRIBUTION', 'reagent')
+    renderPicker()
+
+    const refresh = await screen.findByRole('button', { name: 'Refresh' })
+
+    expect(screen.queryByRole('button', { name: 'Add provider' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Add custom model/ })).toBeNull()
+    expect(requestModelOptions).toHaveBeenCalledWith(expect.objectContaining({ refresh: false }))
+
+    fireEvent.click(refresh)
+
+    await waitFor(() => {
+      expect(requestModelOptions).toHaveBeenCalledWith(expect.objectContaining({ refresh: true }))
+    })
+  })
+
+  it('keeps provider and custom-model setup upstream', async () => {
+    renderPicker()
+
+    expect(await screen.findByRole('button', { name: 'Add provider' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Add custom model/ })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull()
+  })
 })
 
 describe('ModelPickerDialog download rows', () => {

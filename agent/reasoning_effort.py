@@ -313,7 +313,20 @@ def explicit_route_efforts(
     from hermes_cli.local_runtime.capabilities import managed_reasoning_efforts
     local = managed_reasoning_efforts(provider or "", base_url or "", model or "")
     # llama-server turns thinking off for ``none`` itself, so a chat template never sees that level.
-    return ("none", *local) if local else ()
+    if local:
+        return ("none", *local)
+    # A provider profile may declare the levels its own models accept on the wire
+    # (``model_capabilities.<model>.reasoning_efforts``). Without this the picker would offer the
+    # generic vocabulary and the route would clamp or reject the level the menu showed.
+    try:
+        from providers import get_provider_profile
+
+        profile = get_provider_profile((provider or "").strip())
+        caps = profile.model_capabilities.get((model or "").strip(), {}) if profile is not None else {}
+        return _normalize_declared_efforts(caps.get("reasoning_efforts"))
+    except Exception:  # a menu must never break on a provider-profile lookup
+        logging.getLogger(__name__).debug("provider-profile effort lookup failed for %s", model, exc_info=True)
+        return ()
 
 
 def offered_effort_levels(

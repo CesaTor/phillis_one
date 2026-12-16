@@ -120,7 +120,6 @@ function AppUpdatesSettings({ includeUninstall }: AppUpdatesSettingsProps): Reac
             <SectionHeading icon={RefreshCw} title={t.settings.about.updates} />
             <div className="grid gap-3" id={settingElementId(SETTING_IDS.about.updates)}>
               <UpdateStatusCard target="client" version={version} />
-              {productReleaseChannels() && <ProductReleaseChannelRow />}
               {updateChannelChoiceAllowed() && <UpdateChannelRow />}
               {updateChannelChoiceAllowed() && <PrestageUpdatesRow />}
               {/* Client and remote backend updates are independent. Only the client has release notes. */}
@@ -134,6 +133,7 @@ function AppUpdatesSettings({ includeUninstall }: AppUpdatesSettingsProps): Reac
             </div>
           </>
         )}
+        {!cloudOwned.client && productReleaseChannels() && <ProductReleaseChannelRow />}
         {version && <VersionDetails target={detailsTarget} version={version} />}
         {includeUninstall && <UninstallSection />}
       </div>

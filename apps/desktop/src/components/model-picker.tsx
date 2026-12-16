@@ -18,7 +18,7 @@ import { useStore } from '@nanostores/react'
 import { useQuery } from '@tanstack/react-query'
 import { type ReactElement, useMemo, useRef, useState } from 'react'
 
-import { providerAllowed } from '@/distribution'
+import { advancedModelPickerAllowed, providerAllowed } from '@/distribution'
 import { useI18n } from '@/i18n'
 import { catalogProviderMatches, modelOptionsQueryKey, requestModelOptions } from '@/lib/model-options'
 import { currentPickerSelection } from '@/lib/model-status-label'
@@ -98,11 +98,15 @@ export function ModelPickerDialog({
   // "Add custom model…" flips the search into slug entry: the typed id is
   // offered per provider even while it fuzzy-matches catalog rows.
   const [slugEntry, setSlugEntry] = useState(false)
+  // Bumped by the product's refresh button: a new query key forces a backend re-read
+  // (`refresh: true`) instead of serving the cache written before the key was saved.
+  const [refreshNonce, setRefreshNonce] = useState(0)
   const searchRef = useRef<HTMLInputElement>(null)
 
+  const baseQueryKey = modelOptionsQueryKey(profile, sessionId, ownerConnectionId)
   const modelOptions = useQuery({
-    queryKey: modelOptionsQueryKey(profile, sessionId, ownerConnectionId),
-    queryFn: () => requestModelOptions({ gateway: gw, profile, request, sessionId }),
+    queryKey: refreshNonce > 0 ? [...baseQueryKey, 'refresh', refreshNonce] : baseQueryKey,
+    queryFn: () => requestModelOptions({ gateway: gw, profile, request, sessionId, refresh: refreshNonce > 0 }),
     enabled: open
   })
 
@@ -241,12 +245,25 @@ export function ModelPickerDialog({
         </Command>
 
         <DialogFooter className="flex-row items-center justify-end gap-2 bg-card p-3">
-          <Button className="mr-auto" onClick={enterSlug} variant="ghost">
-            {copy.addCustomModelAction}
-          </Button>
-          <Button onClick={addProvider} variant="ghost">
-            {copy.addProvider}
-          </Button>
+          {advancedModelPickerAllowed() ? (
+            <>
+              <Button className="mr-auto" onClick={enterSlug} variant="ghost">
+                {copy.addCustomModelAction}
+              </Button>
+              <Button onClick={addProvider} variant="ghost">
+                {copy.addProvider}
+              </Button>
+            </>
+          ) : (
+            <Button
+              className="mr-auto"
+              disabled={modelOptions.isFetching}
+              onClick={() => setRefreshNonce(value => value + 1)}
+              variant="ghost"
+            >
+              {t.common.refresh}
+            </Button>
+          )}
           <Button onClick={() => onOpenChange(false)} variant="outline">
             {t.common.cancel}
           </Button>

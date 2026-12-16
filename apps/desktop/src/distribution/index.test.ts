@@ -68,6 +68,8 @@ describe('ReQurv One (HERMES_DISTRIBUTION=reagent)', () => {
     expect(d.metricsAllowed()).toBe(false)
     expect(d.cloudTransferAllowed()).toBe(false)
     expect(d.bootArtAllowed()).toBe(true)
+    expect(d.advancedModelPickerAllowed()).toBe(false)
+    expect(d.updateFeedAllowed()).toBe(false)
   })
 
   it('replaces the provider and model destinations with Hive', async () => {
@@ -132,6 +134,8 @@ describe('upstream Hermes (no distribution)', () => {
     expect(d.metricsAllowed()).toBe(true)
     expect(d.cloudTransferAllowed()).toBe(true)
     expect(d.bootArtAllowed()).toBe(false)
+    expect(d.advancedModelPickerAllowed()).toBe(true)
+    expect(d.updateFeedAllowed()).toBe(true)
     expect(d.settingsViewAllowed('providers&pview=keys')).toBe(true)
     expect(d.settingsViewAllowed('config:model')).toBe(true)
     expect(d.settingsViewAllowed('gateway')).toBe(true)

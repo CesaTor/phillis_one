@@ -502,3 +502,46 @@ def test_classic_operator_change_is_refused_with_a_clear_error(kb, monkeypatch):
     assert result["report"]["valid"] is False
     assert "utenza" in result["report"]["errors"][0]
     assert client.get("/state").json()["connection"] == classic
+
+
+def test_it_operator_reset_removes_local_profiles_but_keeps_default(kb, monkeypatch, tmp_path):
+    client, home, _, _ = kb
+    library = connect_endpoint(client).__globals__["library"]
+    monkeypatch.setattr(library, "run_elsewhere", lambda name, root: None)
+    deleted = []
+
+    def fake_run(*args, **_kwargs):
+        assert args[:2] == ("profile", "delete")
+        name = args[2]
+        deleted.append(name)
+        target = profiles / name
+        if target.is_dir():
+            shutil.rmtree(target)
+
+    monkeypatch.setattr(library, "run", fake_run)
+
+    profiles = home / "profiles"
+    (profiles / "default").mkdir(parents=True)
+    (profiles / "vendite").mkdir()
+    (profiles / "legacy-orphan").mkdir()
+    (profiles / "vendite-managed").mkdir()
+    link_target = tmp_path / "linked-target"
+    link_target.mkdir()
+    (profiles / "linked-bot").symlink_to(link_target, target_is_directory=True)
+
+    managed = home / "plugin-data" / "hermes-kb" / "bots" / "vendite-managed"
+    managed.mkdir(parents=True)
+    (managed / "profile.json").write_text("{}", encoding="utf-8")
+
+    library.reset_local_operator_state()
+
+    assert (profiles / "default").is_dir()
+    assert not (profiles / "vendite").exists()
+    assert not (profiles / "legacy-orphan").exists()
+    assert not (profiles / "vendite-managed").exists()
+    assert (profiles / "linked-bot").is_symlink()
+    assert link_target.is_dir()
+    assert not managed.exists()
+    assert "default" not in deleted
+    assert "linked-bot" not in deleted
+    assert set(deleted) == {"vendite", "legacy-orphan", "vendite-managed"}
