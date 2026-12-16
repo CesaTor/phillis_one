@@ -21,6 +21,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
+from hermes_cli.backup import run_backup_prefix
 from hermes_cli.config import redact_key
 from hermes_cli.config_backend import ConfigBackendUnavailable, require_file_tooling
 from hermes_cli.web_deps import late
@@ -617,7 +618,7 @@ async def run_backup(body: BackupRequest, profile: Optional[str] = None):
     output = (body.output or "").strip()
     if not output:
         stamp = datetime.now().strftime("%Y-%m-%d-%H%M%S")
-        archive = _dashboard_backup_dir(profile) / f"hermes-backup-{stamp}-{secrets.token_hex(4)}.zip"
+        archive = _dashboard_backup_dir(profile) / f"{run_backup_prefix()}{stamp}-{secrets.token_hex(4)}.zip"
         try:
             archive.parent.mkdir(parents=True, exist_ok=True)
         except OSError as exc:

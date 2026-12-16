@@ -22,6 +22,7 @@ from persistence.core.admin import AdminUnsupported
 from persistence_assembly import open_store_admin, profile_scope, store_exists
 from sqlite_support import RETIRED_GENERATION_DIR_SUFFIX, is_zeroed_sqlite_file
 
+from agent.distribution_identity import active_distribution
 from agent.provider_media import GENERATED_SUBDIR
 from hermes_cli.archive_safe import archive_parts_or_empty, normalize_archive_parts
 from hermes_cli.backup_atomic import _atomic_output_path, publish_private_tree
@@ -456,11 +457,16 @@ def _print_capped(header: str, lines: list[str], indent: str) -> None:
 _RUN_BACKUP_PREFIX = "hermes-backup-"
 
 
+def run_backup_prefix() -> str:
+    """File-name prefix for backup archives created by this distribution."""
+    return "requrv1-backup-" if active_distribution() == "reagent" else _RUN_BACKUP_PREFIX
+
+
 def _resolve_backup_output_path(output: Optional[str]) -> Path:
     """Turn ``--output`` (file, directory, or None) into a ``.zip`` path whose parent exists;
     an unwritable path exits with a one-line error, not a traceback."""
     out_path = None
-    default_name = f"{_RUN_BACKUP_PREFIX}{datetime.now().strftime('%Y-%m-%d-%H%M%S')}.zip"
+    default_name = f"{run_backup_prefix()}{datetime.now().strftime('%Y-%m-%d-%H%M%S')}.zip"
     try:
         if output:
             out_path = Path(output).expanduser().resolve()
@@ -587,10 +593,11 @@ def _run_backup_locked(args, hermes_root: Path) -> bool:
     # Prune only after a complete archive: a timer hitting the same unreadable file every run must
     # not rotate the last good backups out in favour of incomplete ones.
     keep = getattr(args, "keep", 0)  # 0 / absent: never prune (non-CLI callers)
-    if keep and not errors and out_path.name.startswith(_RUN_BACKUP_PREFIX):
-        pruned = _prune_prefixed_zips(out_path.parent, _RUN_BACKUP_PREFIX, keep, "backup")
+    prefix = run_backup_prefix()
+    if keep and not errors and out_path.name.startswith(prefix):
+        pruned = _prune_prefixed_zips(out_path.parent, prefix, keep, "backup")
         if pruned:
-            print(f"  Pruned {pruned} older {_RUN_BACKUP_PREFIX}*.zip (keeping {keep}).")
+            print(f"  Pruned {pruned} older {prefix}*.zip (keeping {keep}).")
     if getattr(args, "routines_paused", False):  # last, so a status tail of the action carries it
         print(f"\n{ROUTINES_PAUSED_LINE}{paused}")
     return not errors
