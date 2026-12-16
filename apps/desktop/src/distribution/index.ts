@@ -50,6 +50,8 @@ interface DistributionIdentity {
   personalization?: boolean
   /** Whether the app can attach to a backend on another machine (upstream: yes). */
   remoteBackend?: boolean
+  /** Whether Backup & Transfer can copy an agent to the upstream cloud (upstream: yes). */
+  cloudTransfer?: boolean
   /** Whether the catalog shows its "build your own" developer banner (upstream: yes). */
   developerCatalog?: boolean
   /** Upstream URLs this product must not link to at all: `distributionLink` answers `''` for them. */
@@ -111,6 +113,8 @@ const REAGENT: DistributionIdentity = {
   developerCatalog: false,
   // Local only: the product installs on this computer, and the installer never asks for a URL.
   remoteBackend: false,
+  // No ReQurv cloud transfer: the option would lead outside the product.
+  cloudTransfer: false,
   // One look for the whole company: no accent picker, no background gallery, no first-run tour.
   personalization: false,
   // Updates are our own tagged releases, checked here and applied only when asked.
@@ -133,7 +137,18 @@ const REAGENT: DistributionIdentity = {
   ]),
   metrics: false,
   // No ReQurv account, plan or billing lives in this app: the portal owns them.
-  hiddenSettings: new Set(['billing', 'usage', 'config:advanced', 'advanced', 'config:model', 'providers', 'keys', 'shared-metrics']),
+  hiddenSettings: new Set([
+    'billing',
+    'usage',
+    'config:advanced',
+    'advanced',
+    'config:model',
+    'providers',
+    'keys',
+    'gateway',
+    'connections',
+    'shared-metrics'
+  ]),
   // One provider, one key: the destination is the key, not a provider catalog.
   settingsLabels: {
     providers: 'Hive Keys',
@@ -247,6 +262,11 @@ export function personalizationAllowed(): boolean {
 /** Whether the app may attach to a backend on another machine (upstream: yes). */
 export function remoteBackendAllowed(): boolean {
   return identity()?.remoteBackend ?? true
+}
+
+/** Whether Backup & Transfer may offer the upstream cloud transfer (upstream: yes). */
+export function cloudTransferAllowed(): boolean {
+  return identity()?.cloudTransfer ?? true
 }
 
 /** Whether the catalog offers its developer banner (submissions and catalog docs). */

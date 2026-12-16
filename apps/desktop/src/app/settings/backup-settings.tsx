@@ -34,6 +34,7 @@ import { notifyError } from '@/store/notifications'
 import { ensureGatewayAgent } from '@/store/profile'
 import { $settingsScopeProfile } from '@/store/settings-scope'
 import { usePortalShell } from '@/store/shell-variant'
+import { cloudTransferAllowed } from '@/distribution'
 
 import { useHostSupport } from '../hooks/use-host-support'
 
@@ -439,7 +440,7 @@ export function BackupSettings() {
   const owner = useMemo(() => ({ connectionId, profile }), [connectionId, profile])
   const { search } = useLocation()
   const hint = useMemo(() => (new URLSearchParams(search).get(CLOUD_AGENT_PARAM) ?? '').trim(), [search])
-  const transfer = transferAvailable()
+  const transfer = transferAvailable() && cloudTransferAllowed()
   const redesign = usePortalShell()
   // Backup is also the first leg of a transfer: both copy config.yaml. Until the machine answers,
   // neither starts (Transfer's card opens a cloud sign-in on mount).

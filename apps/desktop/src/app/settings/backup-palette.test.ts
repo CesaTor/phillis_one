@@ -4,12 +4,14 @@ import { en } from '@/i18n/en'
 
 import { backupPaletteEntries, backupSettingsHrefForLegacy } from './backup-palette'
 
-const host = vi.hoisted(() => ({ cloud: false }))
+const host = vi.hoisted(() => ({ cloud: false, transfer: true }))
 
 vi.mock('@/lib/hermes-cloud-host', () => ({ servedByHermesCloud: () => host.cloud }))
+vi.mock('@/distribution', () => ({ cloudTransferAllowed: () => host.transfer }))
 
 afterEach(() => {
   host.cloud = false
+  host.transfer = true
 })
 
 describe('Backup & Transfer entry points', () => {
@@ -22,6 +24,12 @@ describe('Backup & Transfer entry points', () => {
 
   it('offers only the backup row on a Webapp Hermes Cloud serves', () => {
     host.cloud = true
+
+    expect(backupPaletteEntries(en).map(entry => entry.id)).toEqual(['backup-agent'])
+  })
+
+  it('offers only the backup row when the product hides cloud transfer', () => {
+    host.transfer = false
 
     expect(backupPaletteEntries(en).map(entry => entry.id)).toEqual(['backup-agent'])
   })

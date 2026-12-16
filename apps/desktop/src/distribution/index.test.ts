@@ -66,6 +66,7 @@ describe('ReQurv One (HERMES_DISTRIBUTION=reagent)', () => {
 
     expect(d.hostedConnectorsAllowed()).toBe(false)
     expect(d.metricsAllowed()).toBe(false)
+    expect(d.cloudTransferAllowed()).toBe(false)
   })
 
   it('replaces the provider and model destinations with Hive', async () => {
@@ -74,11 +75,15 @@ describe('ReQurv One (HERMES_DISTRIBUTION=reagent)', () => {
 
     expect(d.settingsViewAllowed('providers&pview=keys')).toBe(false)
     expect(d.settingsViewAllowed('config:model')).toBe(false)
+    expect(d.settingsViewAllowed('gateway')).toBe(false)
+    expect(d.settingsViewAllowed('connections')).toBe(false)
     expect(d.settingsViewAllowed('plugins')).toBe(true)
     expect(d.settingsViewAllowed('knowledge-base')).toBe(true)
     expect(movedSettingsTabRedirect('?tab=config:model&page=main')).toBe('/hive')
     expect(movedSettingsTabRedirect('?tab=providers&pview=keys')).toBe('/hive')
     expect(movedSettingsTabRedirect('?tab=config:advanced&page=delegation')).toBe('/settings')
+    expect(movedSettingsTabRedirect('?tab=gateway')).toBe('/settings')
+    expect(movedSettingsTabRedirect('?tab=connections')).toBe('/settings')
   })
 
   it('uses the release catalog without fetching from a remote host', async () => {
@@ -124,7 +129,10 @@ describe('upstream Hermes (no distribution)', () => {
     expect(d.apiKeyOptionAllowed('OPENROUTER_API_KEY')).toBe(true)
     expect(d.hostedConnectorsAllowed()).toBe(true)
     expect(d.metricsAllowed()).toBe(true)
+    expect(d.cloudTransferAllowed()).toBe(true)
     expect(d.settingsViewAllowed('providers&pview=keys')).toBe(true)
     expect(d.settingsViewAllowed('config:model')).toBe(true)
+    expect(d.settingsViewAllowed('gateway')).toBe(true)
+    expect(d.settingsViewAllowed('connections')).toBe(true)
   })
 })

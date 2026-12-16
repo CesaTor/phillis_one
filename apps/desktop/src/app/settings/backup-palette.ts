@@ -1,6 +1,7 @@
 import type { Translations } from '@/i18n'
 import { servedByHermesCloud } from '@/lib/hermes-cloud-host'
 import { Archive, CloudUpload, type IconComponent } from '@/lib/icons'
+import { cloudTransferAllowed } from '@/distribution'
 
 export const BACKUP_SETTINGS_HREF = '/settings?tab=backup'
 
@@ -34,7 +35,7 @@ export function backupPaletteEntries(t: Translations): BackupPaletteEntry[] {
       keywords: ['backup', 'export', 'archive', 'save', 'download', 'settings'],
       label: copy.backupCommand
     },
-    ...(servedByHermesCloud()
+    ...(servedByHermesCloud() || !cloudTransferAllowed()
       ? []
       : [
           {
