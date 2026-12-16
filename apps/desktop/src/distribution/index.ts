@@ -52,6 +52,8 @@ interface DistributionIdentity {
   remoteBackend?: boolean
   /** Whether Backup & Transfer can copy an agent to the upstream cloud (upstream: yes). */
   cloudTransfer?: boolean
+  /** Whether the loading overlay uses the product's own boot art instead of upstream's wing. */
+  bootArt?: boolean
   /** Whether the catalog shows its "build your own" developer banner (upstream: yes). */
   developerCatalog?: boolean
   /** Upstream URLs this product must not link to at all: `distributionLink` answers `''` for them. */
@@ -115,6 +117,8 @@ const REAGENT: DistributionIdentity = {
   remoteBackend: false,
   // No ReQurv cloud transfer: the option would lead outside the product.
   cloudTransfer: false,
+  // The loading screen wears ReQurv's own mark and ring, not upstream's wing.
+  bootArt: true,
   // One look for the whole company: no accent picker, no background gallery, no first-run tour.
   personalization: false,
   // Updates are our own tagged releases, checked here and applied only when asked.
@@ -267,6 +271,11 @@ export function remoteBackendAllowed(): boolean {
 /** Whether Backup & Transfer may offer the upstream cloud transfer (upstream: yes). */
 export function cloudTransferAllowed(): boolean {
   return identity()?.cloudTransfer ?? true
+}
+
+/** Whether the loading overlay uses the product's own boot art (upstream: no). */
+export function bootArtAllowed(): boolean {
+  return identity()?.bootArt ?? false
 }
 
 /** Whether the catalog offers its developer banner (submissions and catalog docs). */

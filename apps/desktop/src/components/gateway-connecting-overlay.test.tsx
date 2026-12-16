@@ -59,6 +59,7 @@ beforeEach(resetStores)
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
 })
 
 const DESKTOP_HEADLINE = 'Loading the desktop app...'
@@ -360,5 +361,22 @@ describe('reduced motion', () => {
     })
 
     expect(loadingShown()).toBe(false)
+  })
+})
+
+describe('ReQurv One boot art', () => {
+  it('replaces the upstream wing with the product mark and ring', async () => {
+    vi.stubEnv('HERMES_DISTRIBUTION', 'reagent')
+    $desktopBoot.set({ ...$desktopBoot.get(), phase: 'renderer.boot', progress: 4, running: true, visible: true })
+    setGatewayState('connecting')
+
+    let container!: HTMLElement
+    await act(async () => {
+      container = render(<GatewayConnectingOverlay />).container
+    })
+
+    expect(container.querySelector('.requrv-boot-art')).toBeTruthy()
+    expect(container.querySelector('img.requrv-boot-mark')?.getAttribute('src')).toContain('reagent/mark.png')
+    expect(container.querySelector('.portal-connecting-wing')).toBeNull()
   })
 })
