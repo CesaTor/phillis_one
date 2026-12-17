@@ -29,7 +29,7 @@ interface ApplyState {
 
 export function ProductReleaseChannelRow() {
   const version = useStore($desktopVersion)
-  const [state, setState] = useState<CheckState>({ checking: false })
+  const [state, setState] = useState<CheckState>({ checking: true })
   const [applyState, setApplyState] = useState<ApplyState>({ running: false })
 
   const check = useCallback(async (force = false) => {
@@ -141,14 +141,14 @@ export function ProductReleaseChannelRow() {
               {state.checking ? 'Controllo…' : 'Controlla ora'}
             </Button>
             {updateAvailable && latest && (
-              <>
-                <Button disabled={applyState.running} onClick={() => void applyUpdate()} size="sm" type="button">
-                  {applyState.running ? 'Aggiornamento…' : 'Aggiorna'}
-                </Button>
-                <Button onClick={openRelease} size="sm" type="button" variant="outline">
-                  Apri release
-                </Button>
-              </>
+              <Button disabled={applyState.running} onClick={() => void applyUpdate()} size="sm" type="button">
+                {applyState.running ? 'Aggiornamento…' : 'Aggiorna'}
+              </Button>
+            )}
+            {latest && (
+              <Button onClick={openRelease} size="sm" type="button" variant="outline">
+                Apri release
+              </Button>
             )}
           </div>
         </div>

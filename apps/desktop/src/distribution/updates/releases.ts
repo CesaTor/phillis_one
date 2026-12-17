@@ -14,12 +14,22 @@ interface GitHubRelease {
   tag_name?: unknown
   prerelease?: unknown
   draft?: unknown
-  published_at?: unknown
   html_url?: unknown
 }
 
 const RELEASES_TTL_MS = 5 * 60_000
 let cache: { at: number; summary: ProductReleaseSummary } | null = null
+
+/** A product release tag and its core, or null for tags with suffixes or non-numeric parts. */
+export function strictProductVersion(value: string | null | undefined): string | null {
+  if (!value) {
+    return null
+  }
+
+  const match = /^v?(\d+\.\d+\.\d+)$/.exec(value.trim())
+
+  return match ? match[1] : null
+}
 
 export function parseProductVersion(value: string | null | undefined): string | null {
   if (!value) {
@@ -57,13 +67,12 @@ function toRelease(row: GitHubRelease): ProductRelease | null {
     row.draft === true ||
     row.prerelease === true ||
     typeof row.tag_name !== 'string' ||
-    typeof row.html_url !== 'string' ||
-    !/^v?\d+\.\d+\.\d+$/.test(row.tag_name.trim())
+    typeof row.html_url !== 'string'
   ) {
     return null
   }
 
-  const version = parseProductVersion(row.tag_name)
+  const version = strictProductVersion(row.tag_name)
 
   if (!version) {
     return null

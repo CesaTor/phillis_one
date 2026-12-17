@@ -30,14 +30,18 @@ const releases = [
     tag_name: 'v2.1.0',
     prerelease: true,
     draft: false,
-    published_at: '2026-12-15T09:15:35Z',
     html_url: PRERELEASE_URL
+  },
+  {
+    tag_name: 'v2.4.0-rc.1',
+    prerelease: false,
+    draft: false,
+    html_url: 'https://github.com/CesaTor/phillis_one/releases/tag/v2.4.0-rc.1'
   },
   {
     tag_name: 'v2.0.21',
     prerelease: false,
     draft: false,
-    published_at: '2026-12-15T00:41:28Z',
     html_url: STABLE_URL
   }
 ]
@@ -48,7 +52,6 @@ const stableUpdates = [
     tag_name: 'v2.1.1',
     prerelease: false,
     draft: false,
-    published_at: '2026-12-16T09:15:35Z',
     html_url: NEXT_STABLE_URL
   }
 ]
@@ -87,7 +90,8 @@ describe('ProductReleaseChannelRow', () => {
 
     expect(await screen.findByText('Aggiornamenti ReQurv One')).toBeTruthy()
     expect(await screen.findByText(/la release più recente è v2\.0\.21/)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Apri release' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Aggiorna' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Apri release' })).toBeTruthy()
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock.mock.calls[0][0]).toBe('https://api.github.com/repos/CesaTor/phillis_one/releases?per_page=50')
   })
@@ -108,6 +112,8 @@ describe('ProductReleaseChannelRow', () => {
 
     expect(await screen.findByText('Versione installata non disponibile.')).toBeTruthy()
     expect(screen.queryByText(/Aggiornato:/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Aggiorna' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Apri release' })).toBeTruthy()
   })
 
   it('reports when no stable release is published', async () => {

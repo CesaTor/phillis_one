@@ -383,10 +383,10 @@ jobs:
         run: |
           set -euo pipefail
           ls -l dist
-          created=0
-          if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+          draft=$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq '.isDraft' 2>/dev/null || echo none)
+          if [ "$draft" = "none" ]; then
             gh release create "$TAG" --repo "$REPO" --draft --title "ReQurv One ${TAG#v}" --generate-notes
-            created=1
+            draft=true
           fi
           # Only the packages this run actually built: a Windows-only release has no DMGs, and an
           # unmatched glob would abort the whole upload.
@@ -395,7 +395,11 @@ jobs:
           ((${#assets[@]})) || { echo '::error::nothing to upload'; exit 1; }
           printf 'uploading: %s\n' "${assets[@]}"
           gh release upload "$TAG" --repo "$REPO" --clobber "${assets[@]}"
-          if (( created )); then
-            gh release edit "$TAG" --repo "$REPO" --draft=false --latest
+          if [ "$draft" != "false" ]; then
+            gh release edit "$TAG" --repo "$REPO" --draft=false
+          fi
+          if [ "$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq '.isDraft')" != "false" ]; then
+            echo "::error::$TAG is still a draft after publishing"
+            exit 1
           fi
           gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[] | "\(.name)\t\(.size)"'

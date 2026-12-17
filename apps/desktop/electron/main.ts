@@ -16387,7 +16387,7 @@ ipcMain.handle('hermes:updates:apply', async (_event, payload) =>
   }))
 )
 
-// ReQurv One's own update apply, driven from the stable/canary row in About: the renderer checked
+// ReQurv One's own update apply, driven from the stable release row in About: the renderer checked
 // the product's releases, this downloads the verified installer and swaps the app. Product-only.
 let productUpdateApplyInFlight = false
 

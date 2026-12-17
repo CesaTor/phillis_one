@@ -24,12 +24,12 @@ describe('product release channels', () => {
 
   it('keeps drafts, pre-releases and suffixed tags out and picks the newest stable by version', () => {
     const summary = pickProductReleases([
-      { tag_name: 'v2.2.0', prerelease: true, draft: false, published_at: '2026-12-16T00:00:00Z', html_url: 'c' },
-      { tag_name: 'v2.1.0', prerelease: true, draft: false, published_at: '2026-12-15T00:00:00Z', html_url: 'b' },
-      { tag_name: 'v2.0.21', prerelease: false, draft: false, published_at: '2026-12-17T00:00:00Z', html_url: 'a' },
-      { tag_name: 'v2.1.1', prerelease: false, draft: false, published_at: '2026-12-14T00:00:00Z', html_url: 'e' },
-      { tag_name: 'v2.4.0-rc.1', prerelease: false, draft: false, published_at: '2026-12-18T00:00:00Z', html_url: 'f' },
-      { tag_name: 'v2.3.0', prerelease: false, draft: true, published_at: '2026-12-16T00:00:00Z', html_url: 'd' }
+      { tag_name: 'v2.2.0', prerelease: true, draft: false, html_url: 'c' },
+      { tag_name: 'v2.1.0', prerelease: true, draft: false, html_url: 'b' },
+      { tag_name: 'v2.0.21', prerelease: false, draft: false, html_url: 'a' },
+      { tag_name: 'v2.1.1', prerelease: false, draft: false, html_url: 'e' },
+      { tag_name: 'v2.4.0-rc.1', prerelease: false, draft: false, html_url: 'f' },
+      { tag_name: 'v2.3.0', prerelease: false, draft: true, html_url: 'd' }
     ])
 
     expect(summary.stable?.tag).toBe('v2.1.1')
@@ -37,8 +37,8 @@ describe('product release channels', () => {
 
   it('offers an update only when the latest stable is newer', () => {
     const summary = pickProductReleases([
-      { tag_name: 'v2.1.0', prerelease: true, draft: false, published_at: '2026-12-15T00:00:00Z', html_url: 'c' },
-      { tag_name: 'v2.0.21', prerelease: false, draft: false, published_at: '2026-12-14T00:00:00Z', html_url: 'a' }
+      { tag_name: 'v2.1.0', prerelease: true, draft: false, html_url: 'c' },
+      { tag_name: 'v2.0.21', prerelease: false, draft: false, html_url: 'a' }
     ])
 
     expect(productUpdateAvailable('2.1.2', summary)).toBe(false)
