@@ -71,6 +71,7 @@ class ExistingService:
     backend: str
     start_argv: tuple[str, ...]
     running: bool = False
+    restart_argv: tuple[str, ...] | None = None
 
 
 def _run(argv: list[str] | tuple[str, ...], deadline: float, *, encoding: str | None = "utf-8",
@@ -163,7 +164,8 @@ def _systemd(home: Path, deadline: float) -> ExistingService | None:
                 raise RuntimeStartError(reason) from None
             raise RuntimeStartError("service_identity_unverified", detail=_unverified_detail(exc)) from None
         found.append(ExistingService("systemd", tuple([*command, "--no-ask-password", "start", unit]),
-                                     state != "inactive"))
+                                     state != "inactive",
+                                     tuple([*command, "--no-ask-password", "restart", unit])))
     if len(found) > 1:
         raise RuntimeStartError("service_scope_conflict", "conflict")
     return found[0] if found else None
@@ -221,7 +223,8 @@ def _launchd(home: Path, deadline: float) -> ExistingService | None:
         if result.returncode == 0:
             loaded.append(result.stdout)
             found.append(ExistingService("launchd", ("launchctl", "kickstart", f"{domain}/{label}"),
-                                         "state = running" in result.stdout))
+                                         "state = running" in result.stdout,
+                                         ("launchctl", "kickstart", "-k", f"{domain}/{label}")))
             continue
         # launchctl's native absent-service code; other errors retain uncertainty.
         if result.returncode != 113:
@@ -329,11 +332,15 @@ def discover_existing_gateway_service(home: Path, *, deadline: float) -> Existin
         raise RuntimeStartError("service_manager_unavailable") from exc
 
 
-def start_existing_gateway_service(service: ExistingService, *, deadline: float) -> None:
+def start_existing_gateway_service(service: ExistingService, *, deadline: float,
+                                   restart: bool = False) -> None:
     """Request start once; only live control readiness can establish success."""
-    if service.running:
+    if service.running and not (restart and service.restart_argv):
         return
+    argv = service.restart_argv if restart and service.restart_argv else service.start_argv
     if service.backend == "s6":
+        if restart:
+            return
         from hermes_cli.service_manager import S6ServiceManager
         try:
             S6ServiceManager().start(service.start_argv[0])
@@ -343,7 +350,7 @@ def start_existing_gateway_service(service: ExistingService, *, deadline: float)
             raise RuntimeStartError("service_start_failed") from exc
         return
     try:
-        result = _run(service.start_argv, deadline, encoding=None)
+        result = _run(list(argv), deadline, encoding=None)
     except subprocess.TimeoutExpired:
         raise TimeoutError from None
     except OSError as exc:

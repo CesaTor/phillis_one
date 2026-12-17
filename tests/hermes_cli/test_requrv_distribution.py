@@ -1,6 +1,7 @@
 """ReQurv's catalog, metrics and inference are independent of imported Hermes state."""
 
 import json
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -137,6 +138,21 @@ def test_model_assignment_refuses_other_providers_in_requrv(monkeypatch):
     with pytest.raises(HTTPException) as exc:
         asyncio.run(models_api.set_model_assignment(body))
     assert exc.value.status_code == 400
+
+
+def test_installers_and_release_workflow_track_product_branch_r1():
+    root = Path(__file__).resolve().parents[2]
+    install_sh = (root / "scripts/install.sh").read_text(encoding="utf-8")
+    install_ps1 = (root / "scripts/install.ps1").read_text(encoding="utf-8-sig")
+    workflow = (root / ".github/workflows/reagent-release.yml").read_text(encoding="utf-8")
+    renderer = (root / "apps/desktop/src/distribution/index.ts").read_text(encoding="utf-8")
+
+    assert 'BRANCH="${HERMES_INSTALL_BRANCH:-r1}"' in install_sh
+    assert '[string]$Branch = "r1"' in install_ps1
+    assert workflow.count("HERMES_INSTALL_BRANCH: r1") == 2
+    assert "is not on the product branch r1" in workflow
+    assert "commits/reagent" not in renderer
+    assert "github.com/${product.repository}/releases" in renderer
 
 
 def test_cli_update_is_refused_in_requrv(monkeypatch, capsys):

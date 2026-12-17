@@ -1,17 +1,17 @@
 ---
 name: requrv-upstream-sync
-description: "Porta modifiche upstream su reagent senza link a Hermes."
+description: "Porta modifiche upstream su r1 senza link a Hermes."
 ---
 
 # ReQurv upstream sync
 
 Procedura per prendere modifiche da `NousResearch/hermes-agent` (ramo `main`, specchio
-dell'upstream) nel fork `CesaTor/phillis_one` (ramo `reagent`, prodotto ReQurv One) senza far
+dell'upstream) nel fork `CesaTor/phillis_one` (ramo `r1`, prodotto ReQurv One) senza far
 rientrare link, fallback o aggiornamenti verso Hermes upstream.
 
 ## Quando usarla
 
-- Prima e dopo ogni merge/rebase di `main` in `reagent`.
+- Prima e dopo ogni merge/rebase di `main` in `r1`.
 - Quando si tocca un file upstream (renderer, Electron, `hermes_cli`, `agent`, `providers`,
   `scripts/install.*`, workflow) per una feature o un fix di prodotto.
 - Quando una release, un lookup o un link di prodotto potrebbe finire sul repository originario.
@@ -65,16 +65,16 @@ rientrare link, fallback o aggiornamenti verso Hermes upstream.
    git merge --ff-only upstream/main
    git push origin main
    ```
-   `main` è lo specchio di `NousResearch/hermes-agent`; `reagent` è il prodotto.
-2. **Porta le modifiche su `reagent`**:
+   `main` è lo specchio di `NousResearch/hermes-agent`; `r1` è il prodotto.
+2. **Porta le modifiche su `r1`**:
    ```bash
-   git switch reagent
+   git switch r1
    git merge main
    ```
    Risolvi i conflitti tenendo il lato prodotto gated; se un hunk upstream tocca codice
    prodotto, ri-applica la modifica dietro predicato invece di accettare il lato upstream.
 3. **Audit post-merge** (obbligatorio, anche con merge pulito):
-   - Classifica il delta: `git diff --name-status main..reagent` e `git diff --shortstat main..reagent`.
+   - Classifica il delta: `git diff --name-status main..r1` e `git diff --shortstat main..r1`.
    - Cerca link/fallback upstream nei percorsi prodotto:
      ```bash
      grep -rn "NousResearch\|nousresearch\|hermes-agent" \
@@ -82,9 +82,9 @@ rientrare link, fallback o aggiornamenti verso Hermes upstream.
        hermes_cli/auth_requrv.py hermes_cli/update_cmd_git.py
      ```
      Sono ammessi solo default di build upstream (identity null), tabelle `links`/`omitLinks` e
-     messaggi di test; nessun fallback in ramo `reagent`.
+     messaggi di test; nessun fallback in ramo `r1`.
    - Verifica che ogni file upstream modificato abbia il gate:
-     `git diff main..reagent -- <file>` e controlla `active_distribution()` / `@/distribution`.
+     `git diff main..r1 -- <file>` e controlla `active_distribution()` / `@/distribution`.
    - Confine del provider: `python3 scripts/boundary_lint.py --check`.
 4. **Test mirati**:
    ```bash
@@ -95,7 +95,7 @@ rientrare link, fallback o aggiornamenti verso Hermes upstream.
    Aggiungi test per qualunque nuovo hunk non gated o link upstream.
 5. **Build/release**: le release prodotto sono tag `vX.Y.Z` sul fork; il workflow
    `reagent-release.yml` pubblica solo se `signed=1`, l'updater in-app accetta solo `vX.Y.Z`
-   e non esiste canale canary.
+   e non esiste canale canary. Il guard accetta tag solo se il commit è antenato di `origin/r1`.
 
 ## Pitfalls
 

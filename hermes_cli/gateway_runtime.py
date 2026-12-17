@@ -20,6 +20,9 @@ if TYPE_CHECKING:
 # 32-core CI runner with dozens of sibling boots, where 30 s tipped every attaching client
 # of a parallel e2e shard into `starting: deadline`. A minute is still a verdict, not a hang.
 DEFAULT_ENSURE_TIMEOUT = 60.0
+# How long a running service may leave this home without a control endpoint before ensure
+# restarts the job once (a stale supervisor from an older app/home is never going to bind).
+_SERVICE_STALE_RESTART_SECONDS = 15.0
 
 
 @dataclass(frozen=True)
@@ -566,6 +569,8 @@ def _ensure_gateway_runtime(profile_home: str | Path, *, timeout: float | None, 
     # start the replacement this call owes the client.
     retiring = False
     replaced: set[Path] = set()
+    stalled_service: tuple[tuple[str, ...], float] | None = None
+    restarted_services: set[tuple[str, ...]] = set()
     delay = 0.025
     try:
         while True:
@@ -638,7 +643,23 @@ def _ensure_gateway_runtime(profile_home: str | Path, *, timeout: float | None, 
                     waiting.update(dict.fromkeys([home] if observed.state == "starting" else []))
                     continue
                 if service is not None:
-                    start_existing_gateway_service(service, deadline=deadline)
+                    # A service manager that reports the job running while this home's control
+                    # endpoint stays absent is stale (e.g. the old app's gateway survived an
+                    # upgrade with its home moved). Give a cold start time to bind, then restart
+                    # the job once instead of waiting out the whole deadline.
+                    if (service.running and service.restart_argv
+                            and service.start_argv not in restarted_services):
+                        now = time.monotonic()
+                        if stalled_service is None or stalled_service[0] != service.start_argv:
+                            stalled_service = (service.start_argv, now)
+                        if now - stalled_service[1] >= _SERVICE_STALE_RESTART_SECONDS:
+                            start_existing_gateway_service(service, deadline=deadline, restart=True)
+                            restarted_services.add(service.start_argv)
+                            stalled_service = None
+                        else:
+                            start_existing_gateway_service(service, deadline=deadline)
+                    else:
+                        start_existing_gateway_service(service, deadline=deadline)
                 else:
                     from hermes_cli.gateway_runtime_start import spawn_unmanaged_gateway, stdio_log_size
                     child_home, child_offset = target, stdio_log_size(target)

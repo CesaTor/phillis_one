@@ -1,42 +1,45 @@
 # Verifiche ReQurv One — edizione aziendale
 
-I test automatici sotto verificano i percorsi modificati, registrati nei commit da `b06c8b345a` a `3c9a7ba179`. Non certificano un installer né l’assenza di traffico Nous in un’app installata.
+Stato delle verifiche sul branch `r1` (prodotto) e sul mirror `main` (upstream). I test automatici
+non sostituiscono il collaudo degli installer su macchine pulite: per la 3.1.0 vedere la sezione
+«Release 3.1.0».
 
-| Esito | Verifica | Evidenza |
+## Gate automatici
+
+| Verifica | Comando | Esito atteso |
 |---|---|---|
-| Passa | Catalogo Hermes stock e snapshot ReQurv | I test Python coprono cache, feed, pin e rifiuto delle installazioni non approvate. Desktop non usa né RPC remoto né `fetch` per il lookup ReQurv. Il test IPC Electron accetta la sorgente al pin e rifiuta una sorgente o un ref fuori catalogo. |
-| Passa | Shared metrics con preferenze importate | Un profilo con `enabled: true` e `send: true` resta opt-in su Hermes stock, ma non raccoglie né invia shared metrics in ReQurv. La cattura di rete resta da fare. |
-| Passa | Hive e impostazioni | Il typecheck passa. I test coprono chiave rifiutata non salvata, assegnazione del modello, runtime importato non Hive, fallback backend che non usa credenziali Nous e redirect dei vecchi link Settings. Lettura, verifica, salvataggio e assegnazione rispettano il profilo attivo locale o remoto; cambiando connessione durante una verifica, il salvataggio rimane sul profilo di partenza. |
-| Passa | KB locale | Verifica e salvataggio della struttura, rifiuto di release o cartella non valide, accesso dal profilo principale locale, `plugins.disabled` rispettato a un caricamento nuovo senza cancellare `plugin-data/hermes-kb/connection.json`. |
-| Passa | Confine del provider | `python3 scripts/boundary_lint.py --check` passa senza nuove eccezioni. |
-| Passa | Contratti di identità e packaging | I test coprono home, icone, identità dell’installer ed exe. Non producono DMG/MSIX. |
-| Aperto | Lint Desktop completo | `pnpm -C apps/desktop lint` segnala 27 errori di ordine degli import in file non modificati da questo intervento. |
-| Aperto | Pilot su installer macOS e Windows | Richiede pacchetti, credenziale Hive di test e sorgenti approvate da IT. Eseguire i percorsi del [piano](REQURV-PLAN.md) con profilo nuovo e importato; osservare renderer, Electron, gateway e processi figli. |
+| Distribuzione e provider | `pytest -q tests/hermes_cli/test_requrv_distribution.py` | pass |
+| KB plugin | `pytest -q tests/plugins/test_hermes_kb.py` | pass |
+| Confine provider | `python3 scripts/boundary_lint.py --check` | exit 0 |
+| Gateway runtime (ensure/restart servizio stale) | `pytest -q tests/hermes_cli/test_gateway_runtime_service.py tests/hermes_cli/test_gateway_runtime_ensure.py` | pass |
+| Desktop distribution/onboarding/updater | `pnpm -C apps/desktop exec vitest run src/distribution src/store/onboarding.test.ts src/store/onboarding-key-gate.test.ts electron/product-update.test.ts electron/product-home.test.ts` | pass |
+| Formato diff | `git diff --check` | vuoto |
+| Branch dello stamp | `python3 -c "import json; d=json.load(open('apps/desktop/build/install-stamp.json')); print(d.get('branch'), d.get('tag'))"` dopo build | `r1`, tag della release |
 
-## Riprodurre i test mirati
+Per il run Python isolato usare un ambiente di test con `PYTHONPATH=$PWD` e
+`env -u HERMES_RUNTIME_DIR`.
 
-Da un checkout con `pnpm install --frozen-lockfile` e un ambiente Hermes di test isolato già attivato:
+## Release 3.1.0
 
-```bash
-# Python 3.14 via source ./activate: i test Git del catalogo preparano un runtime PM.
-scripts/run_tests.sh \
-  tests/hermes_cli/test_requrv_distribution.py tests/hermes_cli/test_plugin_catalog.py \
-  tests/plugins/test_hermes_kb.py tests/hermes_cli/test_plugins_cmd_catalog.py \
-  tests/hermes_cli/test_plugin_install_ref.py tests/hermes_cli/test_desktop_plugin_install.py \
-  tests/hermes_cli/test_shared_metrics_send_config.py tests/hermes_cli/test_resolve_provider_corrupt_config.py \
-  tests/providers/test_auth_registry_import_order.py --file-retries 0 -- --tb=short
+1. Tag `v3.1.0` su `r1`; workflow `ReQurv One release` lanciato con `--ref r1`,
+   `release_tag=v3.1.0`, `targets=all`, `macos_arch=arm64`, `allow_unsigned=false`.
+2. Pubblicare prima come **pre-release** (`prerelease=true`) finché il collaudo non è chiuso:
+   `latest` e l'updater stabile restano sulla versione precedente.
+3. Verificare che lo stamp dell'artefatto riporti `branch: r1`, `tag: v3.1.0`, `commit` uguale al
+   commit del tag e `signedDmg: true` per macOS.
+4. Collaudo macOS: installazione pulita + aggiornamento dalla 3.0.0/2.x, gateway pronto
+   (`gateway_state.json` `code_version=3.1.0`), provider Hive registrato, KB raggiungibile.
+5. Collaudo Windows: pulire con `scripts/requrv-one-clean.ps1 -Yes`, installare
+   `ReQurvOne-Setup-3.1.0.exe` in silenzio, verificare stamp `branch: r1`, bootstrap del backend da
+   `origin/r1` al commit del tag, gateway pronto, schermata chiave Hive su home vuota, seed modello e
+   dettatura dopo il ripristino della chiave.
+6. Solo a collaudo chiuso: `gh release edit v3.1.0 --prerelease=false`; verificare che
+   `releases/latest` diventi `v3.1.0` e che gli asset `ReQurvOne-3.1.0-mac-arm64.dmg`,
+   `ReQurvOne-Setup-3.1.0.exe` e i due `SHA256SUMS-*.txt` siano presenti.
 
-pnpm -C apps/desktop typecheck
-pnpm -C apps/desktop exec vitest run src/distribution \
-  src/app/settings/moved-tabs.test.ts src/app/settings/subpages.test.ts \
-  src/app/command-palette/settings-destinations.test.ts \
-  src/app/capabilities/catalog/catalog-data.test.ts src/app/capabilities/plugins/plugins-tab.test.tsx \
-  src/app/gateway/report-startup-latency.test.ts src/store/onboarding.test.ts \
-  src/lib/plugin-catalog.test.ts electron/fs-ipc.test.ts electron/fs-ipc-plugin-root.test.ts
-pnpm -C apps/desktop exec vitest run scripts/packaging-identity.reagent.test.mjs \
-  scripts/set-exe-identity.reagent.test.mjs electron/product-home.test.ts electron/app-icon.distribution.test.ts
-python3 scripts/boundary_lint.py --check
-git diff --check
-```
+## Limiti noti
 
-Ultima esecuzione su macOS: **163 test Python passati**, uno saltato perché Windows; **205 test Desktop passati** (189 funzionali, 16 di identità/packaging). Nessuna chat Hive dal vivo, installazione o cattura di rete eseguita.
+- La firma Windows (Authenticode) non è ancora attiva: il Setup richiede un passaggio SmartScreen.
+- La vista IT temporanea della KB rifiuta le decisioni ed è intenzionalmente in sola esecuzione.
+- Il collaudo con chiave Hive reale va fatto senza stampare la chiave; conservarla in un backup
+  `.env` fuori dalla home e mai incollarla nei log.

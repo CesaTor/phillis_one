@@ -1,7 +1,7 @@
 // product-home.ts — the Hermes home a desktop product owns.
 //
 // Upstream Hermes keeps its state in ~/.hermes (%LOCALAPPDATA%\hermes on
-// Windows). A distribution with its own `hermesHomeName` (ReAgent: ~/.reagent)
+// Windows). A distribution with its own `hermesHomeName` (ReQurv One: ~/.requrv_one)
 // must never share config, memories, profiles, sessions or the gateway with a
 // Hermes install on the same machine, so its default home, the runtime it
 // installs under that home, and every child it spawns stay inside it. An

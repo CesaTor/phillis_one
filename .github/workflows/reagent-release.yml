@@ -118,10 +118,9 @@ jobs:
             echo "::error::$tag points at a commit on main (an inherited upstream tag): not a product release"
             exit 1
           fi
-          git fetch origin reagent:refs/remotes/origin/reagent r1:refs/remotes/origin/r1 >/dev/null 2>&1 || true
-          if ! { git rev-parse --verify --quiet origin/reagent >/dev/null && git merge-base --is-ancestor "$sha" origin/reagent; } && \
-             ! { git rev-parse --verify --quiet origin/r1 >/dev/null && git merge-base --is-ancestor "$sha" origin/r1; }; then
-            echo "::error::$tag is not on the product branch reagent or r1"
+          git fetch origin r1:refs/remotes/origin/r1 >/dev/null 2>&1 || true
+          if ! { git rev-parse --verify --quiet origin/r1 >/dev/null && git merge-base --is-ancestor "$sha" origin/r1; }; then
+            echo "::error::$tag is not on the product branch r1"
             exit 1
           fi
           echo "version=$tag" >> "$GITHUB_OUTPUT"
@@ -175,7 +174,7 @@ jobs:
         timeout-minutes: 340
         env:
           TAG: ${{ needs.guard.outputs.version }}
-          HERMES_INSTALL_BRANCH: reagent
+          HERMES_INSTALL_BRANCH: r1
           REQURV_SIGNED: ${{ needs.guard.outputs.signed }}
           CSC_LINK: ${{ secrets.MACOS_CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.MACOS_CSC_KEY_PASSWORD }}
@@ -257,7 +256,7 @@ jobs:
       HERMES_DISTRIBUTION: reagent
       # The artifact must tell the first-launch bootstrap which branch to track: a release tag is
       # not a branch, and the installer refuses "commit … is not on branch v2.0.8".
-      HERMES_INSTALL_BRANCH: reagent
+      HERMES_INSTALL_BRANCH: r1
       # An unsigned MSIX cannot be installed; a plain installer can, after one SmartScreen prompt.
       REQURV_WINDOWS_INSTALLER: '1'
       SRC: C:\hsb

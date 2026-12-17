@@ -87,8 +87,8 @@ const REAGENT: DistributionIdentity = {
   mark: 'reagent/mark.png',
   logo: 'reagent/logo.png',
   links: {
-    // ReQurv One ships from its fork's branch, not tagged releases: its commits are its notes.
-    'https://github.com/NousResearch/hermes-agent/releases': `https://github.com/${product.repository}/commits/reagent`
+    // ReQurv One ships from its fork's own tagged releases.
+    'https://github.com/NousResearch/hermes-agent/releases': `https://github.com/${product.repository}/releases`
   },
   // ReQurv One runs on ReQurv Hive and nothing else: one provider, one key.
   onlyProviders: [product.provider.slug],

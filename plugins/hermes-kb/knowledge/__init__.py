@@ -7,7 +7,7 @@ from pathlib import Path
 def in_requrv_one() -> bool:
     # The Desktop build exports the same identity to its local gateway; a service restarted
     # outside the desktop carries it in the home marker written at startup.
-    if os.environ.get("HERMES_DISTRIBUTION") == "reagent":  # health: allow HX002 -- product identity
+    if os.environ.get("HERMES_DISTRIBUTION", "").strip().lower() == "reagent":  # health: allow HX002 -- product identity
         return True
     home = os.environ.get("HERMES_HOME", "").strip()
     if not home:

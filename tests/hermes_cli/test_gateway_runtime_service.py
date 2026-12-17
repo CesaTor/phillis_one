@@ -583,6 +583,47 @@ def test_windows_startup_folder_entry_still_restarts_a_stopped_owner(tmp_path, m
     assert all(argv[:2] == ["schtasks.exe", "/Query"] for argv in queries)  # nothing installed or run
 
 
+def test_stale_running_service_is_restarted_once(tmp_path, monkeypatch):
+    """A running service whose control endpoint never binds gets one restart, not a deadline wait."""
+    from hermes_cli import gateway_runtime as runtime, gateway_runtime_service as service
+    home = tmp_path / "profile"
+    home.mkdir(mode=0o700)
+    running = service.ExistingService(
+        "launchd",
+        ("launchctl", "kickstart", "gui/1/ai.hermes.gateway"),
+        True,
+        ("launchctl", "kickstart", "-k", "gui/1/ai.hermes.gateway"),
+    )
+    restarts = []
+    monkeypatch.setattr(runtime, "discover_gateway_endpoint", lambda *a, **k: runtime.GatewayDiscovery("absent"))
+    monkeypatch.setattr(service, "discover_existing_gateway_service", lambda *a, **k: running)
+    monkeypatch.setattr(service, "start_existing_gateway_service", lambda svc, *, deadline, restart=False:
+                        restarts.append(restart))
+    monkeypatch.setattr(runtime, "_SERVICE_STALE_RESTART_SECONDS", 0.0)
+    result = runtime.ensure_gateway_runtime(home, timeout=0.3)
+    assert result.state == "starting" and result.reason_code == "deadline"
+    assert restarts.count(True) == 1
+    assert restarts.count(False) <= 1
+
+
+def test_restarting_an_existing_service_uses_restart_argv(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from hermes_cli import gateway_runtime_service as service
+
+    calls = []
+    monkeypatch.setattr(service, "_run", lambda argv, *a, **k: calls.append(argv) or SimpleNamespace(returncode=0))
+    running = service.ExistingService(
+        "launchd",
+        ("launchctl", "kickstart", "gui/1/ai.hermes.gateway"),
+        True,
+        ("launchctl", "kickstart", "-k", "gui/1/ai.hermes.gateway"),
+    )
+    service.start_existing_gateway_service(running, deadline=time.monotonic() + 5)
+    assert calls == []
+    service.start_existing_gateway_service(running, deadline=time.monotonic() + 5, restart=True)
+    assert calls == [["launchctl", "kickstart", "-k", "gui/1/ai.hermes.gateway"]]
+
+
 @pytest.mark.platforms("windows")
 def test_task_discovery_reads_localized_schtasks_output(tmp_path, monkeypatch):
     """A localized host (zh-CN, console cp936) with Python in UTF-8 mode: schtasks and whoami write

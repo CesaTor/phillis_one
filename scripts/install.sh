@@ -21,11 +21,11 @@ set -u
 export UV_NO_CONFIG=1
 
 REPO_URL="${HERMES_REPO_URL:-https://github.com/CesaTor/phillis_one.git}"
-BRANCH="${HERMES_INSTALL_BRANCH:-reagent}"
+BRANCH="${HERMES_INSTALL_BRANCH:-r1}"
 INSTALL_COMMIT=""
 # The update channel to install: stable (the latest published release of the origin
 # repository) or main (every commit). Unset follows the branch (and, on a rerun, the channel
-# recorded for that checkout); a fresh run of this fork's reagent branch installs its tip.
+# recorded for that checkout); a fresh run of this fork's r1 branch installs its tip.
 CHANNEL="${HERMES_INSTALL_CHANNEL:-}"
 INSTALL_DIR="${HERMES_INSTALL_DIR:-}"
 HERMES_HOME="${HERMES_HOME:-$HOME/.requrv_one}"
