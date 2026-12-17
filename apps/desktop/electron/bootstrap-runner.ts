@@ -225,91 +225,116 @@ function cachedScriptPath(hermesHome, cacheKey) {
   return path.join(bootstrapCacheDir(hermesHome), `install-${cacheKey}.${process.platform === 'win32' ? 'ps1' : 'sh'}`)
 }
 
-function downloadInstallScript(ref, destPath) {
-  // Fetch from GitHub raw at the install ref: the packaged SHA for a fresh
-  // install, the branch for an existing checkout or a non-git fallback stamp
-  // (never the all-zero placeholder, which is not a real GitHub commit).
-  const scriptName = installScriptName()
-  const url = `https://raw.githubusercontent.com/${PRODUCT_IDENTITY.sourceRepository}/${ref}/scripts/${scriptName}`
+const SCRIPT_DOWNLOAD_ATTEMPTS = 4
+const RETRYABLE_SCRIPT_STATUSES = new Set([429, 500, 502, 503, 504])
 
+function installScriptUrls(ref: string, scriptName: string) {
+  const repo = PRODUCT_IDENTITY.sourceRepository
+
+  return [
+    `https://raw.githubusercontent.com/${repo}/${ref}/scripts/${scriptName}`,
+    `https://github.com/${repo}/raw/${ref}/scripts/${scriptName}`
+  ]
+}
+
+function fetchRemoteFile(url: string, destPath: string, scriptName: string, redirects = 0): Promise<string> {
   return new Promise((resolve, reject) => {
-    fs.mkdirSync(path.dirname(destPath), { recursive: true })
     const tmpPath = destPath + '.tmp'
-    const out = fs.createWriteStream(tmpPath)
+    const fail = (err: any) => {
+      try {
+        fs.unlinkSync(tmpPath)
+      } catch {
+        void 0
+      }
+
+      reject(err)
+    }
+
+    fs.mkdirSync(path.dirname(destPath), { recursive: true })
     https
       .get(url, res => {
-        if ((res.statusCode === 301 || res.statusCode === 302) && res.headers.location) {
-          // GitHub raw shouldn't redirect for a SHA URL, but follow once
-          // defensively.
-          const redirectUrl = res.headers.location
-          out.close()
-          fs.unlinkSync(tmpPath)
-          https
-            .get(redirectUrl, res2 => {
-              if (res2.statusCode !== 200) {
-                reject(
-                  new Error(
-                    `Failed to download ${scriptName}: HTTP ${res2.statusCode} from redirect ${redirectUrl}`
-                  )
-                )
-
-                return
-              }
-
-              const out2 = fs.createWriteStream(tmpPath)
-              res2.pipe(out2)
-              out2.on('finish', () => {
-                out2.close()
-                fs.renameSync(tmpPath, destPath)
-                resolve(destPath)
-              })
-              out2.on('error', reject)
-            })
-            .on('error', reject)
+        if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && redirects < 3) {
+          res.resume()
+          const next = new URL(res.headers.location, url).toString()
+          fetchRemoteFile(next, destPath, scriptName, redirects + 1).then(resolve, reject)
 
           return
         }
 
         if (res.statusCode !== 200) {
-          out.close()
-
-          try {
-            fs.unlinkSync(tmpPath)
-          } catch {
-            void 0
-          }
-
-          reject(new Error(`Failed to download ${scriptName}: HTTP ${res.statusCode} from ${url}`))
+          res.resume()
+          const error: any = new Error(
+            `Failed to download ${scriptName}: HTTP ${res.statusCode} from ${url}`
+          )
+          error.statusCode = res.statusCode
+          reject(error)
 
           return
         }
 
-        res.pipe(out)
+        const out = fs.createWriteStream(tmpPath)
+        out.on('error', fail)
         out.on('finish', () => {
-          out.close()
-          fs.renameSync(tmpPath, destPath)
-          resolve(destPath)
-        })
-        out.on('error', err => {
-          try {
-            fs.unlinkSync(tmpPath)
-          } catch {
-            void 0
-          }
+          out.close((err?: Error | null) => {
+            if (err) {
+              fail(err)
 
-          reject(err)
-        })
-      })
-      .on('error', err => {
-        try {
-          fs.unlinkSync(tmpPath)
-        } catch {
-          void 0
-        }
+              return
+            }
 
-        reject(err)
+            try {
+              fs.renameSync(tmpPath, destPath)
+              resolve(destPath)
+            } catch (renameError) {
+              fail(renameError)
+            }
+          })
+        })
+        res.on('error', fail)
+        res.pipe(out)
       })
+      .on('error', reject)
   })
+}
+
+async function downloadInstallScript(
+  ref: string,
+  destPath: string,
+  {
+    attempts = SCRIPT_DOWNLOAD_ATTEMPTS,
+    fetchFile = fetchRemoteFile,
+    sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
+  }: { attempts?: number; fetchFile?: typeof fetchRemoteFile; sleep?: (ms: number) => Promise<void> } = {}
+) {
+  // Fetch from GitHub raw at the install ref: the packaged SHA for a fresh
+  // install, the branch for an existing checkout or a non-git fallback stamp
+  // (never the all-zero placeholder, which is not a real GitHub commit).
+  // raw.githubusercontent.com rate-limits (HTTP 429) after a handful of
+  // requests from one IP, so retry with backoff and alternate through
+  // github.com's /raw redirect before failing the first-run bootstrap.
+  const scriptName = installScriptName()
+  const urls = installScriptUrls(ref, scriptName)
+  let lastError: any
+
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      await fetchFile(urls[attempt % urls.length], destPath, scriptName)
+
+      return destPath
+    } catch (err: any) {
+      lastError = err
+      const status = err?.statusCode
+      const retryable = typeof status !== 'number' || RETRYABLE_SCRIPT_STATUSES.has(status)
+
+      if (!retryable || attempt === attempts - 1) {
+        break
+      }
+
+      await sleep(1000 * 2 ** attempt)
+    }
+  }
+
+  throw lastError instanceof Error ? lastError : new Error(String(lastError))
 }
 
 async function resolveInstallScript({
@@ -1038,6 +1063,7 @@ export {
   buildPosixPinArgs,
   cachedScriptPath,
   cleanInstallerLogLine,
+  downloadInstallScript,
   hasExistingGitCheckout,
   installRefForStamp,
   isPinnedCommit,

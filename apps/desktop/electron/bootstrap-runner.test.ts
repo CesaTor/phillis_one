@@ -10,6 +10,7 @@ import {
   buildPosixPinArgs,
   cachedScriptPath,
   cleanInstallerLogLine,
+  downloadInstallScript,
   hasExistingGitCheckout,
   installRefForStamp,
   isPinnedCommit,
@@ -47,6 +48,49 @@ test('runBootstrap bails immediately when the signal is already aborted', async 
     events.some(ev => ev.type === 'failed' && /cancelled/i.test(ev.error ?? '')),
     'should emit a cancelled failure event'
   )
+})
+
+test('downloadInstallScript retries a 429 through the github.com raw fallback', async () => {
+  const calls: string[] = []
+  const dest = '/tmp/rq-install.sh'
+
+  const result = await downloadInstallScript('a'.repeat(40), dest, {
+    fetchFile: async (url: string) => {
+      calls.push(url)
+
+      if (calls.length === 1) {
+        const error: any = new Error('HTTP 429')
+        error.statusCode = 429
+        throw error
+      }
+
+      return dest
+    },
+    sleep: async () => {}
+  })
+
+  assert.equal(result, dest)
+  assert.equal(calls.length, 2)
+  assert.match(calls[0], /raw\.githubusercontent\.com/)
+  assert.match(calls[1], /github\.com\/.*\/raw/)
+})
+
+test('downloadInstallScript does not retry a 404', async () => {
+  let calls = 0
+
+  await assert.rejects(
+    downloadInstallScript('a'.repeat(40), '/tmp/rq-install.sh', {
+      fetchFile: async () => {
+        calls += 1
+        const error: any = new Error('HTTP 404')
+        error.statusCode = 404
+        throw error
+      },
+      sleep: async () => {}
+    }),
+    /HTTP 404/
+  )
+  assert.equal(calls, 1)
 })
 
 test('existing checkout detection requires git metadata', () => {
