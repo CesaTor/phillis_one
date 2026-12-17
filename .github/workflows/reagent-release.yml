@@ -383,8 +383,10 @@ jobs:
         run: |
           set -euo pipefail
           ls -l dist
+          created=0
           if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-            gh release create "$TAG" --repo "$REPO" --title "ReQurv One ${TAG#v}" --generate-notes
+            gh release create "$TAG" --repo "$REPO" --draft --title "ReQurv One ${TAG#v}" --generate-notes
+            created=1
           fi
           # Only the packages this run actually built: a Windows-only release has no DMGs, and an
           # unmatched glob would abort the whole upload.
@@ -393,4 +395,7 @@ jobs:
           ((${#assets[@]})) || { echo '::error::nothing to upload'; exit 1; }
           printf 'uploading: %s\n' "${assets[@]}"
           gh release upload "$TAG" --repo "$REPO" --clobber "${assets[@]}"
+          if (( created )); then
+            gh release edit "$TAG" --repo "$REPO" --draft=false --latest
+          fi
           gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[] | "\(.name)\t\(.size)"'

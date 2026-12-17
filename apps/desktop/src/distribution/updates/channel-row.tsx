@@ -10,6 +10,7 @@ import {
   clearProductReleaseCache,
   fetchProductReleases,
   latestProductRelease,
+  parseProductVersion,
   type ProductReleaseSummary,
   productUpdateAvailable
 } from './releases'
@@ -65,18 +66,19 @@ export function ProductReleaseChannelRow() {
   const currentVersion = version?.appVersion || version?.baseVersion || null
   const latest = latestProductRelease(state.summary)
   const updateAvailable = productUpdateAvailable(currentVersion, state.summary)
+  const knownVersion = parseProductVersion(currentVersion) !== null
 
   const checkStatus = state.checking
     ? 'Controllo aggiornamenti…'
     : state.error
       ? `Controllo non riuscito: ${state.error}`
-      : !state.summary?.stable
-        ? 'Nessuna release pubblicata su questo repository.'
-        : updateAvailable && latest
-          ? `Aggiornamento disponibile: ${latest.tag}.`
-          : latest
-            ? `Aggiornato: la release più recente è ${latest.tag}.`
-            : 'Nessuna release pubblicata.'
+      : !latest
+        ? 'Nessuna release stabile pubblicata su questo repository.'
+        : !knownVersion
+          ? 'Versione installata non disponibile.'
+          : updateAvailable
+            ? `Aggiornamento disponibile: ${latest.tag}.`
+            : `Aggiornato: la release più recente è ${latest.tag}.`
 
   // An apply in flight (or its failure) owns the status line; the check verdict stays underneath it.
   const status = applyState.error
@@ -156,7 +158,7 @@ export function ProductReleaseChannelRow() {
           {status}
         </p>
       }
-      description="ReQurv One si aggiorna dalla release stable pubblicata su questo repository."
+      description="ReQurv One si aggiorna dalla release stabile pubblicata su questo repository."
       title="Aggiornamenti ReQurv One"
     />
   )

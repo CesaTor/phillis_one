@@ -3,7 +3,6 @@ import { releaseRepository } from '@/distribution'
 export interface ProductRelease {
   tag: string
   version: string
-  publishedAt: string | null
   url: string
 }
 
@@ -58,7 +57,8 @@ function toRelease(row: GitHubRelease): ProductRelease | null {
     row.draft === true ||
     row.prerelease === true ||
     typeof row.tag_name !== 'string' ||
-    typeof row.html_url !== 'string'
+    typeof row.html_url !== 'string' ||
+    !/^v?\d+\.\d+\.\d+$/.test(row.tag_name.trim())
   ) {
     return null
   }
@@ -72,7 +72,6 @@ function toRelease(row: GitHubRelease): ProductRelease | null {
   return {
     tag: row.tag_name,
     version,
-    publishedAt: typeof row.published_at === 'string' ? row.published_at : null,
     url: row.html_url
   }
 }

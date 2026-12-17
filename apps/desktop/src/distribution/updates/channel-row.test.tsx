@@ -21,9 +21,8 @@ import { $desktopVersion } from '@/store/updates'
 import { ProductReleaseChannelRow } from './channel-row'
 import { clearProductReleaseCache } from './releases'
 
-const KEY = 'hermes.desktop.requrvReleaseChannel.v1'
 const STABLE_URL = 'https://github.com/CesaTor/phillis_one/releases/tag/v2.0.21'
-const CANARY_URL = 'https://github.com/CesaTor/phillis_one/releases/tag/v2.1.0'
+const PRERELEASE_URL = 'https://github.com/CesaTor/phillis_one/releases/tag/v2.1.0'
 const NEXT_STABLE_URL = 'https://github.com/CesaTor/phillis_one/releases/tag/v2.1.1'
 
 const releases = [
@@ -32,7 +31,7 @@ const releases = [
     prerelease: true,
     draft: false,
     published_at: '2026-12-15T09:15:35Z',
-    html_url: CANARY_URL
+    html_url: PRERELEASE_URL
   },
   {
     tag_name: 'v2.0.21',
@@ -78,12 +77,11 @@ describe('ProductReleaseChannelRow', () => {
 
   beforeEach(() => {
     clearProductReleaseCache()
-    window.localStorage.removeItem(KEY)
     ;($desktopVersion as unknown as { set: (value: unknown) => void }).set({ appVersion: '2.1.2' })
     openExternalLink.mockClear()
   })
 
-  it('defaults to stable and does not call an older public release an update', async () => {
+  it('shows the latest stable release and does not call an older one an update', async () => {
     const fetchMock = mockFetch(releases)
     render(<ProductReleaseChannelRow />)
 
@@ -92,17 +90,31 @@ describe('ProductReleaseChannelRow', () => {
     expect(screen.queryByRole('button', { name: 'Apri release' })).toBeNull()
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock.mock.calls[0][0]).toBe('https://api.github.com/repos/CesaTor/phillis_one/releases?per_page=50')
-    expect(window.localStorage.getItem(KEY)).toBeNull()
   })
 
-  it('offers no canary choice and ignores pre-releases', async () => {
+  it('ignores pre-releases', async () => {
     mockFetch(releases)
     ;($desktopVersion as unknown as { set: (value: unknown) => void }).set({ appVersion: '2.0.21' })
     render(<ProductReleaseChannelRow />)
 
     await screen.findByText(/la release più recente è v2\.0\.21/)
-    expect(screen.queryByRole('button', { name: 'Canary' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Aggiorna' })).toBeNull()
+  })
+
+  it('does not claim the install is current when its version is unknown', async () => {
+    mockFetch(releases)
+    ;($desktopVersion as unknown as { set: (value: unknown) => void }).set({})
+    render(<ProductReleaseChannelRow />)
+
+    expect(await screen.findByText('Versione installata non disponibile.')).toBeTruthy()
+    expect(screen.queryByText(/Aggiornato:/)).toBeNull()
+  })
+
+  it('reports when no stable release is published', async () => {
+    mockFetch(releases.filter(row => row.prerelease))
+    render(<ProductReleaseChannelRow />)
+
+    expect(await screen.findByText('Nessuna release stabile pubblicata su questo repository.')).toBeTruthy()
   })
 
   it('shows a failed check without claiming the install is current', async () => {

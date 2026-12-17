@@ -1,6 +1,6 @@
 // product-update.ts — ReQurv One's in-app updater.
 //
-// The renderer's About ▸ Aggiornamenti row checks the product's own GitHub releases (stable/canary)
+// The renderer's About ▸ Aggiornamenti row checks the product's own stable GitHub releases
 // and, when a newer one exists, asks this module to apply it: the user who installed the app once
 // never downloads an installer by hand again. This is an artifact swap, not a git update:
 //

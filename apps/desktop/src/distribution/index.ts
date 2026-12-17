@@ -39,7 +39,7 @@ interface DistributionIdentity {
    *  A product has one channel — its own tagged releases — and no upstream commit to link to. */
   updateChannelChoice?: boolean
   /** Product release channels exposed by ReQurv's own update checker; upstream has no such seam. */
-  productReleaseChannels?: ReadonlyArray<'stable' | 'canary'>
+  productReleaseChannels?: ReadonlyArray<'stable'>
   /** `owner/name` whose releases and commits this build follows (upstream: the official repo). */
   releaseRepository?: string
   /** Whether people may personalise the look (accent, backgrounds, spacing) and see the first-run
@@ -251,7 +251,7 @@ export function updateChannelChoiceAllowed(): boolean {
 }
 
 /** The product's own release channels, or null where no product checker exists. */
-export function productReleaseChannels(): ReadonlyArray<'stable' | 'canary'> | null {
+export function productReleaseChannels(): ReadonlyArray<'stable'> | null {
   return identity()?.productReleaseChannels ?? null
 }
 

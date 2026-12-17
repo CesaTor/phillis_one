@@ -22,12 +22,13 @@ describe('product release channels', () => {
     expect(compareProductVersions('unknown', '2.1.0')).toBe(0)
   })
 
-  it('keeps drafts and pre-releases out and picks the newest stable by version', () => {
+  it('keeps drafts, pre-releases and suffixed tags out and picks the newest stable by version', () => {
     const summary = pickProductReleases([
       { tag_name: 'v2.2.0', prerelease: true, draft: false, published_at: '2026-12-16T00:00:00Z', html_url: 'c' },
       { tag_name: 'v2.1.0', prerelease: true, draft: false, published_at: '2026-12-15T00:00:00Z', html_url: 'b' },
       { tag_name: 'v2.0.21', prerelease: false, draft: false, published_at: '2026-12-17T00:00:00Z', html_url: 'a' },
       { tag_name: 'v2.1.1', prerelease: false, draft: false, published_at: '2026-12-14T00:00:00Z', html_url: 'e' },
+      { tag_name: 'v2.4.0-rc.1', prerelease: false, draft: false, published_at: '2026-12-18T00:00:00Z', html_url: 'f' },
       { tag_name: 'v2.3.0', prerelease: false, draft: true, published_at: '2026-12-16T00:00:00Z', html_url: 'd' }
     ])
 
