@@ -1,13 +1,12 @@
 // Which product this renderer is. `hermes` is upstream Hermes Desktop. `reagent`
 // is ReQurv's distribution: the same app wearing ReQurv's name, logo, palette and
-// its own home (~/.reagent), picked at build time (`HERMES_DISTRIBUTION=reagent`),
+// its own home (~/.requrv_one), picked at build time (`HERMES_DISTRIBUTION=reagent`),
 // never at runtime: a distribution is a product, not a preference.
 //
-// This module holds the IDENTITY half of the distribution: product names, brand
-// assets, theme, the default bot's handle. The surface gating that curated the
-// older fork (which panes, settings rows and onboarding steps ReAgent shows) is
-// deliberately NOT here yet: it is ported separately, on top of this file, so a
-// sync with upstream cannot silently resurface (or hide) an unreviewed feature.
+// The product facts shared with the backend live in `requrv/product.json`; this
+// table owns only the renderer policy (surfaces, links, assets, hidden settings).
+
+import product from '../../../../requrv/product.json'
 
 export type DistributionId = 'hermes' | 'reagent'
 
@@ -26,8 +25,6 @@ interface DistributionIdentity {
   logo: null | string
   /** Upstream URLs this distribution answers itself (release notes, docs). */
   links: Readonly<Record<string, string>>
-  /** Provider slugs this product does not offer (upstream's own service). */
-  hiddenProviders: ReadonlySet<string>
   /** The ONLY providers this product ships, in order; null offers upstream's whole catalog. */
   onlyProviders: null | ReadonlyArray<string>
   /** Provider slug → the env var its key is pasted into. */
@@ -84,30 +81,29 @@ const REAGENT: DistributionIdentity = {
     'nous-girl-dark.png': 'reagent/mark.png',
     'apple-touch-icon.png': 'reagent/apple-touch-icon.png'
   },
-  defaultBotHandle: 'r1',
-  defaultBotName: 'R1',
+  defaultBotHandle: product.defaultBotHandle,
+  defaultBotName: product.defaultBotName,
   defaultTheme: 'requrv',
   mark: 'reagent/mark.png',
   logo: 'reagent/logo.png',
   links: {
     // ReQurv One ships from its fork's branch, not tagged releases: its commits are its notes.
-    'https://github.com/NousResearch/hermes-agent/releases': 'https://github.com/CesaTor/phillis_one/commits/reagent'
+    'https://github.com/NousResearch/hermes-agent/releases': `https://github.com/${product.repository}/commits/reagent`
   },
   // ReQurv One runs on ReQurv Hive and nothing else: one provider, one key.
-  hiddenProviders: new Set(['nous']),
-  onlyProviders: ['requrv-hive'],
-  providerEnvKeys: { 'requrv-hive': 'REQURV_HIVE_API_KEY' },
+  onlyProviders: [product.provider.slug],
+  providerEnvKeys: { [product.provider.slug]: product.provider.apiKeyEnv },
   // The model a fresh install starts on, once the provider's key exists.
-  defaultModel: 'requrv-small-3.8',
+  defaultModel: product.provider.defaultModel,
   // Dictation runs on Hive's transcription model with the same key as the chat provider: one
   // secret, one place it comes from. Absent upstream (its own provider ladder applies).
   speech: {
     stt: {
-      apiKeyEnv: 'REQURV_HIVE_API_KEY',
-      baseUrl: 'https://hive.requrv.ai/api/v1',
-      model: 'requrv-transcription',
-      prompt: 'ReQurv, ReQurv One, ReQurv Hive, ReQurv Cloud, Hiver, Hive, R1, LLM, GPU, token',
-      provider: 'openai'
+      apiKeyEnv: product.dictation.apiKeyEnv,
+      baseUrl: product.dictation.baseUrl,
+      model: product.dictation.model,
+      prompt: product.dictation.prompt,
+      provider: product.dictation.provider
     }
   },
   // No portal-brokered connectors (they sign the user in on Nous' servers), no telemetry, and no
@@ -131,7 +127,7 @@ const REAGENT: DistributionIdentity = {
   updateFeed: false,
   updateChannelChoice: false,
   productReleaseChannels: ['stable'],
-  releaseRepository: 'CesaTor/phillis_one',
+  releaseRepository: product.repository,
   // Nothing in this product points at Nous: no portal, no terms of theirs, no installer page, no
   // issue tracker, no docs. The surfaces that offered them hide the affordance instead.
   omitLinks: new Set([
@@ -199,7 +195,7 @@ export function providerAllowed(slug: string): boolean {
     return true
   }
 
-  return id.onlyProviders ? id.onlyProviders.includes(slug) : !id.hiddenProviders.has(slug)
+  return id.onlyProviders ? id.onlyProviders.includes(slug) : true
 }
 
 /** The providers this product offers, in order; null means upstream's catalog. */
@@ -209,13 +205,13 @@ export function onlyProviders(): null | ReadonlyArray<string> {
 
 /** The provider/model pair the product starts on, or ``null`` upstream. */
 export function defaultModelChoice(): null | { model: string; provider: string } {
-  const product = identity()
+  const current = identity()
 
-  if (!product?.defaultModel || !product.onlyProviders?.length) {
+  if (!current?.defaultModel || !current.onlyProviders?.length) {
     return null
   }
 
-  return { model: product.defaultModel, provider: product.onlyProviders[0] }
+  return { model: current.defaultModel, provider: current.onlyProviders[0] }
 }
 
 /** The product's dictation backend, or ``null`` where upstream's own ladder applies. */
@@ -327,7 +323,7 @@ export function settingsLabel(id: string, fallback: string): string {
 /** Whether a Settings section exists in this product (upstream's account/plans are not ours). */
 export function settingsViewAllowed(view: string): boolean {
   if (view === 'knowledge-base') {
-    return distribution() === 'reagent'
+    return identity() !== null
   }
 
   if (view === 'config:appearance' && !personalizationAllowed()) {

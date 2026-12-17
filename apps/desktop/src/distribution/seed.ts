@@ -84,18 +84,20 @@ async function seedDictation(attempt = 0): Promise<void> {
   const record = config as Record<string, unknown>
   const current = (record.stt ?? {}) as Record<string, unknown>
   const openai = ((current.openai ?? {}) as Record<string, unknown>)
+  const local = ((current.local ?? {}) as Record<string, unknown>)
   const provider = typeof current.provider === 'string' ? current.provider : ''
   const model = typeof openai.model === 'string' ? openai.model : ''
-  const plainModel = typeof current.model === 'string' ? current.model : ''
+  const localModel = typeof local.model === 'string' ? local.model : ''
 
   // The config API answers with the STOCK defaults filled in, not with what the file says: a fresh
   // install reports provider unset (or 'local'), local.model 'base' and openai.model 'whisper-1'.
-  // Anything else is a choice someone made — the product's own model already written, or a provider
-  // picked by hand — and is left alone.
+  // Anything else is a choice someone made — the product's own model already written, a local model
+  // picked by hand, or dictation explicitly disabled — and is left alone.
   const stock =
+    current.enabled !== false &&
     (provider === '' || provider === 'local') &&
     (model === '' || model === 'whisper-1') &&
-    plainModel === '' &&
+    (localModel === '' || localModel === 'base') &&
     !openai.base_url
 
   if (!stock) {
@@ -126,7 +128,7 @@ async function seedDefaultModel(): Promise<void> {
     const { keySaved, model } = await readHive(LAUNCH_HOME_SCOPE)
 
     if (keySaved && !model) {
-      await ensureDefaultHiveModel(LAUNCH_HOME_SCOPE)
+      await ensureDefaultHiveModel(LAUNCH_HOME_SCOPE, { refresh: true })
     }
     // Without a key there is nothing to seed: the backend refuses a model assignment for a
     // provider with no credential ("ReQurv Hive is not connected", HTTP 400), and the product does

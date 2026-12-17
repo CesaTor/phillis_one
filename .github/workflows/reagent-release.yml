@@ -16,7 +16,6 @@ name: ReQurv One release
 #   macOS  ReQurv One-<version>-mac-<arch>.dmg   Developer ID + hardened runtime + notarization
 #          + stapling (electron-builder signs, scripts/notarize.mjs + notarize-dmg.mjs notarize)
 #   Windows  ReQurv One Setup .exe + portable .exe  unsigned NSIS (one SmartScreen prompt), or
-#            Azure Trusted Signing when the AZURE_SIGN_* secrets are present
 #
 # Secrets (Settings > Secrets and variables > Actions):
 #   macOS  MACOS_CSC_LINK              base64 of the Developer ID Application .p12
@@ -24,10 +23,6 @@ name: ReQurv One release
 #          APPLE_API_KEY               content of the App Store Connect .p8 key
 #          APPLE_API_KEY_ID            its Key ID
 #          APPLE_API_ISSUER            the issuer UUID
-#   Windows AZURE_SIGN_ENDPOINT        https://<region>.codesigning.azure.net
-#           AZURE_SIGN_ACCOUNT         Trusted Signing account name
-#           AZURE_SIGN_PROFILE         certificate profile name
-#           AZURE_TENANT_ID / AZURE_CLIENT_ID / AZURE_CLIENT_SECRET
 #                                      the service principal allowed to sign with that profile
 #
 # Trigger: dispatch, on an existing tag. A tag push used to start a second, redundant run with
@@ -116,6 +111,11 @@ jobs:
           # Upstream tags are ancestors of main. Ours are only on this branch.
           if git rev-parse --verify --quiet origin/main >/dev/null && git merge-base --is-ancestor "$sha" origin/main; then
             echo "::error::$tag points at a commit on main (an inherited upstream tag): not a product release"
+            exit 1
+          fi
+          git fetch origin reagent:refs/remotes/origin/reagent >/dev/null 2>&1 || true
+          if ! git merge-base --is-ancestor "$sha" origin/reagent; then
+            echo "::error::$tag is not on the product branch reagent"
             exit 1
           fi
           echo "version=$tag" >> "$GITHUB_OUTPUT"
@@ -285,33 +285,19 @@ jobs:
           Invoke-Git -c advice.detachedHead=false checkout --detach "refs/tags/$($env:TAG)"
           Write-Host "building $(& git rev-parse HEAD)"
 
-      - name: Build and sign
+      - name: Build
         shell: pwsh
         timeout-minutes: 340
         working-directory: C:\hsb
         env:
           TAG: ${{ needs.guard.outputs.version }}
-          REQURV_SIGNED: ${{ needs.guard.outputs.signed }}
-          AZURE_SIGN_ENDPOINT: ${{ secrets.AZURE_SIGN_ENDPOINT }}
-          AZURE_SIGN_ACCOUNT: ${{ secrets.AZURE_SIGN_ACCOUNT }}
-          AZURE_SIGN_PROFILE: ${{ secrets.AZURE_SIGN_PROFILE }}
-          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
-          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          REQURV_SIGNED: '0'
         run: |
           $ErrorActionPreference = 'Continue'
           New-Item -ItemType Directory -Force -Path $env:LOG_DIR | Out-Null
-          # Same rule as macOS: without signing credentials the build is unsigned, and an unsigned
-          # NSIS installer is installable after one SmartScreen prompt. Signing switches on by
-          # itself when the AZURE_SIGN_* secrets exist.
-          if (-not $env:AZURE_SIGN_ENDPOINT) {
-            Write-Host 'no signing credentials: building unsigned (SmartScreen: More info > Run anyway)'
-            $env:REQURV_SIGNED = '0'
-            'SIGNED=0' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          } else {
-            $env:REQURV_SIGNED = '1'
-            'SIGNED=1' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          }
+          # Windows ships the custom NSIS installer unsigned: it is installable after one
+          # SmartScreen prompt. Signing the Setup .exe is a separate, not-yet-wired step.
+          Write-Host 'building unsigned (SmartScreen: More info > Run anyway)'
           $global:LASTEXITCODE = 0
           & .\scripts\build-bundle.ps1 -Tag $env:TAG -Variant light *>&1 | Tee-Object -FilePath (Join-Path $env:LOG_DIR 'build.log')
           exit $LASTEXITCODE
@@ -335,23 +321,6 @@ jobs:
           $out = Join-Path $env:SRC ("apps\desktop\release\ReQurvOne-Setup-{0}.exe" -f $version)
           python scripts/build_windows_installer.py --app-dir $unpacked --version $version --out-file $out
           exit $LASTEXITCODE
-
-      - name: Verify the Authenticode signature
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $release = Join-Path $env:SRC 'apps\desktop\release'
-          $packages = Get-ChildItem -LiteralPath $release -Filter *.exe -File
-          if (-not $packages) { throw 'No Windows installer produced' }
-          if ($env:SIGNED -ne '1') {
-            Write-Host 'unsigned build: Windows will show SmartScreen > More info > Run anyway'
-            exit 0
-          }
-          foreach ($file in $packages) {
-            $sig = Get-AuthenticodeSignature -LiteralPath $file.FullName
-            Write-Host ("{0}: {1} — {2}" -f $file.Name, $sig.Status, $sig.SignerCertificate.Subject)
-            if ($sig.Status -ne 'Valid') { throw "$($file.Name) is not validly signed" }
-          }
 
       - name: Write SHA256 sums
         shell: pwsh
@@ -392,7 +361,8 @@ jobs:
     if: >-
       ${{ always() && needs.guard.result == 'success' &&
           (needs.macos.result == 'success' || needs.macos.result == 'skipped') &&
-          (needs.windows.result == 'success' || needs.windows.result == 'skipped') }}
+          (needs.windows.result == 'success' || needs.windows.result == 'skipped') &&
+          needs.guard.outputs.signed == '1' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

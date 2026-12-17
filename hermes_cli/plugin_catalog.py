@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+import functools
 import json
 import logging
 import re
@@ -327,11 +328,22 @@ def _removed_from_list(raw_list: Any) -> list[RemovedEntry]:
 # ── In-tree catalog ──────────────────────────────────────────────────────────
 
 def _product_snapshot() -> dict[str, Any]:
+    """The approved snapshot, memoized on (path, mtime, size) instead of re-read per lookup."""
     path = Path(project_root_str()) / "requrv" / "plugin-catalog.json"
     try:
-        data = json.loads(path.read_text(encoding="utf-8-sig"))
-    except (OSError, ValueError):
+        info = path.stat()
+    except OSError:
         logger.warning("ReQurv: approved catalog snapshot unavailable: %s", path)
+        return {}
+    return _product_snapshot_at(str(path), info.st_mtime_ns, info.st_size)
+
+
+@functools.lru_cache(maxsize=4)
+def _product_snapshot_at(path_str: str, _mtime_ns: int, _size: int) -> dict[str, Any]:
+    try:
+        data = json.loads(Path(path_str).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        logger.warning("ReQurv: approved catalog snapshot unreadable: %s", path_str)
         return {}
     return data if isinstance(data, dict) else {}
 
@@ -360,7 +372,12 @@ def load_catalog(catalog_dir: Optional[Path] = None) -> list[PluginCatalogEntry]
 def load_removed_list(catalog_dir: Optional[Path] = None) -> list[RemovedEntry]:
     """Read the selected catalog's removal list; missing/malformed → empty."""
     if catalog_dir is None and active_distribution():
-        return _removed_from_list(_product_snapshot().get("removed"))
+        product = _removed_from_list(_product_snapshot().get("removed"))
+        stock_path = get_catalog_dir() / "removed.yaml"
+        stock_data = _read_yaml(stock_path) if stock_path.is_file() else None
+        stock = _removed_from_list(stock_data.get("removed")) if isinstance(stock_data, dict) else []
+        seen = {entry.name for entry in product}
+        return product + [entry for entry in stock if entry.name not in seen]
     path = (catalog_dir or get_catalog_dir()) / "removed.yaml"
     data = _read_yaml(path) if path.is_file() else None
     return _removed_from_list(data.get("removed")) if isinstance(data, dict) else []

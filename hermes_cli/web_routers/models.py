@@ -423,7 +423,7 @@ async def set_model_assignment(body: ModelAssignment, profile: Optional[str] = N
     if scope not in {"main", "auxiliary"}:
         raise HTTPException(status_code=400, detail="scope must be 'main' or 'auxiliary'")
 
-    if scope == "main" and provider:
+    if provider:
         from agent.distribution_identity import active_distribution
 
         if active_distribution():

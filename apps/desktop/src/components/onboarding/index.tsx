@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
+import { distribution } from '@/distribution'
 import { getGlobalModelOptions } from '@/hermes'
 import { useI18n } from '@/i18n'
 import { Check, ChevronDown, ChevronLeft, KeyRound, Loader2 } from '@/lib/icons'
@@ -94,13 +95,17 @@ export interface ApiKeyOption {
 // Nous Portal OAuth), ahead of OpenRouter and the rest of the key catalog.
 const API_KEY_OPTIONS: ApiKeyOption[] = [
   // ReQurv One's own provider. First because it is the only one the distribution offers.
-  {
-    id: 'requrv-hive',
-    name: 'ReQurv Hive',
-    envKey: 'REQURV_HIVE_API_KEY',
-    docsUrl: 'https://hive.requrv.ai/',
-    placeholder: 'requrv_sk_…'
-  },
+  ...(distribution() === 'reagent'
+    ? [
+        {
+          id: 'requrv-hive',
+          name: 'ReQurv Hive',
+          envKey: 'REQURV_HIVE_API_KEY',
+          docsUrl: 'https://hive.requrv.ai/',
+          placeholder: 'requrv_sk_…'
+        }
+      ]
+    : []),
   {
     id: 'fireworks',
     name: 'Fireworks AI',
@@ -173,7 +178,6 @@ function useApiKeyCatalog(scope: OnboardingContext['scope']): ApiKeyOption[] {
   }, [scope])
 
   return useMemo(() => {
-    const curatedByEnv = new Map(API_KEY_OPTIONS.map(o => [o.envKey, o]))
     const derived: ApiKeyOption[] = []
     const seenEnv = new Set<string>(API_KEY_OPTIONS.map(o => o.envKey))
 
@@ -205,7 +209,7 @@ function useApiKeyCatalog(scope: OnboardingContext['scope']): ApiKeyOption[] {
     derived.sort((a, b) => a.name.localeCompare(b.name))
 
     // A distribution narrows the catalog to the providers it ships (ReQurv One: Hive alone).
-    return [...API_KEY_OPTIONS.filter(o => curatedByEnv.has(o.envKey)), ...derived].filter(o => apiKeyOptionAllowed(o.envKey))
+    return [...API_KEY_OPTIONS, ...derived].filter(o => apiKeyOptionAllowed(o.envKey))
   }, [rows])
 }
 

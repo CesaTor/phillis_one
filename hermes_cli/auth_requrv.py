@@ -1,21 +1,23 @@
 """ReQurv One's inference route: Hive, and never a Nous credential an imported profile carried in.
 
-A product that ships one provider cannot fall back to anything else, so this answers ``nous`` and
-``auto`` for it: Hive when the organization's key is present, a typed error naming the Hive setup
-otherwise. Kept out of ``auth.py`` so upstream's resolver gains one call site, not another function.
+A product that ships one provider cannot fall back to anything else: Hive when the organization's
+key is present, a typed error naming the Hive setup otherwise. The provider facts come from
+``requrv/product.json`` so this module and the renderer cannot drift.
 """
 
 from hermes_cli.auth_constants import AuthError
+from agent.distribution_identity import product_manifest
 
-HIVE_KEY_ENV = "REQURV_HIVE_API_KEY"
-
-# ReQurv One runs on Hive only: no other provider is a valid target in this distribution.
-APPROVED_PROVIDERS = ("requrv-hive",)
+_PROVIDER = product_manifest()["provider"]
+HIVE_KEY_ENV = str(_PROVIDER["apiKeyEnv"])
+HIVE_PROVIDER = str(_PROVIDER["slug"])
+HIVE_ALIASES = tuple(str(alias) for alias in _PROVIDER.get("aliases", ()))
+APPROVED_PROVIDERS = (HIVE_PROVIDER,)
 
 
 def is_approved_provider(slug: str | None) -> bool:
     """True for Hive and its product aliases; false for every other provider slug."""
-    return str(slug or "").strip().lower() in ("requrv-hive", "requrv", "hive")
+    return str(slug or "").strip().lower() in {HIVE_PROVIDER, *HIVE_ALIASES}
 
 
 def resolve_requrv_provider(requested: str, scoped_key_env) -> str:
@@ -35,6 +37,6 @@ def resolve_requrv_provider(requested: str, scoped_key_env) -> str:
             code="invalid_provider",
         )
     if scoped_key_env(HIVE_KEY_ENV):
-        return "requrv-hive"
+        return HIVE_PROVIDER
     raise AuthError("ReQurv One is not connected. Open Hive and add your organization’s key.",
-                    provider="requrv-hive", code="no_provider_configured")
+                    provider=HIVE_PROVIDER, code="no_provider_configured")

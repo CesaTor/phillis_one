@@ -1,15 +1,22 @@
-"""ReQurv Hive inference and the models approved for ReQurv One."""
+"""ReQurv Hive inference and the models approved for ReQurv One.
+
+The provider facts (slug, base URL, env vars, approved models, efforts) live in
+``requrv/product.json`` so the backend, renderer and seed never drift.
+"""
 
 from typing import Any
 
+from agent.distribution_identity import product_manifest
 from agent.reasoning_effort import clamp_effort
 from providers import register_provider
 from providers.base import ProviderProfile
 
+_PROVIDER = product_manifest()["provider"]
 _MODEL_EFFORTS = {
-    "requrv-small-3.8": ("low", "medium", "xhigh"),
-    "requrv-giano": ("low", "high", "xhigh"),
+    str(model): tuple(str(level) for level in efforts)
+    for model, efforts in _PROVIDER["models"].items()
 }
+_CONTEXT_WINDOW = int(_PROVIDER.get("contextWindow", 262_144))
 
 
 class _ReQurvHiveProfile(ProviderProfile):
@@ -34,17 +41,17 @@ class _ReQurvHiveProfile(ProviderProfile):
 
 
 register_provider(_ReQurvHiveProfile(
-    name="requrv-hive",
-    aliases=("requrv", "hive"),
-    display_name="ReQurv Hive",
-    description="ReQurv Hive — OpenAI-compatible inference for your organization",
-    signup_url="https://hive.requrv.ai/",
-    env_vars=("REQURV_HIVE_API_KEY", "REQURV_HIVE_BASE_URL"),
-    base_url="https://hive.requrv.ai/api/v1",
+    name=str(_PROVIDER["slug"]),
+    aliases=tuple(str(alias) for alias in _PROVIDER.get("aliases", ())),
+    display_name=str(_PROVIDER["displayName"]),
+    description=str(_PROVIDER["description"]),
+    signup_url=str(_PROVIDER["signupUrl"]),
+    env_vars=(str(_PROVIDER["apiKeyEnv"]), str(_PROVIDER["baseUrlEnv"])),
+    base_url=str(_PROVIDER["baseUrl"]),
     auth_type="api_key",
-    fallback_models=("requrv-small-3.8",),
+    fallback_models=(str(_PROVIDER["defaultModel"]),),
     model_capabilities={
-        model: {"context_window": 262_144, "reasoning_efforts": list(efforts)}
+        model: {"context_window": _CONTEXT_WINDOW, "reasoning_efforts": list(efforts)}
         for model, efforts in _MODEL_EFFORTS.items()
     },
 ))

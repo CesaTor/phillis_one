@@ -28,7 +28,7 @@ the upstream defaults in place when that variable is unset.
 | Hive setup | `apps/desktop/src/distribution/hive/`, `apps/desktop/src/store/onboarding.ts`, `hermes_cli/auth.py` | validates the key and assigns an approved model on the active backend and profile; the local startup seed stays on the launch profile |
 | Settings and plugins | `apps/desktop/src/distribution/index.ts`, `requrv/plugin-catalog.json` | employee-facing Settings; one release catalog for Desktop and the backend |
 | Shared metrics | `hermes_cli/observability/` and desktop distribution gates | collection and send disabled even when enabled in an imported config |
-| Backend identity | `agent/distribution_identity.py` + hooks in `agent/system_prompt.py` | identity opening and self-help guidance say ReQurv One/ReQurv Hive; unset, byte-identical to upstream |
+| Backend identity | `agent/distribution_identity.py` + hooks in `agent/system_prompt.py` | identity opening and self-help guidance say ReQurv One/ReQurv Hive; with `HERMES_DISTRIBUTION` unset the hook returns upstream's text |
 | CI | `.github/workflows/reagent-build.yml` | unsigned macOS DMG and Windows MSIX/ZIP on GitHub runners |
 | Tests | `apps/desktop/src/distribution/*.test.ts`, `apps/desktop/electron/product-home.test.ts`, `apps/desktop/electron/app-icon.distribution.test.ts`, `apps/desktop/scripts/*.reagent.test.mjs` | identity contract tests |
 
@@ -108,7 +108,7 @@ gh run download <run-id> -R CesaTor/phillis_one -D out          # all artifacts
   the MSIX publisher subject must then match the certificate.
 - **macOS icons.** ReQurv One's icon is the finished `.icns` in `assets/reagent`, so packaging needs
   no Icon Composer package and no Xcode 26 (`actool`).
-- **No updates.** A new version is a reinstall.
+- **Updates.** In-app update from the fork's `stable` GitHub release (signed DMG / unsigned NSIS), with atomic replacement and checksum verification.
 
 ## Rules that keep upstream syncs cheap
 
@@ -164,7 +164,7 @@ an installer test, a real Hive key, or network verification.
 - **Backend copy is partly upstream's**: bot profiles created later start from upstream's default
   SOUL (only the default bot's is seeded); the Codex transports and other literal "Hermes" mentions
   in prompts are untouched; backend-generated messages can still say Hermes.
-- **The default bot's handle is `@requrv` in the app**, but the backend still calls it `@hermes`.
+- **The default bot's handle is `r1` in the app** (`requrv/product.json`), but the backend still calls it `@hermes`.
   The app-side alias/completion folding from the older branch is not ported yet.
 - **Third-party licenses (decide before shipping a packaged build).** The bundled payload installs
   every non-opt-in extra, so `pilk` (`silk` extra, GPL-3.0) and `piper-tts` (`piper` extra,

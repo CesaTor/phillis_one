@@ -1,0 +1,34 @@
+{
+  "distribution": "reagent",
+  "product": {
+    "name": "ReQurv One",
+    "identityOpening": "You are ReQurv One, ReQurv's AI agent app, powered by ReQurv Hive.",
+    "helpBlurb": "You run on ReQurv One, ReQurv's AI agent app, powered by ReQurv Hive. When the user needs help with ReQurv One itself — configuring, setting up, using, extending, or troubleshooting it — or when you need to understand your own features, tools, or capabilities, "
+  },
+  "repository": "CesaTor/phillis_one",
+  "defaultBotHandle": "r1",
+  "defaultBotName": "R1",
+  "provider": {
+    "slug": "requrv-hive",
+    "aliases": ["requrv", "hive"],
+    "displayName": "ReQurv Hive",
+    "description": "ReQurv Hive — OpenAI-compatible inference for your organization",
+    "signupUrl": "https://hive.requrv.ai/",
+    "baseUrl": "https://hive.requrv.ai/api/v1",
+    "baseUrlEnv": "REQURV_HIVE_BASE_URL",
+    "apiKeyEnv": "REQURV_HIVE_API_KEY",
+    "defaultModel": "requrv-small-3.8",
+    "models": {
+      "requrv-small-3.8": ["low", "medium", "xhigh"],
+      "requrv-giano": ["low", "high", "xhigh"]
+    },
+    "contextWindow": 262144
+  },
+  "dictation": {
+    "apiKeyEnv": "REQURV_HIVE_API_KEY",
+    "baseUrl": "https://hive.requrv.ai/api/v1",
+    "model": "requrv-transcription",
+    "prompt": "ReQurv, ReQurv One, ReQurv Hive, ReQurv Cloud, Hiver, Hive, R1, LLM, GPU, token",
+    "provider": "openai"
+  }
+}

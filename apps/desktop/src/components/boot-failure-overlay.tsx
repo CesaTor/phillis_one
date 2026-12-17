@@ -114,22 +114,33 @@ function resolveRecoveryActions(input: RecoveryActionsInput): { actions: Recover
 
   if (input.cloudDown) {
     const portalUrl = distributionLink('https://portal.nousresearch.com')
-    const portalAction: RecoveryAction = {
-      key: 'portal',
-      label: copy.cloudDownCheckPortal,
-      onClick: () => portalUrl && openExternalLink(portalUrl),
-      icon: <ExternalLink />
-    }
-
-    // No upstream portal or community server in this product: those actions just do not exist.
-    const discordAction: RecoveryAction | null = null
+    const discordUrl = distributionLink('https://discord.gg/NousResearch')
+    const portalAction: RecoveryAction | null = portalUrl
+      ? {
+          key: 'portal',
+          label: copy.cloudDownCheckPortal,
+          onClick: () => openExternalLink(portalUrl),
+          icon: <ExternalLink />
+        }
+      : null
+    const discordAction: RecoveryAction | null = discordUrl
+      ? {
+          key: 'discord',
+          label: copy.cloudDownDiscord,
+          onClick: () => openExternalLink(discordUrl),
+          variant: 'ghost'
+        }
+      : null
 
     // A destination the product does not offer is dropped from the row, not rendered dead.
-    const actions: RecoveryAction[] = canManageGateway
-      ? [portalAction, localAction, { ...retryAction, variant: 'secondary' }, { ...settingsAction, variant: 'ghost' }]
-      : [portalAction, { ...retryAction, variant: 'secondary' }]
+    const actions = canManageGateway
+      ? [portalAction, localAction, { ...retryAction, variant: 'secondary' }, discordAction, { ...settingsAction, variant: 'ghost' }]
+      : [portalAction, { ...retryAction, variant: 'secondary' }, discordAction]
 
-    return { actions: actions.filter(action => action !== discordAction), hint: copy.cloudDownHint }
+    return {
+      actions: actions.filter((action): action is RecoveryAction => action !== null),
+      hint: copy.cloudDownHint
+    }
   }
 
   if (!canManageGateway) {

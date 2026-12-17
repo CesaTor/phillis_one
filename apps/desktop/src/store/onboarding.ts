@@ -527,8 +527,7 @@ async function fetchProviderDefaultModel(
   // A product that ships one provider has one row to read: the backend lists every provider it
   // knows (with includeUnconfigured), and falling back to `providers[0]` would hand the user
   // another vendor's model, prices and tier.
-  const offered = (options?.providers ?? []).filter(p => providerAllowed(String(p.slug)))
-  const providers = offered.length > 0 ? offered : (options?.providers ?? [])
+  const providers = (options?.providers ?? []).filter(p => providerAllowed(String(p.slug)))
 
   if (providers.length === 0) {
     return null
@@ -1468,7 +1467,10 @@ export async function saveOnboardingApiKey(
       }
     }
 
-    await setEnvVar(envKey, trimmed, ctx.scope, { providerSetup: true })
+    const saved = await setEnvVar(envKey, trimmed, ctx.scope, { providerSetup: true })
+    if (!saved.ok) {
+      return { ok: false, message: 'Could not save the Hive key. Try again.' }
+    }
 
     if (generation !== flowGeneration) {
       return { ok: false }

@@ -6,6 +6,7 @@ Extracted from ``hermes_cli.web_server``; helpers/state that tests monkeypatch o
 
 import contextlib
 import logging
+import os
 import re
 import asyncio
 import time
@@ -1256,11 +1257,14 @@ async def validate_provider_credential(body: EnvVarUpdate, request: Request):
         return {"ok": True, "reachable": True, "message": "", "models": models, "model_details": entries,
                 "resolved_base_url": resolved}
 
-    probe = (
-        ("https://hive.requrv.ai/api/v1/models", "bearer")
-        if key == "REQURV_HIVE_API_KEY" and active_distribution()
-        else _CREDENTIAL_PROBES.get(key)
-    )
+    if key == "REQURV_HIVE_API_KEY" and active_distribution():
+        from agent.distribution_identity import product_manifest
+
+        provider = product_manifest()["provider"]
+        base_url = (os.environ.get(str(provider["baseUrlEnv"])) or str(provider["baseUrl"])).rstrip("/")
+        probe = (f"{base_url}/models", "bearer")
+    else:
+        probe = _CREDENTIAL_PROBES.get(key)
     if not probe:
         # No probe for this provider — can't validate, don't block.
         return {"ok": True, "reachable": False, "message": ""}

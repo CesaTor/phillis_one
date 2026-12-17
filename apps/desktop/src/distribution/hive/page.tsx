@@ -69,7 +69,7 @@ export function HivePage() {
         }
       }
 
-      if (!(await ensureDefaultHiveModel(pinned)) && stillPinned()) {
+      if (!(await ensureDefaultHiveModel(pinned, { refresh: true })) && stillPinned()) {
         setFailure('noModel')
       }
     } catch {

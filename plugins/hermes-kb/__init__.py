@@ -133,12 +133,16 @@ def register(ctx):
             return
         if (lib.store(bot) / "install.json").exists():
             return block("Allineamento in corso. Riprova dopo il controllo.")
-        if tool_name in {"write_file", "patch", "file_edit"}:
+        if tool_name in {"write_file", "patch", "file_edit", "terminal", "execute_code", "process_manage"}:
             protected = [lib.store(bot), lib.profile(bot) / "skills"]
             protected.extend(Path(p) for p in cfg.get("roots", []))
             protected.extend(
                 Path(cfg[k]) for k in ("personal", "archive", "operators", "assignment") if cfg.get(k)
             )
+            if tool_name in {"terminal", "execute_code", "process_manage"}:
+                text = json.dumps(args, ensure_ascii=False)
+                if any(str(path) and str(path) in text for path in protected):
+                    return block("Le cartelle della KB e il profilo del bot non si modificano da qui.")
             raw = [args.get("path"), args.get("file_path")]
             patch = args.get("patch")
             if isinstance(patch, str):

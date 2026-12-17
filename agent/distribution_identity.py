@@ -4,44 +4,54 @@ A desktop distribution exports ``HERMES_DISTRIBUTION=<id>`` into every child it 
 variable it is built with. Unset means upstream Hermes, and every function here returns its
 upstream argument untouched, so the prompt is byte-identical to upstream's.
 
-Kept out of ``prompt_builder.py`` so upstream's identity and help-guidance constants stay verbatim
-and sync cleanly; ``system_prompt.py`` routes them through this module with one call each.
+The product facts live in ``requrv/product.json``; this module is the only Python reader of them
+for prompts/auth, so name and copy never drift from the renderer or the provider plugin.
 """
 
 from __future__ import annotations
 
+import json
 import os
-from typing import Optional
+from functools import lru_cache
+from pathlib import Path
+from typing import Any, Optional
 
+_MANIFEST_PATH = Path(__file__).resolve().parents[1] / "requrv" / "product.json"
 _UPSTREAM_IDENTITY_OPENING = "You are Hermes Agent, built by Nous Research."
 
-# The skill keeps the name `hermes-agent` internally (it ships with the fork); only that literal
-# identifier is referenced. Everything the user reads says the product's own name.
-_PRODUCT_HELP = (
-    "You run on ReQurv One, ReQurv's AI agent app, powered by ReQurv Hive. When the user needs help with "
-    "ReQurv One itself — configuring, setting up, using, extending, or troubleshooting it — or when you "
-    "need to understand your own features, tools, or capabilities, "
-)
 
-_DISTRIBUTIONS = {
-    "reagent": {
-        "identity_opening": "You are ReQurv One, ReQurv's AI agent app, powered by ReQurv Hive.",
-        "help_skills": _PRODUCT_HELP
-        + "load the `hermes-agent` skill with skill_view(name='hermes-agent') for the actual commands "
-        "and proven workflows before configuring or troubleshooting, so you don't guess or invent "
-        "workarounds.",
-        "help_no_skills": _PRODUCT_HELP
-        + "say what you know about it and say plainly when you don't; don't invent commands, "
-        "settings, or workarounds.",
-    },
-}
+@lru_cache(maxsize=1)
+def product_manifest() -> dict[str, Any]:
+    """The single product manifest (``requrv/product.json``)."""
+    return json.loads(_MANIFEST_PATH.read_text(encoding="utf-8-sig"))
+
+
+def _distributions() -> dict[str, dict[str, str]]:
+    product = product_manifest()
+    distribution = str(product.get("distribution") or "").strip().lower()
+    if not distribution:
+        return {}
+    opening = str(product["product"]["identityOpening"])
+    blurb = str(product["product"]["helpBlurb"])
+    return {
+        distribution: {
+            "identity_opening": opening,
+            "help_skills": blurb
+            + "load the `hermes-agent` skill with skill_view(name='hermes-agent') for the actual commands "
+            "and proven workflows before configuring or troubleshooting, so you don't guess or invent "
+            "workarounds.",
+            "help_no_skills": blurb
+            + "say what you know about it and say plainly when you don't; don't invent commands, "
+            "settings, or workarounds.",
+        }
+    }
 
 
 def active_distribution() -> Optional[str]:
     """The distribution id from ``HERMES_DISTRIBUTION``, or None for upstream Hermes."""
     # health: allow HX002 -- the build-time distribution id, re-exported by the desktop; not a new setting
     value = os.environ.get("HERMES_DISTRIBUTION", "").strip().lower()
-    return value if value in _DISTRIBUTIONS else None
+    return value if value in _distributions() else None
 
 
 def agent_identity(upstream: str) -> str:
@@ -49,7 +59,7 @@ def agent_identity(upstream: str) -> str:
     dist = active_distribution()
     if dist is None:
         return upstream
-    return upstream.replace(_UPSTREAM_IDENTITY_OPENING, _DISTRIBUTIONS[dist]["identity_opening"], 1)
+    return upstream.replace(_UPSTREAM_IDENTITY_OPENING, _distributions()[dist]["identity_opening"], 1)
 
 
 def help_guidance(upstream: str, *, skills: bool) -> str:
@@ -57,4 +67,4 @@ def help_guidance(upstream: str, *, skills: bool) -> str:
     dist = active_distribution()
     if dist is None:
         return upstream
-    return _DISTRIBUTIONS[dist]["help_skills" if skills else "help_no_skills"]
+    return _distributions()[dist]["help_skills" if skills else "help_no_skills"]

@@ -67,7 +67,9 @@ describe('dictation seed', () => {
   })
 
   it('leaves a dictation provider the user already chose', async () => {
-    getHermesConfigRecord.mockResolvedValue({ stt: { enabled: true, provider: 'local', model: 'whisper-large' } })
+    getHermesConfigRecord.mockResolvedValue({
+      stt: { enabled: true, provider: 'local', local: { model: 'large-v3' } }
+    })
 
     await boot()
 
@@ -83,6 +85,15 @@ describe('dictation seed', () => {
         provider: 'openai'
       }
     })
+
+    await boot()
+
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(saveHermesConfigRecord).not.toHaveBeenCalled()
+  })
+
+  it('leaves dictation disabled by the user disabled', async () => {
+    getHermesConfigRecord.mockResolvedValue({ stt: { enabled: false, local: { model: 'base' } } })
 
     await boot()
 

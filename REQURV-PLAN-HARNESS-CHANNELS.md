@@ -59,7 +59,7 @@ Al 2026-12-16:
 
 ### Codice a monte
 
-- `apps/desktop/src/distribution/index.ts` per ReQurv One ha `updateFeed: true`,
+- `apps/desktop/src/distribution/index.ts` per ReQurv One ha `updateFeed: false` (aggiornamento prodotto separato),
   `updateChannelChoice: false` e `releaseRepository: 'CesaTor/phillis_one'`.
 - La UI upstream ha canali `stable`/`canary`/`main`, ma il selettore è nascosto per ReQurv
   One e le URL canary/docs puntano a Nous: non vanno riusate.
