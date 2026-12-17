@@ -4,6 +4,7 @@ import { useCallback } from 'react'
 
 import { useGatewayRequest } from '@/app/gateway/hooks/use-gateway-request'
 import { $pluginRecords } from '@/contrib/plugins-store'
+import { settingsViewAllowed } from '@/distribution'
 import { getEnvVars, getHermesConfigSchema } from '@/hermes'
 import { useI18n } from '@/i18n'
 import { type IconComponent, Monitor, Package, Settings2, SlidersHorizontal, Wrench } from '@/lib/icons'
@@ -185,8 +186,8 @@ export function useSettingsSearchCatalog(enabled: boolean) {
   return {
     subpageEntries,
     settingEntries,
-    configEntries,
-    credentialEntries,
+    configEntries: configEntries.filter(entry => settingsViewAllowed(entry.target.view)),
+    credentialEntries: settingsViewAllowed('keys') ? credentialEntries : [],
     pluginEntries
   }
 }

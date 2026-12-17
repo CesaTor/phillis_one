@@ -8,6 +8,7 @@ import { DialogCloseButton } from '@/components/ui/dialog'
 import { ErrorIcon } from '@/components/ui/error-state'
 import { Loader } from '@/components/ui/loader'
 import { LogView } from '@/components/ui/log-view'
+import { distributionLink } from '@/distribution'
 import type { DesktopConnectionConfig, DesktopOauthLoginResult } from '@/global'
 import { useI18n } from '@/i18n'
 import { WEBAPP_LAUNCH_REQUIRED } from '@/lib/browser-launch-session'
@@ -112,32 +113,23 @@ function resolveRecoveryActions(input: RecoveryActionsInput): { actions: Recover
   }
 
   if (input.cloudDown) {
+    const portalUrl = distributionLink('https://portal.nousresearch.com')
     const portalAction: RecoveryAction = {
       key: 'portal',
       label: copy.cloudDownCheckPortal,
-      onClick: () => openExternalLink('https://portal.nousresearch.com'),
+      onClick: () => portalUrl && openExternalLink(portalUrl),
       icon: <ExternalLink />
     }
 
-    const discordAction: RecoveryAction = {
-      key: 'discord',
-      label: copy.cloudDownDiscord,
-      onClick: () => openExternalLink('https://discord.gg/NousResearch'),
-      variant: 'ghost'
-    }
+    // No upstream portal or community server in this product: those actions just do not exist.
+    const discordAction: RecoveryAction | null = null
 
-    return {
-      actions: canManageGateway
-        ? [
-            portalAction,
-            localAction,
-            { ...retryAction, variant: 'secondary' },
-            discordAction,
-            { ...settingsAction, variant: 'ghost' }
-          ]
-        : [portalAction, { ...retryAction, variant: 'secondary' }, discordAction],
-      hint: copy.cloudDownHint
-    }
+    // A destination the product does not offer is dropped from the row, not rendered dead.
+    const actions: RecoveryAction[] = canManageGateway
+      ? [portalAction, localAction, { ...retryAction, variant: 'secondary' }, { ...settingsAction, variant: 'ghost' }]
+      : [portalAction, { ...retryAction, variant: 'secondary' }]
+
+    return { actions: actions.filter(action => action !== discordAction), hint: copy.cloudDownHint }
   }
 
   if (!canManageGateway) {

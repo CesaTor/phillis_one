@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button'
 import { RowButton } from '@/components/ui/row-button'
 import { SearchField } from '@/components/ui/search-field'
 import { Tip } from '@/components/ui/tooltip'
+import { apiKeyOptionAllowed, onlyProviders, providerAllowed, providerEnvKeys, providerKeysEmpty } from '@/distribution'
 import { disconnectOAuthProvider, listOAuthProviders, type ProfileScope } from '@/hermes'
 import { useI18n } from '@/i18n'
 import { Check, ChevronDown, ChevronRight, KeyRound, Loader2, Terminal, Trash2 } from '@/lib/icons'
@@ -108,8 +109,26 @@ const providerKeyElementId = (name: string) => `provider-key-${name.replace(/\W+
 
 function buildProviderKeyGroups(vars: Record<string, EnvVarInfo>): ProviderKeyGroup[] {
   const buckets = new Map<string, [string, EnvVarInfo][]>()
+  // A distribution that ships ONE provider adds that provider's key here: it is a plugin provider,
+  // so the backend's env catalog never lists it as a vendor row.
+  const catalog = { ...vars }
 
-  for (const [key, info] of Object.entries(vars)) {
+  for (const [slug, envKey] of Object.entries(providerEnvKeys())) {
+    if (providerAllowed(slug) && !Object.hasOwn(catalog, envKey) && onlyProviders()) {
+      catalog[envKey] = {
+        advanced: false,
+        category: 'provider',
+        description: 'Your ReQurv Hive key.',
+        is_password: true,
+        is_set: false,
+        provider: slug,
+        provider_label: 'ReQurv Hive',
+        url: 'https://hive.requrv.ai/'
+      } as EnvVarInfo
+    }
+  }
+
+  for (const [key, info] of Object.entries(catalog)) {
     if (info.category !== 'provider') {
       continue
     }
@@ -175,7 +194,11 @@ function buildProviderKeyGroups(vars: Record<string, EnvVarInfo>): ProviderKeyGr
     })
   }
 
-  return groups.sort((a, b) => a.priority - b.priority || a.name.localeCompare(b.name))
+  // A product that ships ONE provider offers that provider's key and nothing else: the backend's
+  // env catalog carries every vendor, so the list is filtered where it is built (both call sites).
+  return groups
+    .filter(group => apiKeyOptionAllowed(group.primary[0]))
+    .sort((a, b) => a.priority - b.priority || a.name.localeCompare(b.name))
 }
 
 // Deliberately a near-1:1 replica of the first-run onboarding picker
@@ -338,7 +361,7 @@ function OAuthPicker({
   const p = t.settings.providers
   const redesign = usePortalShell()
   const [showAll, setShowAll] = useState(false)
-  const ordered = useMemo(() => sortProviders(providers), [providers])
+  const ordered = useMemo(() => sortProviders(providers).filter(p => providerAllowed(p.id)), [providers])
 
   if (ordered.length === 0) {
     return null
@@ -655,7 +678,7 @@ function NoProviderKeys() {
 
   return (
     <div className="grid min-h-32 place-items-center px-4 py-8 text-center text-[length:var(--conversation-caption-font-size)] text-muted-foreground">
-      {t.settings.providers.noProviderKeys}
+      {providerKeysEmpty(t.settings.providers.noProviderKeys)}
     </div>
   )
 }
@@ -993,7 +1016,10 @@ export function ProvidersSettings({
       <SettingsContent>
         {viewTabs}
         <SettingsProfileScope className="mb-5" />
-        <LocalEndpointRow onOpen={reason => startManualLocalEndpoint(reason, requestScope)} />
+        {/* Another provider by another name: not offered where the product ships one. */}
+        {onlyProviders() ? null : (
+          <LocalEndpointRow onOpen={reason => startManualLocalEndpoint(reason, requestScope)} />
+        )}
         {keyGroups.length > 0 ? (
           <div className="grid gap-3">
             <SearchField
@@ -1118,13 +1144,33 @@ function RedesignProviderKeys({
       </div>
     ))
 
+  // A product that ships ONE provider has one key to paste: no list, no "Add key", no search — the
+  // provider's own row, open, is the whole page.
+  const only = onlyProviders() ? keyGroups[0] : null
+
+  if (only) {
+    return (
+      <SettingsContent>
+        {header}
+        <SettingsProfileScope className="mb-5" />
+        <SettingsOverview>
+          <SettingsCard className="provider-keys-card">
+            <div className="scroll-mt-6" id={providerKeyElementId(only.name)} key={only.name}>
+              <ProviderKeyRows expanded group={only} onExpand={() => undefined} onToggle={() => undefined} rowProps={rowProps} />
+            </div>
+          </SettingsCard>
+        </SettingsOverview>
+      </SettingsContent>
+    )
+  }
+
   return (
     <SettingsContent>
       {header}
       <SettingsProfileScope className="mb-5" />
       <SettingsOverview>
         <SettingsCard className="provider-keys-card">
-          {set.length === 0 && <SettingsEmptyRow title={t.settings.providers.noProviderKeys} />}
+          {set.length === 0 && <SettingsEmptyRow title={providerKeysEmpty(t.settings.providers.noProviderKeys)} />}
           {rows(set)}
           <SettingsAddRow aria-expanded={showOthers} onClick={() => setAdding(!showOthers)}>
             {pages.providers.addKey}
@@ -1141,7 +1187,7 @@ function RedesignProviderKeys({
               value={query}
             />
             <SettingsCard className="provider-keys-card">
-              <LocalEndpointRow onOpen={onLocalEndpoint} />
+              {onlyProviders() ? null : <LocalEndpointRow onOpen={onLocalEndpoint} />}
               {others.length > 0 ? rows(others) : <SettingsEmptyRow title={t.settings.providers.noKeysMatch} />}
             </SettingsCard>
           </div>

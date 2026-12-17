@@ -69,6 +69,7 @@ export {
   sortProviders
 } from './providers'
 
+import { apiKeyOptionAllowed, onlyProviders, providerAllowed } from '@/distribution'
 import { $gateway, activeGatewayConnectionId } from '@/store/gateway'
 import { captureOnboardingScope, requestOnboardingGateway } from '@/store/onboarding-scope'
 
@@ -92,6 +93,14 @@ export interface ApiKeyOption {
 // Curated order mirrors CANONICAL_PROVIDERS: Fireworks sits #2 overall (after
 // Nous Portal OAuth), ahead of OpenRouter and the rest of the key catalog.
 const API_KEY_OPTIONS: ApiKeyOption[] = [
+  // ReQurv One's own provider. First because it is the only one the distribution offers.
+  {
+    id: 'requrv-hive',
+    name: 'ReQurv Hive',
+    envKey: 'REQURV_HIVE_API_KEY',
+    docsUrl: 'https://hive.requrv.ai/',
+    placeholder: 'requrv_sk_…'
+  },
   {
     id: 'fireworks',
     name: 'Fireworks AI',
@@ -195,7 +204,8 @@ function useApiKeyCatalog(scope: OnboardingContext['scope']): ApiKeyOption[] {
     // long tail is scannable.
     derived.sort((a, b) => a.name.localeCompare(b.name))
 
-    return [...API_KEY_OPTIONS.filter(o => curatedByEnv.has(o.envKey)), ...derived]
+    // A distribution narrows the catalog to the providers it ships (ReQurv One: Hive alone).
+    return [...API_KEY_OPTIONS.filter(o => curatedByEnv.has(o.envKey)), ...derived].filter(o => apiKeyOptionAllowed(o.envKey))
   }, [rows])
 }
 
@@ -638,7 +648,12 @@ export function Picker({ ctx }: { ctx: OnboardingContext }) {
     setOnboardingMode('apikey')
   }
 
-  const ordered = useMemo(() => (providers ? sortProviders(providers) : []), [providers])
+  // A distribution decides which providers it offers; ReQurv One does not offer upstream's own
+  // service, so it never reaches the picker (and the key form takes over when nothing is left).
+  const ordered = useMemo(
+    () => (providers ? sortProviders(providers).filter(p => providerAllowed(p.id)) : []),
+    [providers]
+  )
   const hasOauth = ordered.length > 0
   const apiKeyOptions = useApiKeyCatalog(ctx.scope)
   const select = (p: OAuthProvider) => void startProviderOAuth(p, ctx)
@@ -756,7 +771,9 @@ function KeyFormStep({
   onSelect: (provider: OAuthProvider) => void
   providers: OAuthProvider[]
 }) {
-  const nous = localEndpoint ? null : (providers.find(p => p.id === FEATURED_ID) ?? NOUS_FALLBACK)
+  // Upstream's own portal row never appears where the product does not offer that provider.
+  const nous =
+    localEndpoint || !providerAllowed(FEATURED_ID) ? null : (providers.find(p => p.id === FEATURED_ID) ?? NOUS_FALLBACK)
 
   return (
     <div className="grid gap-3">
@@ -770,7 +787,7 @@ function KeyFormStep({
         }
         options={apiKeyOptions}
       />
-      {manual ? null : (
+      {manual || onlyProviders() ? null : (
         <div className="flex justify-center pt-1">
           <ChooseLaterLink />
         </div>

@@ -48,6 +48,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from agent.distribution_identity import active_distribution
 from hermes_cli.plugins import get_bundled_plugins_dir
 from providers.base import ProviderProfile
 
@@ -995,8 +996,9 @@ def _discover_providers() -> None:
 def _bundled_plugin_dirs() -> list[Path]:
     if not _BUNDLED_PLUGINS_DIR.is_dir():
         return []
+    excluded = "nous" if active_distribution() else "requrv-hive"
     return [child for child in sorted(_BUNDLED_PLUGINS_DIR.iterdir())
-            if child.is_dir() and not child.name.startswith(("_", "."))]
+            if child.is_dir() and not child.name.startswith(("_", ".")) and child.name != excluded]
 
 
 def _discover_bundled_providers() -> None:

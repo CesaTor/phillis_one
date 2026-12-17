@@ -7,6 +7,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useIsCloudPrimary } from '@/app/gateway/hooks/cloud-primary'
 import wingUrl from '@/assets/wing-engraved.png'
 import { Button } from '@/components/ui/button'
+import { bootArtAllowed } from '@/distribution'
+import { ProductBootArt } from '@/distribution/boot-art'
 import { prefersReducedMotion } from '@/hooks/use-media-query'
 import { useI18n } from '@/i18n'
 import { bootLoadingHeadline } from '@/lib/boot-copy'
@@ -130,9 +132,13 @@ function ConnectingOverlayView({ headline, onExit, onWingReady, phase, subtitle 
         <SlowSetupStart onExit={onExit} />
       ) : (
         <div className="portal-connecting-stack">
-          <div className="portal-connecting-wing">
-            <WingBreeze className="portal-connecting-canvas" onReady={onWingReady} settings={settings} src={wingUrl} />
-          </div>
+          {bootArtAllowed() ? (
+            <ProductBootArt leaving={leaving} />
+          ) : (
+            <div className="portal-connecting-wing">
+              <WingBreeze className="portal-connecting-canvas" onReady={onWingReady} settings={settings} src={wingUrl} />
+            </div>
+          )}
           <div
             className={cn(
               'portal-connecting-copy transition duration-300 ease-out',

@@ -19,6 +19,8 @@ import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import { Tip, TipKeybindLabel } from '@/components/ui/tooltip'
 import { useContributions } from '@/contrib/react/use-contributions'
+import { distributionMark } from '@/distribution'
+import { brandText } from '@/distribution/branding'
 import { useI18n } from '@/i18n'
 import { browserUiScale } from '@/lib/browser-zoom'
 import { Search } from '@/lib/icons'
@@ -236,7 +238,12 @@ function GlobalNavWingBadge({
   onToggle: () => void
 }) {
   const { t } = useI18n()
-  const glyph = (
+  // A distribution supplies its own mark: the rail badge is the product's badge,
+  // not upstream's wing. Upstream keeps its masked SVG glyph.
+  const mark = distributionMark()
+  const glyph = mark ? (
+    <img alt="" aria-hidden className="portal-nav-wing-mark" draggable={false} src={`${import.meta.env.BASE_URL}${mark}`} />
+  ) : (
     <span
       aria-hidden
       className="portal-nav-wing-glyph"
@@ -249,7 +256,12 @@ function GlobalNavWingBadge({
 
   if (compact) {
     return (
-      <span aria-hidden className="portal-nav-wing-badge" data-slot="global-nav-badge">
+      <span
+        aria-hidden
+        className="portal-nav-wing-badge"
+        data-slot="global-nav-badge"
+        {...(mark ? { 'data-distribution-mark': '' } : {})}
+      >
         {glyph}
       </span>
     )
@@ -263,6 +275,7 @@ function GlobalNavWingBadge({
         aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         className="portal-nav-wing-badge"
         data-slot="global-nav-badge"
+        {...(mark ? { 'data-distribution-mark': '' } : {})}
         onClick={onToggle}
         type="button"
       >
@@ -870,7 +883,7 @@ export function SimplifiedGlobalNav({ onNavigate, footer }: SimplifiedGlobalNavP
     },
     {
       id: 'capabilities',
-      label: 'Hermes Market',
+      label: brandText('Hermes Market'),
       icon: 'plug',
       area: 'capabilities',
       route: CAPABILITIES_ROUTE,
@@ -990,7 +1003,7 @@ export function SimplifiedGlobalNav({ onNavigate, footer }: SimplifiedGlobalNavP
     >
       <div className="portal-nav-header" data-slot="global-nav-header">
         <GlobalNavWingBadge collapsed={collapsed} compact={compact} navId={navId} onToggle={toggleNav} />
-        <span className="portal-nav-brand">Hermes Agent</span>
+        <span className="portal-nav-brand">{brandText('Hermes Agent')}</span>
         <Tip label={t.titlebar.search}>
           <Button
             aria-hidden={progress < 1 ? true : undefined}

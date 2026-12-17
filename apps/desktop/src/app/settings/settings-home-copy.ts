@@ -1,3 +1,4 @@
+import { brandTranslations } from '@/distribution/branding'
 import { type BundledLocale, isBundledLocale, useI18n } from '@/i18n'
 
 /** Every destination row on the full-page Settings home (HADESK-440), keyed by destination. */
@@ -544,7 +545,9 @@ const COPY: Record<BundledLocale, SettingsHomeCopy> = {
 }
 
 export function settingsHomeCopy(locale: string): SettingsHomeCopy {
-  return COPY[isBundledLocale(locale) ? locale : 'en']
+  // The product's own names (ReQurv One, ReQurv, ReQurv Hive) over the locale's copy, the
+  // same pass the resolved i18n catalog gets. Upstream returns the map untouched.
+  return brandTranslations(COPY[isBundledLocale(locale) ? locale : 'en'])
 }
 
 export function useSettingsHomeCopy(): SettingsHomeCopy {

@@ -943,6 +943,19 @@ class TestBackupEdgeCases:
             CLICommandsMixin._snapshot_prune(object(), ["/snapshot", "prune", "2"])
             prune.assert_called_once_with(keep=2)
 
+    def test_backup_prefix_follows_distribution(self, monkeypatch, tmp_path):
+        """ReQurv One names backup archives ``requrv1-backup-``; upstream keeps ``hermes-backup-``."""
+        from hermes_cli.backup import _resolve_backup_output_path, run_backup_prefix
+
+        monkeypatch.setattr(Path, "home", lambda: tmp_path)
+        monkeypatch.setenv("HERMES_DISTRIBUTION", "reagent")
+        assert run_backup_prefix() == "requrv1-backup-"
+        assert _resolve_backup_output_path(None).name.startswith("requrv1-backup-")
+
+        monkeypatch.delenv("HERMES_DISTRIBUTION", raising=False)
+        assert run_backup_prefix() == "hermes-backup-"
+        assert _resolve_backup_output_path(None).name.startswith("hermes-backup-")
+
     def test_incomplete_archive_is_kept_but_reported_as_failure(self, tmp_path, monkeypatch, capsys):
         """A file that cannot be read is skipped, the zip still lands, and the CLI exits 1: a
         cron/systemd timer must never see a partial archive as success (#101096)."""

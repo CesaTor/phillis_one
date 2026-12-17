@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router'
 
 import { capabilityScoped } from '@/api/client'
 import { Button } from '@/components/ui/button'
+import { hostedConnectorsAllowed } from '@/distribution'
 import type { HermesGateway, ProfileScope } from '@/hermes'
 import { useI18n } from '@/i18n'
 import { $freeTierStatus } from '@/store/free-tier'
@@ -124,15 +125,19 @@ export function ConnectorsTab({
     }
   }, [local, mcp.configLoading, profile])
 
+  // ReQurv One does not offer connectors that sign the user in on upstream's servers: a hosted
+     // card is dropped at the source, so no list, search or deep link can surface it. Local MCP
+  // servers stay. Upstream keeps every card.
   const cards = useMemo(
-    () => [
-      ...deriveCards({
-        hosted: forgetAbandoned(hosted.rows, new Set(abandoned)),
-        local: servers,
-        titles: hosted.titles
-      }),
-      ...providerApps.cards.map(card => ({ ...card, description: connectionsCopy.provider.descriptions[card.slug] }))
-    ],
+    () =>
+      [
+        ...deriveCards({
+          hosted: forgetAbandoned(hosted.rows, new Set(abandoned)),
+          local: servers,
+          titles: hosted.titles
+        }),
+        ...providerApps.cards.map(card => ({ ...card, description: connectionsCopy.provider.descriptions[card.slug] }))
+      ].filter(card => hostedConnectorsAllowed() || card.residency !== 'hosted'),
     [abandoned, connectionsCopy.provider.descriptions, hosted.rows, hosted.titles, providerApps.cards, servers]
   )
 

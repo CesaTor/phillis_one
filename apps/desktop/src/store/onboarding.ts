@@ -2,6 +2,9 @@ import { LOCAL_CONNECTION_ID, type ModelOptionProvider } from '@hermes/shared'
 import { atom } from 'nanostores'
 
 import { invalidateAllConnectors } from '@/app/capabilities/connectors/data/keys'
+import { apiKeyOptionAllowed, defaultModelChoice, onlyProviders, providerAllowed, remoteBackendAllowed } from '@/distribution'
+import { ensureDefaultHiveModel, LAUNCH_HOME_SCOPE, readHive } from '@/distribution/hive/api'
+import { hiveCopy } from '@/distribution/hive/i18n'
 import {
   cancelOAuthSession,
   getGlobalModelOptions,
@@ -16,10 +19,11 @@ import {
   validateProviderCredential
 } from '@/hermes'
 import { translateNow } from '@/i18n'
+import { getRuntimeI18nLocale } from '@/i18n/runtime'
 import { writeClipboardText } from '@/lib/clipboard'
 import { restOfLongPollGap } from '@/lib/long-poll'
 import { isProviderSetupErrorMessage } from '@/lib/provider-setup-errors'
-import { evaluateRuntimeReadiness, type RuntimeReadinessResult } from '@/lib/runtime-readiness'
+import { fetchRuntimeReadinessSignals, interpretRuntimeReadiness, type RuntimeReadinessResult } from '@/lib/runtime-readiness'
 import { readKey, writeKey } from '@/lib/storage'
 import {
   $freeTierStatus,
@@ -166,6 +170,52 @@ function writeCachedConfigured(value: boolean) {
   }
 }
 
+/**
+ * The product runs on one provider and one key, so an install without that key is not configured —
+ * whatever an earlier session cached. The onboarding overlay only mounts while `configured` is
+ * false, and the readiness gate lives inside it: relying on that alone let a stale "configured"
+ * (or a runtime still answering with the upstream default model) open a chat on Opus 4.6 with no
+ * Hive key. This runs at every boot, before any surface decides what to show.
+ */
+export async function enforceProductKeyGate(attempt = 0): Promise<boolean> {
+  if (typeof window === 'undefined' || !onlyProviders()?.length) {
+    return false
+  }
+
+  let keySaved: boolean
+
+  try {
+    ({ keySaved } = await readHive(LAUNCH_HOME_SCOPE))
+  } catch (error) {
+    // This module loads before the backend answers, so the first ask fails. Swallowing that is how
+    // a key-less install ended up sitting in a chat on the upstream default model: the gate simply
+    // never reached its verdict. Ask again until the backend is up, then fail closed.
+    if (attempt < 100) {
+      window.setTimeout(() => {
+        void enforceProductKeyGate(attempt + 1)
+      }, 1500)
+
+      return false
+    }
+
+    // console.warn is not forwarded to desktop.log (renderer-log keeps errors), so say it loud.
+    console.error('[distribution] Hive key state unknown, treating the install as not configured', error)
+    keySaved = false
+  }
+
+  if (keySaved) {
+    return false
+  }
+
+  writeCachedConfigured(false)
+
+  if ($desktopOnboarding.get().configured !== false) {
+    patch({ configured: false })
+  }
+
+  return true
+}
+
 // Through the storage choke point: the skip is a machine-level preference,
 // so every browser and origin of this machine honours it (#145600).
 function readCachedSkipped(): boolean {
@@ -246,11 +296,37 @@ function schedulePollExpiry(start: OAuthStartResponse, onExpire: () => void) {
 }
 
 async function checkRuntime(ctx: OnboardingContext, requestedProvider?: string): Promise<RuntimeReadinessResult> {
-  return evaluateRuntimeReadiness(ctx.requestGateway, {
+  const signals = await fetchRuntimeReadinessSignals(ctx.requestGateway, requestedProvider)
+  const result = interpretRuntimeReadiness(signals, {
     defaultReason: DEFAULT_ONBOARDING_REASON,
     requestedProvider,
     unknownReady: false
   })
+  const hive = defaultModelChoice()
+  const connection = ctx.scope?.connectionId
+
+  // A product with one provider has nothing to fall back to: if the running backend answers with
+  // somebody else's provider (or the upstream default before any key exists), the install is not
+  // configured. That used to be checked only on the plain `local` connection, which a
+  // bootstrapped install does not use — so a fresh Windows install skipped onboarding entirely and
+  // opened a chat on Opus 4.6 with no Hive key.
+  const productHasNowhereElse = !remoteBackendAllowed()
+
+  if (
+    result.ready &&
+    hive &&
+    (productHasNowhereElse || !connection || connection === LOCAL_CONNECTION_ID) &&
+    signals.runtime?.provider !== hive.provider
+  ) {
+    return {
+      ...result,
+      ready: false,
+      source: signals.runtime ? result.source : 'fallback',
+      reason: hiveCopy(getRuntimeI18nLocale()).notConnected
+    }
+  }
+
+  return result
 }
 
 function shouldPreserveConfiguredOnFallback(runtime: RuntimeReadinessResult, state: DesktopOnboardingState): boolean {
@@ -448,7 +524,11 @@ async function fetchProviderDefaultModel(
     return null
   }
 
-  const providers = options?.providers ?? []
+  // A product that ships one provider has one row to read: the backend lists every provider it
+  // knows (with includeUnconfigured), and falling back to `providers[0]` would hand the user
+  // another vendor's model, prices and tier.
+  const offered = (options?.providers ?? []).filter(p => providerAllowed(String(p.slug)))
+  const providers = offered.length > 0 ? offered : (options?.providers ?? [])
 
   if (providers.length === 0) {
     return null
@@ -492,7 +572,7 @@ async function fetchProviderDefaultModel(
 
     if (recommended.model && models.map(String).includes(recommended.model)) {
       defaultModel = recommended.model
-    } else if (recommended.model) {
+    } else if (recommended.model && !onlyProviders()) {
       // Recommended model isn't in the curated options list (e.g. a Portal
       // free-recommendation the picker list didn't include); trust it anyway.
       defaultModel = recommended.model
@@ -1367,16 +1447,62 @@ export async function saveOnboardingApiKey(
     return saveOnboardingLocalEndpoint(trimmed, endpointApiKey?.trim() ?? '', ctx, modelName)
   }
 
-  // No key validation here on purpose: we previously live-probed the key and
+  // No key validation here on purpose upstream: we previously live-probed the key and
   // hard-blocked on a runtime check after saving, which rejected too many
   // legitimate users (corporate proxies, regional blocks, flaky/rate-limited
   // provider probes, self-hosted endpoints). We now save the value as-is and
   // let the user proceed; an actually-bad key surfaces later at chat time.
+  //
+  // A distribution that ships ONE provider is the exception: the app is useless without a working
+  // key, so the one key it asks for is probed first and a bad one keeps the user on the form.
+  const hive = onlyProviders()?.length && apiKeyOptionAllowed(envKey)
+
   try {
+    if (hive) {
+      const probe = await validateProviderCredential(envKey, trimmed, undefined, ctx.scope)
+      if (!probe.reachable || !probe.ok) {
+        return { ok: false, message: hiveCopy(getRuntimeI18nLocale())[probe.reachable ? 'refused' : 'offline'] }
+      }
+      if (generation !== flowGeneration) {
+        return { ok: false }
+      }
+    }
+
     await setEnvVar(envKey, trimmed, ctx.scope, { providerSetup: true })
 
     if (generation !== flowGeneration) {
       return { ok: false }
+    }
+
+    if (hive) {
+      const ready = await ensureDefaultHiveModel(ctx.scope, { refresh: true })
+      if (generation !== flowGeneration) {
+        return { ok: false }
+      }
+      // The key works: now let them pick which of the org's models answers their chats. The card
+      // is the same one every other provider path ends on, and its picker only ever lists the
+      // models this key unlocked — the choice is theirs, the provider is not.
+      if (!ready) {
+        // Nothing to choose from: finish as before rather than hold the person on a card whose
+        // picker would be empty.
+        notifyReady(label)
+        completeDesktopOnboarding(true)
+        ctx.onCompleted?.()
+
+        return { ok: true }
+      }
+
+      notifyReady(label)
+      setFlow({
+        status: 'confirming_model',
+        providerSlug: 'requrv-hive',
+        currentModel: ready,
+        label,
+        savedModel: true,
+        saving: false
+      })
+
+      return { ok: true }
     }
 
     // For API-key flows we don't have a definitive provider id (the

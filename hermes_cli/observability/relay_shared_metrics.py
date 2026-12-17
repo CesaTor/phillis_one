@@ -14,6 +14,7 @@ from time import monotonic_ns
 from typing import Any, Callable, Iterator
 
 from agent import relay_runtime
+from agent.distribution_identity import active_distribution
 from hermes_constants import reset_hermes_home_override, set_hermes_home_override
 from agent.portal_tags import get_conversation_context
 from hermes_cli.version_info import get_version_info
@@ -1388,6 +1389,8 @@ def _reconcile_store_consent(store: SharedMetricsStore, send_enabled: bool) -> N
 
 def enabled() -> bool:
     """Return the shared-metrics policy for the active Hermes profile."""
+    if active_distribution():
+        return False
     profile_key = relay_runtime.current_profile_key()
     try:
         config: Any = _raw_config()

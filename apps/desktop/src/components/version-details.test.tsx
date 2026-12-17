@@ -14,6 +14,7 @@ afterEach((): void => {
   $updateStatus.set(null)
   closeRightRail()
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
 })
 
 const baseVersion: DesktopVersionInfo = {
@@ -223,5 +224,22 @@ describe('VersionDetails', () => {
     expect(screen.queryByText('Channel')).toBeNull()
     expect(screen.getByText('Machine update channel')).toBeTruthy()
     expect(screen.getByText('Canary')).toBeTruthy()
+  })
+
+  it('hides this-device install details for a product without an update channel choice', (): void => {
+    vi.stubEnv('HERMES_DISTRIBUTION', 'reagent')
+
+    render(
+      <I18nProvider configClient={null} initialLocale="en">
+        <VersionDetails
+          version={{ ...baseVersion, appVersion: '2.1.6', clientVersion: '2.1.0+7', backendVersion: '2.1.6' }}
+        />
+      </I18nProvider>
+    )
+
+    expect(screen.queryByText('This device')).toBeNull()
+    expect(screen.queryByText('v2.1.0+7')).toBeNull()
+    expect(screen.getAllByText('Connected backend').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('v2.1.6').length).toBeGreaterThan(0)
   })
 })

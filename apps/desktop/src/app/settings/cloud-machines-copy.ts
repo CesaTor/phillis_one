@@ -1,3 +1,4 @@
+import { brandTranslations } from '@/distribution/branding'
 import { type BundledLocale, isBundledLocale, useI18n } from '@/i18n'
 
 /** Copy for the Hermes Cloud machines surfaces (the Machines page's Hermes Cloud section, the add
@@ -918,7 +919,9 @@ const ar: CloudMachinesCopy = {
 const COPY: Record<BundledLocale, CloudMachinesCopy> = { en, de, es, fr, ja, zh, 'zh-hant': zhHant, ru, ar }
 
 export function cloudMachinesCopy(locale: string): CloudMachinesCopy {
-  return COPY[isBundledLocale(locale) ? locale : 'en']
+  // The product's own names (ReQurv One, ReQurv, ReQurv Hive) over the locale's copy, the
+  // same pass the resolved i18n catalog gets. Upstream returns the map untouched.
+  return brandTranslations(COPY[isBundledLocale(locale) ? locale : 'en'])
 }
 
 export function useCloudMachinesCopy(): CloudMachinesCopy {

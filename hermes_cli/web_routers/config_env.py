@@ -11,6 +11,8 @@ import asyncio
 import time
 import urllib.parse
 from fastapi import APIRouter
+
+from agent.distribution_identity import active_distribution
 from hermes_cli.web_routers._common import (
     REDACTED_CREDENTIAL_WRITE_DETAIL, config_scoped_to_thread, http_failure,
     is_redacted_credential_preview, redacted_credential_preview, scoped_to_thread,
@@ -428,7 +430,6 @@ _CREDENTIAL_PROBES: dict[str, tuple[str, str]] = {
     "XAI_API_KEY": ("https://api.x.ai/v1/models", "bearer"),
     "GEMINI_API_KEY": ("https://generativelanguage.googleapis.com/v1beta/models", "x-goog-api-key"),
 }
-
 
 def _custom_endpoint_id(raw: str, fallback: str = "custom") -> str:
     slug = re.sub(r"[^A-Za-z0-9_-]+", "-", coerce_provider_id(raw)).strip("-_").lower()
@@ -1255,7 +1256,11 @@ async def validate_provider_credential(body: EnvVarUpdate, request: Request):
         return {"ok": True, "reachable": True, "message": "", "models": models, "model_details": entries,
                 "resolved_base_url": resolved}
 
-    probe = _CREDENTIAL_PROBES.get(key)
+    probe = (
+        ("https://hive.requrv.ai/api/v1/models", "bearer")
+        if key == "REQURV_HIVE_API_KEY" and active_distribution()
+        else _CREDENTIAL_PROBES.get(key)
+    )
     if not probe:
         # No probe for this provider — can't validate, don't block.
         return {"ok": True, "reachable": False, "message": ""}

@@ -2087,6 +2087,16 @@ from hermes_cli.update_receipt import update_receipt_scope
 @update_receipt_scope()
 def cmd_update(args):
     """Update Hermes Agent: hangup protection + update lock around ``_cmd_update_impl``."""
+    # ReQurv One ships updates through its own app updater (signed release assets of the fork);
+    # the Hermes source updater resolves upstream release channels and must never run here.
+    from agent.distribution_identity import active_distribution
+
+    if active_distribution():
+        print(
+            "ReQurv One si aggiorna dall'app (Impostazioni → Informazioni → Aggiornamenti): "
+            "l'aggiornamento sorgente di Hermes è disattivato in questa distribuzione."
+        )
+        sys.exit(2)
     # Marks this frame as the CURRENT updater for
     # _old_updater.in_historical_update(); historical on-disk updaters do not
     # declare this local, so only they hand off through retired shims.

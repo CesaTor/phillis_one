@@ -4,6 +4,10 @@ import { useNavigate } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
+import { settingsLabel, settingsSectionCopy, settingsViewAllowed } from '@/distribution'
+import { personalizationAllowed } from '@/distribution'
+import { hiveCopy } from '@/distribution/hive/i18n'
+import { useKnowledgeBaseAvailable } from '@/distribution/knowledge-base/availability'
 import { useI18n } from '@/i18n'
 import { DOCS_URL } from '@/lib/docs'
 import { openExternalLink } from '@/lib/external-link'
@@ -17,6 +21,7 @@ import {
   CloudUpload,
   Cpu,
   ExternalLink,
+  FolderOpen,
   Gateway,
   Info,
   Keyboard,
@@ -55,7 +60,7 @@ export const $settingsHomeBannerDismissed = persistentAtom(
 type Edge = 'first' | 'last' | 'only'
 
 interface HomeRow {
-  id: SettingsHomeRowId
+  id: SettingsHomeRowId | 'hive' | 'knowledge-base'
   label: string
   description: string
   icon: IconComponent
@@ -131,11 +136,13 @@ function SettingsHomeSearch() {
 export function SettingsHome() {
   const { t, locale } = useI18n()
   const copy = useSettingsHomeCopy()
+  const showStockModel = settingsViewAllowed('config:model')
   const labels = redesignSettingsLabels(t, redesignNavigationCopy(locale))
   const editorCopy = useAgentSettingsEditorCopy()
   const dismissed = useStore($settingsHomeBannerDismissed)
   const activeConnectionId = useStore($activeConnectionId)
   const activeProfile = useStore($activeGatewayProfile)
+  const knowledgeBaseAvailable = useKnowledgeBaseAvailable()
   const pluginEntries = usePluginSettingsEntries()
   const navigate = useNavigate()
   // A Webapp Hermes Cloud serves is backup only: that tab IS a cloud agent (settings/index.tsx).
@@ -196,11 +203,11 @@ export function SettingsHome() {
       description: copy.sections.models.description,
       rows: [
         {
-          id: 'models',
-          label: copy.modelsRowLabel,
-          description: copy.rows.models,
+          id: showStockModel ? 'models' : 'hive',
+          label: showStockModel ? copy.modelsRowLabel : 'Hive',
+          description: showStockModel ? copy.rows.models : hiveCopy(locale).intro,
           icon: Cpu,
-          onSelect: () => openTab('config:model')
+          onSelect: () => showStockModel ? openTab('config:model') : void navigate('/hive')
         },
         {
           id: 'providers',
@@ -216,13 +223,18 @@ export function SettingsHome() {
       title: copy.sections.look.title,
       description: copy.sections.look.description,
       rows: [
-        {
-          id: 'appearance',
-          label: labels['config:appearance'],
-          description: copy.rows.appearance,
-          icon: Palette,
-          onSelect: () => openTab('config:appearance')
-        },
+        // One look for the whole company: the page that changes it never appears in the list.
+        ...(personalizationAllowed()
+          ? ([
+              {
+                id: 'appearance',
+                label: labels['config:appearance'],
+                description: copy.rows.appearance,
+                icon: Palette,
+                onSelect: () => openTab('config:appearance')
+              }
+            ] as const)
+          : []),
         {
           id: 'notifications',
           label: labels.notifications,
@@ -257,6 +269,13 @@ export function SettingsHome() {
           description: copy.rows.system,
           icon: Activity,
           onSelect: () => openTab('system')
+        },
+        {
+          id: 'knowledge-base',
+          label: 'Knowledge Base',
+          description: 'Collega la KB aziendale e controlla i reparti rilevati.',
+          icon: FolderOpen,
+          onSelect: () => openTab('knowledge-base')
         }
       ]
     },
@@ -301,6 +320,23 @@ export function SettingsHome() {
       ]
     }
   ]
+
+  // A product without its own account, plans and usage shows no such row: drop them here (and the
+  // section that held only them) instead of teaching every consumer about the distribution.
+  const visibleSections = sections
+    .map(section => ({
+      ...section,
+      // A section whose rows changed may no longer be about what upstream says it is.
+      ...(settingsSectionCopy(section.id) ?? {}),
+      rows: section.rows
+        .filter(row =>
+          settingsViewAllowed(row.id) &&
+          (row.id !== 'documentation' || showStockModel) &&
+          (row.id !== 'knowledge-base' || knowledgeBaseAvailable)
+        )
+        .map(row => ({ ...row, label: settingsLabel(row.id, row.label) }))
+    }))
+    .filter(section => section.rows.length > 0)
 
   const description: ReactNode = (
     <span className="settings-home-description">
@@ -356,7 +392,7 @@ export function SettingsHome() {
               </div>
             </section>
           )}
-          {sections.map(section => (
+          {visibleSections.map(section => (
             <SettingsGroup description={section.description} key={section.id} title={section.title}>
               <PageCard className="global-settings-card">
                 {section.rows.map((row, index) => (

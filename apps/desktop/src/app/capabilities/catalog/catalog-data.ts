@@ -1,7 +1,8 @@
 import { skillCatalogInstallIdentifier } from '@hermes/shared'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 
-import { CATALOG_ORIGIN } from '@/lib/plugin-catalog'
+import { remoteCatalogAllowed } from '@/distribution'
+import { approvedPluginRows, CATALOG_ORIGIN } from '@/lib/plugin-catalog'
 import { queryClient } from '@/lib/query-client'
 
 import { curatedFeaturedRank, curationOwnsArtwork, officialCatalogArtwork } from './catalog-curation'
@@ -126,7 +127,7 @@ function catalogLinks(kind: CatalogKind, row: any, rawName: string, source: stri
         : null,
     sourceUrl: webUrl(row.repo || row.sourceUrl),
     docsUrl:
-      webUrl(row.docsUrl) || (text(row.docsPath) ? `${CATALOG_ORIGIN}/docs/user-guide/skills/${text(row.docsPath)}` : null),
+      webUrl(row.docsUrl ?? row.docs_url) || (text(row.docsPath) ? `${CATALOG_ORIGIN}/docs/user-guide/skills/${text(row.docsPath)}` : null),
     imageUrl: curationOwnsArtwork(kind, row) ? officialCatalogArtwork(kind, row) : catalogImageUrl(row.image),
     screenshots:
       kind === 'plugins'
@@ -158,12 +159,12 @@ function catalogEntry(kind: CatalogKind, row: any): CatalogEntry {
   const category = text(row.category) || 'uncategorized'
   const categoryLabel = text(row.categoryLabel) || category
   const tags = strings(row.tags)
-  const tools = strings(caps.providesTools)
-  const hooks = strings(caps.providesHooks)
-  const middleware = strings(caps.providesMiddleware)
+  const tools = strings(caps.providesTools ?? caps.provides_tools)
+  const hooks = strings(caps.providesHooks ?? caps.provides_hooks)
+  const middleware = strings(caps.providesMiddleware ?? caps.provides_middleware)
   const commands = strings(row.commands)
   const platforms = strings(row.platforms)
-  const requirements = strings(kind === 'plugins' ? caps.requiresEnv : row.envVars)
+  const requirements = strings(kind === 'plugins' ? caps.requiresEnv ?? caps.requires_env : row.envVars)
   const author = text(row.maintainer ?? row.author)
   const description = text(row.description)
 
@@ -181,7 +182,7 @@ function catalogEntry(kind: CatalogKind, row: any): CatalogEntry {
     sha: text(row.sha),
     subdir: text(row.subdir),
     version: text(row.version),
-    requiresHermes: text(row.requiresHermes),
+    requiresHermes: text(row.requiresHermes ?? row.requires_hermes),
     tags,
     tools,
     hooks,
@@ -240,6 +241,10 @@ export function parseCatalog(kind: CatalogKind, data: unknown): CatalogEntry[] {
 }
 
 export async function fetchCatalog(kind: CatalogKind): Promise<CatalogEntry[]> {
+  if (!remoteCatalogAllowed()) {
+    return kind === 'plugins' ? parseCatalog(kind, approvedPluginRows()) : []
+  }
+
   // Bound inactivity, not total transfer time: a large skills snapshot can
   // take minutes on a healthy slow connection. Headers and each body chunk
   // get the same deadline; an actually stalled download still terminates.

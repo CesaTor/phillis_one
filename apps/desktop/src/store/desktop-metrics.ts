@@ -41,6 +41,7 @@ import { atom } from 'nanostores'
 
 import { $apiRequestScope } from '@/api/client'
 import { $workspaceMode } from '@/components/pane-shell/workspace-scope'
+import { metricsAllowed } from '@/distribution'
 import { KEYBIND_ACTION_IDS, KEYBIND_READONLY } from '@/lib/keybinds/actions'
 import { readJson, writeJson } from '@/lib/storage'
 
@@ -516,7 +517,9 @@ function ownsRequestScope(candidate: string | null): boolean {
 }
 
 export function desktopMetricsEnabled(): boolean {
-  return ownsRequestScope(boundOwner) && $desktopMetricsGate.get() === 'on'
+  // A distribution that does not collect telemetry has no gate to open: every capture below
+  // reads this one predicate, so the whole module goes quiet without touching its internals.
+  return metricsAllowed() && ownsRequestScope(boundOwner) && $desktopMetricsGate.get() === 'on'
 }
 
 /** FNV-1a: the local key never carries a profile name. */

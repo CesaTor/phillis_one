@@ -13,6 +13,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from agent.distribution_identity import active_distribution
+
 
 def _pc():
     """The facade, read at call time: tests patch ``plugins_cmd.<name>`` and sibling calls must see it."""
@@ -29,6 +31,8 @@ def _pull_plugin_update(target: Path, pinned_msg, not_git_msg, before_pull=None,
     scan the candidate tree the same way: *force* or a truthy *scan_decision_cb* accepts a caution
     verdict, nothing accepts a dangerous one. *surface_gate(manifest, tree)* may refuse the candidate
     before publication (unattended updates: :func:`~hermes_cli.plugins_auto_update.unattended_gate`)."""
+    if active_distribution():
+        raise _pc().PluginOperationError("ReQurv One updates plugins only to approved catalog pins.")
     metadata = _pc()._read_install_metadata()
     install_record = metadata.get(target.name, {})
     if install_record.get("pinned") is True:

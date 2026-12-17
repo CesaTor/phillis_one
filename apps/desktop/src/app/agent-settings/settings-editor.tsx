@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 import { TabDropdown } from '@/components/ui/tab-dropdown'
+import { onlyProviders, settingsLabel } from '@/distribution'
 import { useI18n } from '@/i18n'
 
 import { CapabilitiesView } from '../capabilities'
@@ -317,7 +318,11 @@ interface AgentProviderSettingsProps extends SettingsPageProps {
 }
 
 // Providers & Keys (Figma 895:21016): accounts, then API keys, then custom endpoints under Advanced.
+// A product that ships ONE provider has no accounts to sign into and no custom endpoints: only the
+// key section survives, named after that provider.
 const PROVIDER_SECTIONS = ['accounts', 'keys'] as const
+const productProviderSections = () =>
+  onlyProviders() ? (['keys'] as const) : PROVIDER_SECTIONS
 
 function AgentProviderSettings({
   params,
@@ -334,7 +339,7 @@ function AgentProviderSettings({
 
   const titles: Record<(typeof PROVIDER_SECTIONS)[number], string> = {
     accounts: t.settings.nav.providerAccounts,
-    keys: t.settings.nav.providerApiKeys
+    keys: settingsLabel('providers', t.settings.nav.providerApiKeys)
   }
 
   // Every view is on this page, so a cross-link ("Have an API key instead?") moves to its section;
@@ -361,19 +366,22 @@ function AgentProviderSettings({
 
   return (
     <SettingsOverview>
-      {PROVIDER_SECTIONS.map(view => (
+      {productProviderSections().map(view => (
         <section className="agent-settings-group" id={`agent-providers-${view}`} key={view}>
-          <h3>{titles[view]}</h3>
+          {/* One provider: the page title already says Hive Keys, so the section heading repeats it. */}
+          {onlyProviders() ? null : <h3>{titles[view]}</h3>}
           {providers(view)}
         </section>
       ))}
-      <SettingsDisclosure
-        description={layout.summaries.providers}
-        open={requested === 'custom-endpoints'}
-        title={t.settings.sections.advanced}
-      >
-        {providers('custom-endpoints')}
-      </SettingsDisclosure>
+      {onlyProviders() ? null : (
+        <SettingsDisclosure
+          description={layout.summaries.providers}
+          open={requested === 'custom-endpoints'}
+          title={t.settings.sections.advanced}
+        >
+          {providers('custom-endpoints')}
+        </SettingsDisclosure>
+      )}
       {requested === 'local' && (
         <Button onClick={() => onViewChange('local')}>{t.settings.nav.providerLocalModels}</Button>
       )}

@@ -12,7 +12,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const electron = vi.hoisted(() => ({
   handlers: new Map<string, (...args: unknown[]) => unknown>(),
-  showItemInFolder: vi.fn()
+  showItemInFolder: vi.fn(),
+  installDesktopPluginFromGit: vi.fn(),
+  probePluginRepo: vi.fn(),
+  identity: { distribution: null as null | string, approvedPluginCatalog: {
+    entries: [{ name: 'approved', repo: 'https://example.com/approved', sha: 'a'.repeat(40), subdir: 'app' }],
+    removed: []
+  } }
 }))
 
 vi.mock('electron', () => ({
@@ -28,7 +34,11 @@ vi.mock('electron', () => ({
   }
 }))
 
-vi.mock('./desktop-plugin-install', () => ({ installDesktopPluginFromGit: vi.fn(), probePluginRepo: vi.fn() }))
+vi.mock('./desktop-plugin-install', () => ({
+  installDesktopPluginFromGit: electron.installDesktopPluginFromGit,
+  probePluginRepo: electron.probePluginRepo
+}))
+vi.mock('./product-identity', () => ({ PRODUCT_IDENTITY: electron.identity }))
 vi.mock('./desktop-plugins-root', () => ({
   DESKTOP_PLUGINS_DIR: 'desktop-plugins',
   ensureDir: vi.fn(async (dir: string) => dir),
@@ -55,6 +65,29 @@ const reveal = (target: string) => electron.handlers.get('hermes:fs:reveal')!({}
 
 afterEach(() => {
   electron.showItemInFolder.mockClear()
+  electron.installDesktopPluginFromGit.mockClear()
+  electron.probePluginRepo.mockClear()
+  electron.identity.distribution = null
+})
+
+it('only inspects and installs the release-pinned source in ReQurv', async () => {
+  electron.identity.distribution = 'reagent'
+  const probe = electron.handlers.get('hermes:plugin:probe')!
+  const install = electron.handlers.get('hermes:plugin:installDesktop')!
+  const { name: catalogName, repo, sha, subdir } = electron.identity.approvedPluginCatalog.entries[0]!
+  const identifier = `${repo}#${subdir}`
+
+  await expect(probe({}, { identifier, ref: 'b'.repeat(40) })).resolves.toMatchObject({ ok: false })
+  await expect(install({}, { identifier: repo, sha, catalogName })).resolves.toMatchObject({ ok: false })
+  expect(electron.probePluginRepo).not.toHaveBeenCalled()
+  expect(electron.installDesktopPluginFromGit).not.toHaveBeenCalled()
+
+  await probe({}, { identifier, ref: sha })
+  await install({}, { identifier, sha, catalogName })
+  expect(electron.probePluginRepo).toHaveBeenCalledWith('git', identifier, { ref: sha })
+  expect(electron.installDesktopPluginFromGit).toHaveBeenCalledWith(
+    'git', identifier, expect.any(String), expect.objectContaining({ sha, catalogName })
+  )
 })
 
 describe('hermes:fs:reveal', () => {

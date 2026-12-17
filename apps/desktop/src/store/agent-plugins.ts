@@ -141,7 +141,10 @@ export interface AgentPluginToggleResult {
 // list is the fallback for older backends whose rows predate a reliable
 // `source` field — same curation stance as desktop-slash-commands.ts.
 const HIDDEN_KEY_PREFIXES = ['dashboard_auth/', 'model-providers/', 'platforms/']
-const MANAGEABLE_BUNDLED_KEYS = new Set(['disk-cleanup', 'security-guidance'])
+// `hermes-kb` is the company knowledge base: an optional feature a customer may not want at all,
+// so it stays switchable here like disk-cleanup/security-guidance, even though it configures
+// itself from its own Knowledge Base page rather than a settings form.
+const MANAGEABLE_BUNDLED_KEYS = new Set(['disk-cleanup', 'hermes-kb', 'security-guidance'])
 
 export const isDesktopRelevantPlugin = (row: AgentPluginRow): boolean => {
   if (row.source === 'bundled') {

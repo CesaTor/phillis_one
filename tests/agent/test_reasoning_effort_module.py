@@ -184,3 +184,26 @@ class TestRequestedEffort:
         assert requested_effort({"enabled": False, "effort": "high"}) is None
         assert requested_effort("not-a-dict") is None
         assert requested_effort({"effort": ""}) is None
+
+
+class TestProviderProfileDeclaredEfforts:
+    def test_provider_profile_declares_the_levels_its_models_accept(self, monkeypatch):
+        import providers
+        from agent.reasoning_effort import explicit_route_efforts
+
+        class Profile:
+            model_capabilities = {
+                "requrv-small-3.8": {"reasoning_efforts": ["low", "medium", "xhigh"]},
+            }
+
+        monkeypatch.setattr(providers, "get_provider_profile", lambda slug: Profile() if slug == "requrv-hive" else None)
+
+        assert explicit_route_efforts("requrv-hive", "requrv-small-3.8") == ("low", "medium", "xhigh")
+
+    def test_unknown_provider_or_model_stays_generic(self, monkeypatch):
+        import providers
+        from agent.reasoning_effort import explicit_route_efforts
+
+        monkeypatch.setattr(providers, "get_provider_profile", lambda slug: None)
+
+        assert explicit_route_efforts("requrv-hive", "requrv-small-3.8") == ()

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { $apiRequestScope } from '@/api/client'
+import type * as DistributionModule from '@/distribution'
 import { existingUserVerdict } from '@/lib/existing-user'
 
 import {
@@ -23,6 +24,17 @@ import {
 } from './rename-splash'
 import { $shellChoice } from './shell-variant'
 
+const distribution = vi.hoisted(() => ({ personalization: true }))
+
+vi.mock('@/distribution', async importOriginal => {
+  const actual = await importOriginal<typeof DistributionModule>()
+
+  return {
+    ...actual,
+    personalizationAllowed: () => distribution.personalization
+  }
+})
+
 const evidence = { sessionsSettled: true, setupRunning: false, chats: 0, agents: 1, routines: 0 }
 
 function recorded(): string {
@@ -36,6 +48,7 @@ function recorded(): string {
 
 beforeEach(() => {
   immediateMetricsLocks()
+  distribution.personalization = true
   window.localStorage.clear()
   resetDesktopMetricsForTests()
   $apiRequestScope.set({ connectionId: 'gateway', profile: 'default' })
@@ -106,6 +119,22 @@ describe('rename splash', () => {
     dismissRenameSplash('escape')
     expect($renameSplash.get()).toBeNull()
     expect($guidanceLedger.get().renameSplash).toBe('seen')
+  })
+
+  it('never shows the redesign splash when the product disables personalization', () => {
+    distribution.personalization = false
+
+    considerRenameSplash('existing')
+
+    expect($renameSplash.get()).toBeNull()
+    expect($guidanceLedger.get().renameSplash).toBe('not_applicable')
+    expect($renameSplashReopenable.get()).toBe(false)
+
+    $guidanceLedger.set({ renameSplash: 'seen' })
+    reopenRenameSplash()
+
+    expect($renameSplash.get()).toBeNull()
+    expect($renameSplashReopenable.get()).toBe(false)
   })
 
   it('records closed codes only behind consent: shown, each row once per showing, how it closed, reopened', async () => {

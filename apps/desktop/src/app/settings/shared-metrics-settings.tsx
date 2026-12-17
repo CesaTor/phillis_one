@@ -2,6 +2,7 @@ import { useStore } from '@nanostores/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { DocsLink } from '@/components/onboarding/flow'
+import { metricsAllowed } from '@/distribution'
 import { useI18n } from '@/i18n'
 import { $activeConnectionId } from '@/store/connections'
 import { captureDesktopMetricsGate } from '@/store/desktop-metrics'
@@ -29,6 +30,10 @@ import { SettingsCard } from './settings-card'
 export function SharedMetricsSettings() {
   const profile = useStore($settingsScopeProfile)
   const connectionId = useStore($activeConnectionId)
+
+  if (!metricsAllowed()) {
+    return null
+  }
 
   return (
     <SharedMetricsSettingsForOwner

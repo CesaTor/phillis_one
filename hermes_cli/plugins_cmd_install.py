@@ -16,7 +16,9 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from agent.distribution_identity import active_distribution
 from hermes_cli.cli_output import line_input
+from hermes_cli.plugin_catalog import get_catalog_entry
 from hermes_cli.plugin_install_phase import InstallPhase
 
 logger = logging.getLogger(__name__)
@@ -468,6 +470,14 @@ def _clone_at_reviewed_commit(tmp_clone: Path, git_url: str, requested_revision:
     return head
 
 
+def _refuse_unapproved_install(identifier: str, revision, catalog, allow_removed: bool) -> None:
+    """ReQurv One installs a catalog entry only, and only at that entry's commit and source."""
+    if not active_distribution():
+        return
+    entry = get_catalog_entry(catalog["name"]) if catalog else None
+    if entry is None or identifier != entry.install_identifier or revision != entry.sha or allow_removed:
+        raise _pc().PluginOperationError("ReQurv One installs only approved plugins at the catalog pin.")
+
 def _install_plugin_core(
     identifier: str,
     *,
@@ -510,6 +520,7 @@ def _install_plugin_core(
     re-clone); None lets *force* decide both, as ``install --force`` does. *inspected_sha*: see
     :func:`_clone_at_reviewed_commit`."""
     requested_revision = _pc()._normalize_exact_revision(ref) if ref is not None else None
+    _refuse_unapproved_install(identifier, requested_revision, catalog, allow_removed)
     try:
         git_url, subdir = _pc()._resolve_git_url(identifier)
     except ValueError as e:
@@ -980,6 +991,12 @@ def _resolve_source(identifier: str, catalog_name: Optional[str]) -> tuple:
     return entry, identifier, warnings, None
 
 
+def _refuse_unapproved_source(entry, ref: Optional[str], approved_only: bool) -> Optional[dict]:
+    """ReQurv One installs a catalog entry only, and only at the commit that entry pins."""
+    if not approved_only or (entry is not None and (ref is None or ref.lower() == entry.sha)):
+        return None
+    return {"ok": False, "error": "ReQurv One installs only approved plugins at the catalog pin."}
+
 def _place_tree(entry, identifier: str, *, force: bool, ref: Optional[str], assume_deps_consent: bool,
                 step: Callable[[InstallPhase], None], inspected_sha: Optional[str] = None,
                 scan_notes: Optional[list] = None, capability_consent: Optional[dict] = None) -> tuple | dict:
@@ -991,8 +1008,14 @@ def _place_tree(entry, identifier: str, *, force: bool, ref: Optional[str], assu
     *scan_notes* collects the maintainer-reviewed findings a catalog install's scan let through."""
     from hermes_cli import plugins_cmd_catalog as catalog
     ref = (ref or "").strip() or None
-    inspected_sha = None if ref else inspected_sha
-    on_disk = _catalog_install_on_disk(entry.name, ref, inspected_sha) if entry is not None and not force else None
+    approved_only = bool(active_distribution())
+    refusal = _refuse_unapproved_source(entry, ref, approved_only)
+    if refusal is not None:
+        return refusal
+    inspected_sha = None if ref and not approved_only else inspected_sha
+    on_disk = None
+    if entry is not None and not force:
+        on_disk = _catalog_install_on_disk(entry.name, entry.sha if approved_only else ref, inspected_sha)
     if on_disk is not None:
         if capability_consent is not None:
             from hermes_cli.plugin_capabilities import validate_install_consent

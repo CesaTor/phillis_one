@@ -151,6 +151,15 @@ def build_models_payload(
 
     drop_unofferable_model_ids(rows)
 
+    # The product ships one provider: every other row (ambient providers, custom endpoints, local
+    # runtime) is absent server-side, not merely hidden by the renderer.
+    from agent.distribution_identity import active_distribution
+
+    if active_distribution():
+        from hermes_cli.auth_requrv import is_approved_provider
+
+        rows = [row for row in rows if is_approved_provider(row.get("slug"))]
+
     return {"providers": rows, "model": ctx.current_model, "provider": ctx.current_provider}
 
 

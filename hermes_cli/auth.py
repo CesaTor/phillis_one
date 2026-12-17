@@ -1,3 +1,4 @@
+# health: allow FILE_LINES -- ReQurv One's routing gate is 2 lines at the resolver's entry (the logic lives in auth_requrv.py); this file is already over target and cannot shrink otherwise
 """Multi-provider authentication system for Hermes Agent.
 
 - ``ProviderConfig`` / ``PROVIDER_REGISTRY`` describe every known inference provider.
@@ -33,6 +34,7 @@ from urllib.parse import urlparse
 from agent.auxiliary_unavailable import no_provider_message_for_profile
 from hermes_constants import OPENROUTER_BASE_URL, display_hermes_home, hermes_home_key, mkdir_under_hermes_home, secure_parent_dir
 from agent.credential_persistence import sanitize_borrowed_credential_payload
+from agent.distribution_identity import active_distribution
 from hermes_cli.auth_store_paths import _resolved_key, open_lock_file, store_lock_path
 from hermes_cli.auth_store_read import read_store_text
 from utils import atomic_json_write, env_float, file_cache_version, is_truthy_value
@@ -1620,6 +1622,9 @@ def resolve_provider(
     """
     normalized = (requested or "auto").strip().lower()
     normalized = _plugin_aliases().get(normalized, normalized)
+    if active_distribution():
+        from hermes_cli.auth_requrv import resolve_requrv_provider
+        return resolve_requrv_provider(normalized, _scoped_key_env_reader())
 
     if normalized in ("openrouter", "custom") or _registry_lookup(normalized) is not None:
         return normalized

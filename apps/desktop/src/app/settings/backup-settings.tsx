@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
 import { Button } from '@/components/ui/button'
+import { cloudTransferAllowed } from '@/distribution'
 import type { DesktopCloudAgent, DesktopCloudOrg } from '@/global'
 import { useI18n } from '@/i18n'
 import type { BackupTransferTranslations } from '@/i18n/types_backup_transfer'
@@ -439,7 +440,7 @@ export function BackupSettings() {
   const owner = useMemo(() => ({ connectionId, profile }), [connectionId, profile])
   const { search } = useLocation()
   const hint = useMemo(() => (new URLSearchParams(search).get(CLOUD_AGENT_PARAM) ?? '').trim(), [search])
-  const transfer = transferAvailable()
+  const transfer = transferAvailable() && cloudTransferAllowed()
   const redesign = usePortalShell()
   // Backup is also the first leg of a transfer: both copy config.yaml. Until the machine answers,
   // neither starts (Transfer's card opens a cloud sign-in on mount).

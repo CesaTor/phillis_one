@@ -21,6 +21,10 @@ export const enOnboarding: Translations['onboarding'] = {
   localModelsPitch: 'No account needed — download a model and run it on this machine',
   openRouterPitch: 'One key, hundreds of models — a solid default',
   apiKeyOptions: {
+    'requrv-hive': {
+      short: 'ReQurv One runs on it',
+      description: 'Your ReQurv Hive key. It is the only provider ReQurv One uses.'
+    },
     fireworks: {
       short: 'direct model API',
       description: 'Direct access to models hosted by Fireworks AI.'

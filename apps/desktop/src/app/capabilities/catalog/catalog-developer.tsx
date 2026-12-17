@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
+import { developerCatalogAllowed } from '@/distribution'
 import { useI18n } from '@/i18n'
 import { openExternalLink } from '@/lib/external-link'
 import { PLUGIN_CATALOG_DOCS_URL, SKILLS_DOCS_URL, SUBMIT_MOD_URL } from '@/lib/plugin-catalog'
@@ -12,6 +13,12 @@ import type { CatalogKind } from './catalog-data'
 export function CatalogDeveloper({ kind, actions }: { kind: CatalogKind; actions?: ReactNode }) {
   const { t } = useI18n()
   const d = t.catalog.developer
+
+  // "Submit your mod / read the catalog docs" is for people who build plugins. This product ships
+  // its catalog; the user is not one of them, so the section does not exist.
+  if (!developerCatalogAllowed()) {
+    return null
+  }
 
   return (
     <section data-catalog-section="developer">

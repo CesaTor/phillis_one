@@ -11,6 +11,7 @@
 
 import { atom, computed } from 'nanostores'
 
+import { personalizationAllowed } from '@/distribution'
 import type { ExistingUserVerdict } from '@/lib/existing-user'
 
 import { $guidanceLedger, guidanceMark, markGuidance } from './guidance-ledger'
@@ -23,8 +24,8 @@ export type RenameSplashRow = 'agents' | 'chats' | 'library' | 'machines' | 'not
 /** Why the splash is on screen: it showed itself, or the tray reopened it. Null while closed. */
 export const $renameSplash = atom<null | 'reopened' | 'shown'>(null)
 
-/** The tray offers the splash again once it has been seen. */
-export const $renameSplashReopenable = computed($guidanceLedger, ledger => ledger.renameSplash === 'seen')
+/** The tray offers the splash again once it has been seen; products without the redesign tour never do. */
+export const $renameSplashReopenable = computed($guidanceLedger, ledger => personalizationAllowed() && ledger.renameSplash === 'seen')
 
 // Each row counts once per showing: hovering back and forth is reading, not new interest.
 const rowsNoted = new Set<RenameSplashRow>()
@@ -47,6 +48,12 @@ export function considerRenameSplash(verdict: ExistingUserVerdict): void {
     return
   }
 
+  if (!personalizationAllowed()) {
+    markGuidance('renameSplash', 'not_applicable')
+
+    return
+  }
+
   if (verdict === 'fresh') {
     markGuidance('renameSplash', 'not_applicable')
 
@@ -57,7 +64,7 @@ export function considerRenameSplash(verdict: ExistingUserVerdict): void {
 }
 
 export function reopenRenameSplash(): void {
-  if ($renameSplash.get() || !$renameSplashReopenable.get()) {
+  if (!personalizationAllowed() || $renameSplash.get() || !$renameSplashReopenable.get()) {
     return
   }
 

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 
 import { Codicon } from '@/components/ui/codicon'
 import { DropdownMenuItem, dropdownMenuRow, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
+import { advancedModelPickerAllowed } from '@/distribution'
 import { cn } from '@/lib/utils'
 
 interface ModelCatalogFooterProps {
@@ -26,6 +27,12 @@ export function ModelCatalogFooter({
   onEditModels,
   slugEntry
 }: ModelCatalogFooterProps) {
+  // A single-provider product chooses among the models the key unlocks; it does not
+  // add providers, custom slugs or a model-visibility catalogue.
+  if (!advancedModelPickerAllowed()) {
+    return <>{footer}</>
+  }
+
   return (
     <>
       <DropdownMenuSeparator className="mx-0" />

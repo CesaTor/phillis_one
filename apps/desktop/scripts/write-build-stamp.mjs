@@ -37,7 +37,12 @@ function tryExec(argv, opts) {
 export function fromCI(env = process.env) {
   const sha = env.GITHUB_SHA
   if (!sha) return null
-  const branch = env.GITHUB_REF_NAME || env.GITHUB_HEAD_REF || null
+  // A tag is not a branch. The first-launch bootstrap checks the commit out ON a branch, so a
+  // tag-shaped ref here becomes "commit … is not on branch v2.0.8" on the user's machine.
+  // An explicit branch (HERMES_INSTALL_BRANCH) wins over the ref, and a tag ref is ignored.
+  const tagRef = env.GITHUB_REF_TYPE === 'tag'
+  const branch =
+    env.HERMES_INSTALL_BRANCH || (tagRef ? null : env.GITHUB_REF_NAME || env.GITHUB_HEAD_REF || null)
   return {
     commit: sha,
     branch: branch,
@@ -272,6 +277,10 @@ export function buildStampPayload(stamp, env = process.env, platform = process.p
     ...base,
     payload: variant === "store" ? "bundled" : variant || "bootstrap",
     distribution: "desktop-app",
+    // The product this artifact belongs to. The packaged app is launched without the build's
+    // environment, so product-identity.cjs reads this back from resources/install-stamp.json to
+    // pick its own userData directory, deeplink scheme and name.
+    productDistribution: env.HERMES_DISTRIBUTION || null,
 
     updateMechanism: commitBuild ? 'external' : updateMechanism,
     tag: channelBuild?.receiverCandidate ? channelBuild.releaseTag : env.HERMES_PAYLOAD_TAG || null,

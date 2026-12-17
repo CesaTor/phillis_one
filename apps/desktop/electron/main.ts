@@ -1,3 +1,4 @@
+// health: allow FILE_LINES -- distribution wiring: the product home claim and the launcher rung (logic in product-home.ts); upstream's 17k-line module cannot absorb it elsewhere
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
 
 import { createGlobalRemoteSessionRoute, probeRemoteAuthMode } from './global-remote-session-route'
@@ -365,7 +366,6 @@ import type { MacApplicationsGuardResult } from './mac-applications-guard'
 import { resolveMacAppBundle } from './mac-bundle-location'
 import { resolvePosixGitBinary, runOptionalGit } from './mac-clt-git'
 import { registerMachineProfile } from './machine-profile'
-import { resolveMainHermesHome } from './main-hermes-home'
 import { createMainProcessLagWatchdog } from './main-process-lag-watchdog'
 import { activateWindow, ensureMainWindow, handleSecondInstance, shouldQuitOnLastChatClosed } from './main-window-lifecycle'
 import { createManagedSshRecoveryJournal } from './managed-ssh-recovery-journal'
@@ -466,7 +466,9 @@ import { joinPrimaryBoot, primaryBootRequest, primaryDialClaimKey, primaryProfil
 import { rehomePrimaryConnection } from './primary-connection-rehome'
 import { PrimaryProfilePin, resolveLaunchProfile } from './primary-profile-pin'
 import { connectPrimaryRemote } from './primary-remote-startup'
+import { claimProductHermesHome, productAdoptsLauncherInstalls } from './product-home'
 import { applyDesktopIdentity, PRODUCT_IDENTITY } from './product-identity'
+import { applyProductUpdate, isLightBackendBehindAppStamp, type ProductUpdateResult } from './product-update'
 import { invalidateLocalGatewayRoute, sendProfileApiRequest } from './profile-api-redial'
 import { registerProfileBackendIpc } from './profile-backend-ipc'
 import {
@@ -740,6 +742,7 @@ import {
   shouldSurfaceErrorForRendererStackCookieCrashLoop,
   writeGpuStackCookieMarker
 } from './windows-stack-cookie-fallback'
+import { readWindowsUserEnvVar } from './windows-user-env'
 import { isPackagedInstallPath as isPackagedInstallPathUnderRoots } from './workspace-cwd'
 import { readWslWindowsClipboardImage } from './wsl-clipboard-image'
 import { resolvePickerDefaultPath, setActiveGatewayProfile, setWslBridgeProfileState } from './wsl-path-bridge'
@@ -1245,7 +1248,11 @@ if (INSTALL_STAMP) {
 
 const DESKTOP_PROFILE_CONFIG_PATH: string = path.join(app.getPath('userData'), 'active-profile.json')
 
-const HERMES_HOME: string = resolveMainHermesHome(app.getPath('home'))
+const HERMES_HOME: string = claimProductHermesHome({
+  home: app.getPath('home'),
+  directoryExists,
+  readWindowsHome: (): string | null => readWindowsUserEnvVar('HERMES_HOME')
+})
 
 // #77311: `desktop.electron_flags` and the renderer heap ceiling
 // (`desktop.renderer_max_old_space_mb`) used to reach Chromium only through
@@ -1414,6 +1421,7 @@ const windowChrome = createWindowChromeBands<BrowserWindow>({
 const APP_ICON_PATHS = appIconCandidates({
   isWindows: IS_WINDOWS,
   appRoot: APP_ROOT,
+  iconDir: PRODUCT_IDENTITY.iconDir,
   resourcesPath: process.resourcesPath,
   unpackedPathFor
 })
@@ -4721,6 +4729,34 @@ const installedRuntimeGate = createInstalledRuntimeGate(process.env, rememberLog
 // Boot rungs fall through to the first-run install card, so a timed-out probe is "unknown", not "absent" (#79087).
 const BOOT_RUNG_PROBE = { hermesHome: HERMES_HOME, onProbeTimeout: 'accept', log: rememberLog } as const
 
+/**
+ * True when a light artifact's app stamp is ahead of the backend checkout it boots. Reads the
+ * checkout's own install-stamp.json (written by the source completion tail): no git and no
+ * subprocess here. `install.ps1` clones the backend with `--filter=blob:none`, so asking git
+ * about the newer stamp commit triggers a promisor lazy fetch from GitHub; that can outlast any
+ * timeout and once aborted the app's boot ("Desktop boot failed: git timed out").
+ */
+function lightBackendBehindAppStamp(): boolean {
+  try {
+    if (!INSTALL_STAMP || INSTALL_STAMP.payload !== 'light') {
+      return false
+    }
+
+    return isLightBackendBehindAppStamp({
+      payload: INSTALL_STAMP.payload,
+      stampSource: INSTALL_STAMP.source,
+      stampCommit: INSTALL_STAMP.commit,
+      appVersion: INSTALL_STAMP.baseVersion ?? INSTALL_STAMP.displayVersion,
+      checkoutStamp: readCanonicalInstallStamp()
+    })
+  } catch (error) {
+    rememberLog(`[bootstrap] light backend skew check failed: ${error instanceof Error ? error.message : String(error)}`)
+
+    return false
+  }
+}
+
+// health: allow CC -- one product gate at the entry of upstream's own ladder
 async function resolveHermesBackend(backendArgs: string[], progress?: typeof advanceBootProgress): Promise<ResolvedHermesBackend> {
   const payload = await runnableBundledPayload(rememberLog, progress)
 
@@ -4844,6 +4880,27 @@ async function resolveHermesBackend(backendArgs: string[], progress?: typeof adv
 
   const activeRuntime: ActiveRuntimeState = activeRuntimeState(activeBackend)
 
+  // A light artifact ships only the desktop app: its backend is the separate checkout the first-run
+  // bootstrap created, and installing a newer Setup over the app does not touch it. When the
+  // checkout's own stamp names an older release than this app, run the installer once so
+  // install.ps1 moves an existing checkout forward to the release — otherwise the window runs the
+  // new renderer over an old agent.
+  if (activeBackend && !bootstrapRepairRequested && INSTALL_STAMP?.payload === 'light') {
+    const behind = lightBackendBehindAppStamp()
+
+    if (behind) {
+      rememberLog(
+        `[bootstrap] light backend checkout is behind this app's stamp (${INSTALL_STAMP.commit?.slice(0, 12)}); ` +
+          're-running the installer to move it forward'
+      )
+      bootstrapRepairRequested = true
+      // A repair must go straight through the installer: without this the first-run setup gate
+      // treats the sentinel as a fresh machine and asks "Connect or install ReQurv One", stalling
+      // an update that the user never asked to configure.
+      getFirstRunSetupGate().continueLocal()
+    }
+  }
+
   if (activeBackend && !bootstrapRepairRequested) {
     if (!activeRuntime.hasValidMarker) {
       rememberLog(
@@ -4858,12 +4915,16 @@ async function resolveHermesBackend(backendArgs: string[], progress?: typeof adv
     rememberLog('[bootstrap] repair requested; bypassing the usable active runtime to re-run the installer')
   } else {
     // 5. A source install a launcher published at a fixed user-bin location (backend-resolution).
-    const userBackend: SourceBackend | null = await resolvePublishedLauncherInstall(installedRuntimeGate, backendArgs, {
-      activeRoot: ACTIVE_HERMES_ROOT,
-      hermesHome: HERMES_HOME,
-      isWindows: IS_WINDOWS,
-      log: rememberLog
-    })
+    //    A product with its own home (ReAgent's ~/.reagent) never adopts one: those launchers
+    //    belong to upstream Hermes.
+    const userBackend: SourceBackend | null = productAdoptsLauncherInstalls()
+      ? await resolvePublishedLauncherInstall(installedRuntimeGate, backendArgs, {
+          activeRoot: ACTIVE_HERMES_ROOT,
+          hermesHome: HERMES_HOME,
+          isWindows: IS_WINDOWS,
+          log: rememberLog
+        })
+      : null
 
     if (userBackend) {
       return userBackend
@@ -12877,7 +12938,7 @@ function createWindow(bootRenderer?: { index: string; missing: string[] } | null
     // Packaged builds keep the bundle icon so macOS can style it (#73195).
     if (icon && shouldOverrideDockIcon({ platform: process.platform, isPackaged: app.isPackaged })) {
       // The window icon is full-bleed for Linux; the Dock wants the mac grid.
-      app.dock?.setIcon(resolveAppIcon([path.join(APP_ROOT, 'assets', 'icon-mac.png')]) ?? icon)
+      app.dock?.setIcon(resolveAppIcon([path.join(APP_ROOT, PRODUCT_IDENTITY.iconDir, 'icon-mac.png')]) ?? icon)
     }
   }
 
@@ -16325,6 +16386,37 @@ ipcMain.handle('hermes:updates:apply', async (_event, payload) =>
     message: error?.message || String(error)
   }))
 )
+
+// ReQurv One's own update apply, driven from the stable/canary row in About: the renderer checked
+// the product's releases, this downloads the verified installer and swaps the app. Product-only.
+ipcMain.handle('hermes:product-update:apply', async (event, raw): Promise<ProductUpdateResult> => {
+  if (PRODUCT_IDENTITY.distribution !== 'reagent') {
+    return { ok: false, error: 'not-product' }
+  }
+
+  const sender = event.sender
+  const result = await applyProductUpdate(raw, {
+    platform: process.platform,
+    arch: process.arch,
+    repository: PRODUCT_IDENTITY.sourceRepository,
+    tempDir: app.getPath('temp'),
+    execPath: process.execPath,
+    appName: PRODUCT_IDENTITY.displayName,
+    emit: progress => {
+      if (!sender.isDestroyed()) {
+        sender.send('hermes:product-update:progress', progress)
+      }
+    },
+    log: rememberLog
+  })
+
+  if (result.ok && result.restarting) {
+    rememberLog('[product-update] installer staged; quitting so it can swap the app')
+    setTimeout(() => app.quit(), 500)
+  }
+
+  return result
+})
 
 ipcMain.handle('hermes:updates:channel:set', async (_event, name: unknown): Promise<UpdaterStatusWire> => {
   assertSourceUpdateChannel(INSTALL_STAMP)

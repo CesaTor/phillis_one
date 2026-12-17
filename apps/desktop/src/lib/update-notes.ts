@@ -6,7 +6,10 @@
  * caller keeps the commit changelog when nothing comes back.
  */
 
-const REPOSITORY = 'NousResearch/hermes-agent'
+import { releaseRepository } from '@/distribution'
+
+// The product follows its own releases; upstream follows the official repository.
+const REPOSITORY = releaseRepository()
 const API = `https://api.github.com/repos/${REPOSITORY}`
 const SITE = `https://github.com/${REPOSITORY}`
 const MAX_ITEMS = 5

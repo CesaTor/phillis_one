@@ -1,0 +1,426 @@
+name: ReQurv One release
+
+# Signed installers, published to the GitHub Release of the tag that started the run.
+#
+# Release = a tag vX.Y.Z on this branch. The same tag is what the product's update channel
+# resolves (`hermes_cli.source_releases`, channel `stable`), so the installer a person downloads
+# and the version the app reports are the same object.
+#
+# The fork inherited upstream's tags (v1.0.0, v1.0.1, …). Those are ancestors of `main`, ours are
+# not: the guard job builds only tags that do NOT live on `main`, so fetching upstream tags never
+# starts a product build.
+#
+# Signing is opt-in in the build driver (REQURV_SIGNED=1): a developer's local build stays
+# unsigned. This workflow sets it and passes the credentials as secrets.
+#
+#   macOS  ReQurv One-<version>-mac-<arch>.dmg   Developer ID + hardened runtime + notarization
+#          + stapling (electron-builder signs, scripts/notarize.mjs + notarize-dmg.mjs notarize)
+#   Windows  ReQurv One Setup .exe + portable .exe  unsigned NSIS (one SmartScreen prompt), or
+#            Azure Trusted Signing when the AZURE_SIGN_* secrets are present
+#
+# Secrets (Settings > Secrets and variables > Actions):
+#   macOS  MACOS_CSC_LINK              base64 of the Developer ID Application .p12
+#          MACOS_CSC_KEY_PASSWORD      its password
+#          APPLE_API_KEY               content of the App Store Connect .p8 key
+#          APPLE_API_KEY_ID            its Key ID
+#          APPLE_API_ISSUER            the issuer UUID
+#   Windows AZURE_SIGN_ENDPOINT        https://<region>.codesigning.azure.net
+#           AZURE_SIGN_ACCOUNT         Trusted Signing account name
+#           AZURE_SIGN_PROFILE         certificate profile name
+#           AZURE_TENANT_ID / AZURE_CLIENT_ID / AZURE_CLIENT_SECRET
+#                                      the service principal allowed to sign with that profile
+#
+# Trigger: dispatch, on an existing tag. A tag push used to start a second, redundant run with
+# default inputs (all targets, signed) that could only fail without signing secrets — and it fought
+# with the dispatched run for the same concurrency group.
+#   git tag -a v2.0.1 -m "ReQurv One 2.0.1" && git push origin v2.0.1
+#   gh workflow run "ReQurv One release" -f release_tag=v2.0.1 -f targets=all
+# Dry runs may set allow_unsigned: the same packages, unsigned.
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing tag to publish (vX.Y.Z)
+        required: true
+        type: string
+      targets:
+        description: Build targets
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - macos
+          - windows
+      macos_arch:
+        description: macOS architectures (a pilot only needs its own)
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - arm64
+          - x64
+      allow_unsigned:
+        description: Build without signing (dry run; nothing is uploaded to the release)
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  # Per tag and target: a macOS pilot and a Windows build of the same version must be able to run
+  # side by side, and a newer dispatch must not queue behind an older one.
+  group: reagent-release-${{ inputs.release_tag || github.ref_name }}-${{ inputs.targets || 'all' }}
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: Guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      signed: ${{ steps.check.outputs.signed }}
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: check
+        name: Accept only our own release tags
+        shell: bash
+        # The ancestor test needs main's history and the tags: fetch them, don't assume the
+        # checkout of a single ref brought them along.
+        env:
+          INPUT_TAG: ${{ inputs.release_tag }}
+          INPUT_UNSIGNED: ${{ inputs.allow_unsigned }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          git fetch --tags --force origin >/dev/null 2>&1 || true
+          git fetch origin main:refs/remotes/origin/main >/dev/null 2>&1 || true
+          tag="$INPUT_TAG"
+          if [ -z "$tag" ] && [ "$REF_TYPE" = tag ]; then tag="$REF_NAME"; fi
+          if [ -z "$tag" ]; then echo '::error::No tag to release'; exit 1; fi
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$tag is not a vX.Y.Z release tag"; exit 1
+          fi
+          sha="$(git rev-list -n1 "$tag")"
+          echo "tag $tag -> $sha"
+          # Upstream tags are ancestors of main. Ours are only on this branch.
+          if git rev-parse --verify --quiet origin/main >/dev/null && git merge-base --is-ancestor "$sha" origin/main; then
+            echo "::error::$tag points at a commit on main (an inherited upstream tag): not a product release"
+            exit 1
+          fi
+          echo "version=$tag" >> "$GITHUB_OUTPUT"
+          echo "signed=$([ "$INPUT_UNSIGNED" = "true" ] && echo 0 || echo 1)" >> "$GITHUB_OUTPUT"
+
+  macos:
+    name: macOS ${{ matrix.arch }}
+    needs: guard
+    if: ${{ inputs.targets != 'windows' }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 360
+    env:
+      HERMES_DISTRIBUTION: reagent
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.macos_arch == 'arm64' && '[{"arch":"arm64","runner":"macos-26"}]'
+          || inputs.macos_arch == 'x64' && '[{"arch":"x64","runner":"macos-15-intel"}]'
+          || '[{"arch":"arm64","runner":"macos-26"},{"arch":"x64","runner":"macos-15-intel"}]') }}
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        with:
+          ref: ${{ needs.guard.outputs.version }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+
+      - name: Disable Spotlight indexing for DMG staging
+        run: sudo mdutil -a -i off || true
+
+      # A stable build is versioned by an attempt ref (rc.<N>-vX.Y.Z) whose annotated tag object
+      # the driver verifies. It is created here, on the release commit, and never pushed.
+      - name: Claim the stable version
+        shell: bash
+        env:
+          TAG: ${{ needs.guard.outputs.version }}
+        run: |
+          set -euo pipefail
+          claim="rc.1-${TAG}"
+          git tag -a "$claim" -m "ReQurv One ${TAG#v} release claim"
+          {
+            echo "RELEASE_CLAIM_TAG=$claim"
+            echo "RELEASE_CLAIM_OBJECT=$(git rev-parse "$claim")"
+          } >> "$GITHUB_ENV"
+          echo "claim $claim -> $(git rev-parse "$claim")"
+
+      - name: Build, sign and notarize
+        timeout-minutes: 340
+        env:
+          TAG: ${{ needs.guard.outputs.version }}
+          HERMES_INSTALL_BRANCH: reagent
+          REQURV_SIGNED: ${{ needs.guard.outputs.signed }}
+          CSC_LINK: ${{ secrets.MACOS_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MACOS_CSC_KEY_PASSWORD }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/reagent-logs"
+          ulimit -n 16384 2>/dev/null || true
+          # No certificate, no signing: an empty CSC_LINK makes electron-builder try to open a
+          # keychain that isn't there and fail the build. Unsigned (ad-hoc) is the supported
+          # default; the moment the secrets exist, this same step signs and notarizes.
+          if [ -z "${CSC_LINK:-}" ] || [ "${REQURV_SIGNED}" != "1" ]; then
+            echo "no signing credentials: building unsigned (Gatekeeper: Open Anyway once)"
+            export REQURV_SIGNED=0
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_API_KEY APPLE_API_KEY_ID APPLE_API_ISSUER
+            echo "SIGNED=0" >> "$GITHUB_ENV"
+          else
+            echo "signing with the Developer ID certificate and notarizing"
+            echo "SIGNED=1" >> "$GITHUB_ENV"
+          fi
+          scripts/build-bundle.sh --tag "$TAG" 2>&1 | tee "$RUNNER_TEMP/reagent-logs/build.log"
+
+      - name: Verify the signature and the notarization ticket
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apps=(apps/desktop/release/mac*/*.app apps/desktop/release/*.app)
+          if ((${#apps[@]}==0)); then echo '::error::no packaged .app to verify'; exit 1; fi
+          for app in "${apps[@]}"; do
+            if [ "${SIGNED:-0}" = 1 ]; then
+              codesign --verify --deep --strict --verbose=2 "$app"
+              spctl --assess --type execute --verbose=4 "$app" || { echo "::error::Gatekeeper rejected $app"; exit 1; }
+              xcrun stapler validate "$app"
+            else
+              echo "unsigned build: $app will need 'Open Anyway' on first launch"
+            fi
+          done
+          for dmg in apps/desktop/release/*.dmg; do hdiutil verify "$dmg"; done
+
+      - name: Write SHA256 sums
+        run: |
+          cd apps/desktop/release
+          shopt -s nullglob
+          files=( *.dmg )
+          ((${#files[@]})) || { echo '::error::no DMG to hash'; exit 1; }
+          shasum -a 256 "${files[@]}" > "SHA256SUMS-macos-${{ matrix.arch }}.txt"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-macos-${{ matrix.arch }}
+          path: |
+            apps/desktop/release/*.dmg
+            apps/desktop/release/SHA256SUMS-macos-${{ matrix.arch }}.txt
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: release-macos-${{ matrix.arch }}-logs
+          path: |
+            ${{ runner.temp }}/reagent-logs/*.log
+            apps/desktop/release/builder-debug.yml
+            apps/desktop/release/builder-effective-config.yaml
+          if-no-files-found: warn
+          retention-days: 7
+
+  windows:
+    name: Windows x64
+    needs: guard
+    if: ${{ inputs.targets != 'macos' }}
+    runs-on: windows-2025
+    timeout-minutes: 360
+    env:
+      HERMES_DISTRIBUTION: reagent
+      # The artifact must tell the first-launch bootstrap which branch to track: a release tag is
+      # not a branch, and the installer refuses "commit … is not on branch v2.0.8".
+      HERMES_INSTALL_BRANCH: reagent
+      # An unsigned MSIX cannot be installed; a plain installer can, after one SmartScreen prompt.
+      REQURV_WINDOWS_INSTALLER: '1'
+      SRC: C:\hsb
+      LOG_DIR: C:\hsb-logs
+    steps:
+      - name: Exclude build write paths from Defender scanning
+        shell: powershell
+        continue-on-error: true
+        run: |
+          foreach ($p in @($env:SRC, $env:LOG_DIR, $env:RUNNER_TEMP, $env:TEMP, (npm config get cache))) {
+            try { Add-MpPreference -ExclusionPath $p } catch { Write-Host "no exclusion for $p" }
+          }
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+
+      - name: Check out the release tag at C:\hsb
+        shell: pwsh
+        env:
+          TAG: ${{ needs.guard.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Invoke-Git { & git @args; if ($LASTEXITCODE -ne 0) { throw "git $($args -join ' ') failed ($LASTEXITCODE)" } }
+          Invoke-Git init --quiet $env:SRC
+          Set-Location $env:SRC
+          Invoke-Git config core.longpaths true
+          Invoke-Git remote add origin "$($env:GITHUB_SERVER_URL)/$($env:GITHUB_REPOSITORY)"
+          Invoke-Git fetch --no-tags --depth 1 origin "refs/tags/$($env:TAG):refs/tags/$($env:TAG)"
+          Invoke-Git -c advice.detachedHead=false checkout --detach "refs/tags/$($env:TAG)"
+          Write-Host "building $(& git rev-parse HEAD)"
+
+      - name: Build and sign
+        shell: pwsh
+        timeout-minutes: 340
+        working-directory: C:\hsb
+        env:
+          TAG: ${{ needs.guard.outputs.version }}
+          REQURV_SIGNED: ${{ needs.guard.outputs.signed }}
+          AZURE_SIGN_ENDPOINT: ${{ secrets.AZURE_SIGN_ENDPOINT }}
+          AZURE_SIGN_ACCOUNT: ${{ secrets.AZURE_SIGN_ACCOUNT }}
+          AZURE_SIGN_PROFILE: ${{ secrets.AZURE_SIGN_PROFILE }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: |
+          $ErrorActionPreference = 'Continue'
+          New-Item -ItemType Directory -Force -Path $env:LOG_DIR | Out-Null
+          # Same rule as macOS: without signing credentials the build is unsigned, and an unsigned
+          # NSIS installer is installable after one SmartScreen prompt. Signing switches on by
+          # itself when the AZURE_SIGN_* secrets exist.
+          if (-not $env:AZURE_SIGN_ENDPOINT) {
+            Write-Host 'no signing credentials: building unsigned (SmartScreen: More info > Run anyway)'
+            $env:REQURV_SIGNED = '0'
+            'SIGNED=0' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          } else {
+            $env:REQURV_SIGNED = '1'
+            'SIGNED=1' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          }
+          $global:LASTEXITCODE = 0
+          & .\scripts\build-bundle.ps1 -Tag $env:TAG -Variant light *>&1 | Tee-Object -FilePath (Join-Path $env:LOG_DIR 'build.log')
+          exit $LASTEXITCODE
+
+      - name: Compile the installer
+        shell: pwsh
+        timeout-minutes: 40
+        working-directory: C:\hsb
+        env:
+          TAG: ${{ needs.guard.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:TAG.TrimStart('v')
+          $unpacked = Join-Path $env:SRC 'apps\desktop\release\win-unpacked'
+          if (-not (Test-Path -LiteralPath $unpacked)) { throw "electron-builder produced no win-unpacked at $unpacked" }
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue) -and
+              -not (Test-Path -LiteralPath 'C:\Program Files (x86)\NSIS\makensis.exe')) {
+            Write-Host 'installing NSIS'
+            choco install nsis -y --no-progress
+          }
+          $out = Join-Path $env:SRC ("apps\desktop\release\ReQurvOne-Setup-{0}.exe" -f $version)
+          python scripts/build_windows_installer.py --app-dir $unpacked --version $version --out-file $out
+          exit $LASTEXITCODE
+
+      - name: Verify the Authenticode signature
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $release = Join-Path $env:SRC 'apps\desktop\release'
+          $packages = Get-ChildItem -LiteralPath $release -Filter *.exe -File
+          if (-not $packages) { throw 'No Windows installer produced' }
+          if ($env:SIGNED -ne '1') {
+            Write-Host 'unsigned build: Windows will show SmartScreen > More info > Run anyway'
+            exit 0
+          }
+          foreach ($file in $packages) {
+            $sig = Get-AuthenticodeSignature -LiteralPath $file.FullName
+            Write-Host ("{0}: {1} — {2}" -f $file.Name, $sig.Status, $sig.SignerCertificate.Subject)
+            if ($sig.Status -ne 'Valid') { throw "$($file.Name) is not validly signed" }
+          }
+
+      - name: Write SHA256 sums
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $release = Join-Path $env:SRC 'apps\desktop\release'
+          $files = Get-ChildItem -LiteralPath $release -File | Where-Object { $_.Extension -in '.exe', '.zip', '.msix' } | Sort-Object Name
+          if (-not $files) { throw 'No Windows packages to hash' }
+          $files | ForEach-Object { "{0}  {1}" -f (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLowerInvariant(), $_.Name } |
+            Set-Content -LiteralPath (Join-Path $release 'SHA256SUMS-windows-x64.txt') -Encoding ascii
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-windows-x64
+          path: |
+            C:/hsb/apps/desktop/release/*.exe
+            C:/hsb/apps/desktop/release/*.zip
+            C:/hsb/apps/desktop/release/*.msix
+            C:/hsb/apps/desktop/release/SHA256SUMS-windows-x64.txt
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: release-windows-x64-logs
+          path: |
+            C:/hsb-logs/*.log
+            C:/hsb/apps/desktop/release/builder-debug.yml
+          if-no-files-found: warn
+          retention-days: 7
+
+  publish:
+    name: Publish to the release
+    needs: [guard, macos, windows]
+    # One target may be skipped on purpose (a macOS-only release): skipped counts as done.
+    if: >-
+      ${{ always() && needs.guard.result == 'success' &&
+          (needs.macos.result == 'success' || needs.macos.result == 'skipped') &&
+          (needs.windows.result == 'success' || needs.windows.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v6.0.0
+        with:
+          path: dist
+          pattern: release-*
+          merge-multiple: true
+
+      - name: Attach the packages to the tag's release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ needs.guard.outputs.version }}
+        run: |
+          set -euo pipefail
+          ls -l dist
+          if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$REPO" --title "ReQurv One ${TAG#v}" --generate-notes
+          fi
+          # Only the packages this run actually built: a Windows-only release has no DMGs, and an
+          # unmatched glob would abort the whole upload.
+          shopt -s nullglob
+          assets=(dist/*.dmg dist/*.exe dist/*.msix dist/*.zip dist/SHA256SUMS-*.txt)
+          ((${#assets[@]})) || { echo '::error::nothing to upload'; exit 1; }
+          printf 'uploading: %s\n' "${assets[@]}"
+          gh release upload "$TAG" --repo "$REPO" --clobber "${assets[@]}"
+          gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[] | "\(.name)\t\(.size)"'

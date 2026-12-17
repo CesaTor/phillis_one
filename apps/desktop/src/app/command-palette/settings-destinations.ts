@@ -1,4 +1,5 @@
 import { codiconIcon } from '@/components/ui/codicon'
+import { settingsViewAllowed } from '@/distribution'
 import type { Translations } from '@/i18n'
 import {
   Activity,
@@ -177,5 +178,5 @@ export function settingsDestinationItems({
         tab: entry.tab
       }
     })
-  ]
+  ].filter(item => settingsViewAllowed(item.tab))
 }

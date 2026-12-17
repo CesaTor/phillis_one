@@ -1,3 +1,4 @@
+import { brandTranslations } from '@/distribution/branding'
 import { isBundledLocale, useI18n } from '@/i18n'
 import type { BundledLocale } from '@/i18n/types'
 import type { FirstTimeSplashPlace } from '@/store/first-time-splash'
@@ -1599,7 +1600,7 @@ const ar: FirstTimeCopy = {
   }
 }
 
-const COPY: Record<BundledLocale, FirstTimeCopy> = { en, fr, de, es, ja, zh, 'zh-hant': zhHant, ru, ar }
+const COPY: Record<BundledLocale, FirstTimeCopy> = brandTranslations({ en, fr, de, es, ja, zh, 'zh-hant': zhHant, ru, ar })
 
 export function firstTimeCopy(locale: string): FirstTimeCopy {
   return COPY[isBundledLocale(locale) ? locale : 'en']

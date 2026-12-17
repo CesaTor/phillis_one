@@ -10,6 +10,8 @@ import {
   VersionHero
 } from '@/components/update-status'
 import { hasVersionDetailRows, VersionDetails } from '@/components/version-details'
+import { productReleaseChannels, updateChannelChoiceAllowed, updateFeedAllowed } from '@/distribution'
+import { ProductReleaseChannelRow } from '@/distribution/updates/channel-row'
 import type { DesktopVersionInfo } from '@/global'
 import { useI18n } from '@/i18n'
 import { Loader2, RefreshCw } from '@/lib/icons'
@@ -113,13 +115,13 @@ function AppUpdatesSettings({ includeUninstall }: AppUpdatesSettingsProps): Reac
     <SettingsContent>
       <VersionHero version={version} />
       <div className="mx-auto mt-4 w-full max-w-2xl">
-        {!cloudOwned.client && (
+        {!cloudOwned.client && updateFeedAllowed() && (
           <>
             <SectionHeading icon={RefreshCw} title={t.settings.about.updates} />
             <div className="grid gap-3" id={settingElementId(SETTING_IDS.about.updates)}>
               <UpdateStatusCard target="client" version={version} />
-              <UpdateChannelRow />
-              <PrestageUpdatesRow />
+              {updateChannelChoiceAllowed() && <UpdateChannelRow />}
+              {updateChannelChoiceAllowed() && <PrestageUpdatesRow />}
               {/* Client and remote backend updates are independent. Only the client has release notes. */}
               {showBackend && <UpdateStatusCard showReleaseNotes={false} target="backend" version={version} />}
               {showBackend && (
@@ -131,6 +133,7 @@ function AppUpdatesSettings({ includeUninstall }: AppUpdatesSettingsProps): Reac
             </div>
           </>
         )}
+        {!cloudOwned.client && productReleaseChannels() && <ProductReleaseChannelRow />}
         {version && <VersionDetails target={detailsTarget} version={version} />}
         {includeUninstall && <UninstallSection />}
       </div>
@@ -171,16 +174,17 @@ function RedesignAbout({ clientOwned, includeUninstall, remote, showBackend, ver
         <SettingsGroup id={settingElementId(SETTING_IDS.about.updates)} title={pages.version}>
           <SettingsCard>
             <AppVersionRow clientOwned={clientOwned} separateGateway={showBackend} version={version} />
+            {!clientOwned && productReleaseChannels() && <ProductReleaseChannelRow />}
             {showBackend && <GatewayVersionRow version={version} />}
             {!remote && <LocalAgentVersionRow version={version} />}
-            {!clientOwned && <UpdateChannelRow />}
-            {showBackend && (
+            {!clientOwned && updateChannelChoiceAllowed() && <UpdateChannelRow />}
+            {showBackend && updateChannelChoiceAllowed() && (
               <UpdateChannelRow
                 target="backend"
                 title={hasClientChannel ? t.settings.about.channel.backendTitle : undefined}
               />
             )}
-            {!clientOwned && <PrestageUpdatesRow />}
+            {!clientOwned && updateChannelChoiceAllowed() && <PrestageUpdatesRow />}
           </SettingsCard>
         </SettingsGroup>
         {showDetails && version && (

@@ -20,6 +20,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
+import { distributionLink } from '@/distribution'
 import { useI18n } from '@/i18n'
 import { ExternalLink as ExternalLinkAnchor, openExternalLink } from '@/lib/external-link'
 import { ExternalLink, Loader2Icon, Lock } from '@/lib/icons'
@@ -30,11 +31,14 @@ import {
   type SendDiagnosticsResult
 } from '@/store/send-diagnostics'
 
-const SUPPORT_LINKS = [
-  { key: 'github', url: 'https://github.com/NousResearch/hermes-agent/issues' },
-  { key: 'portal', url: 'https://portal.nousresearch.com/help' },
-  { key: 'discord', url: 'https://discord.gg/NousResearch' }
-] as const
+// Named per product: a destination the product does not offer is simply absent, not a dead link.
+const SUPPORT_LINKS = (
+  [
+    { key: 'github', url: distributionLink('https://github.com/NousResearch/hermes-agent/issues') },
+    { key: 'portal', url: distributionLink('https://portal.nousresearch.com/help') },
+    { key: 'discord', url: distributionLink('https://discord.gg/NousResearch') }
+  ] as const
+).filter(link => Boolean(link.url))
 
 export function SendDiagnosticsHost() {
   const { t } = useI18n()

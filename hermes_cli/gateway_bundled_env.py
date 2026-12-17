@@ -10,6 +10,7 @@ logs "No adapter available for <platform>" (#85357).
 from __future__ import annotations
 
 import plistlib
+import re
 from pathlib import Path
 from xml.parsers.expat import ExpatError
 from xml.sax.saxutils import escape
@@ -22,6 +23,17 @@ BUNDLED_RESOURCE_ENV_VARS = (
     "HERMES_OPTIONAL_SKILLS",
     "HERMES_TUI_DIR",
 )
+SERVICE_DISTRIBUTION_ENV_VAR = "HERMES_DISTRIBUTION"
+
+
+def service_distribution_pairs(prior: dict[str, str] | None = None) -> list[tuple[str, str]]:
+    """Persist the product distribution id across launchd/systemd service generation."""
+    prior = prior or {}
+    value = (os.environ.get(SERVICE_DISTRIBUTION_ENV_VAR, "").strip()
+             or str(prior.get(SERVICE_DISTRIBUTION_ENV_VAR, "")).strip()).lower()
+    if not value or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,31}", value):
+        return []
+    return [(SERVICE_DISTRIBUTION_ENV_VAR, value)]
 
 
 def bundled_resource_env_pairs(prior: dict[str, str] | None = None) -> list[tuple[str, str]]:
@@ -51,8 +63,9 @@ def systemd_bundled_env_block(unit_path: Path) -> str:
     """Extra ``Environment=`` lines for the systemd unit at ``unit_path`` (``""`` when none apply)."""
     from hermes_cli.gateway import _unit_environment_value
 
-    prior = {name: (_unit_environment_value(unit_path, name) or "") for name in BUNDLED_RESOURCE_ENV_VARS}
-    return "".join(systemd_env_line(name, value) for name, value in bundled_resource_env_pairs(prior))
+    prior = {name: (_unit_environment_value(unit_path, name) or "") for name in (*BUNDLED_RESOURCE_ENV_VARS, SERVICE_DISTRIBUTION_ENV_VAR)}
+    pairs = [*bundled_resource_env_pairs(prior), *service_distribution_pairs(prior)]
+    return "".join(systemd_env_line(name, value) for name, value in pairs)
 
 
 def _prior_launchd_env(plist_path: Path) -> dict[str, str]:
@@ -64,12 +77,17 @@ def _prior_launchd_env(plist_path: Path) -> dict[str, str]:
     env = data.get("EnvironmentVariables") if isinstance(data, dict) else None
     if not isinstance(env, dict):
         return {}
-    return {name: env[name] for name in BUNDLED_RESOURCE_ENV_VARS if isinstance(env.get(name), str)}
+    return {
+        name: env[name]
+        for name in (*BUNDLED_RESOURCE_ENV_VARS, SERVICE_DISTRIBUTION_ENV_VAR)
+        if isinstance(env.get(name), str)
+    }
 
 
 def launchd_bundled_env_xml(plist_path: Path) -> str:
     """Extra ``<key>/<string>`` pairs for the plist's ``EnvironmentVariables`` dict (``""`` when none)."""
+    prior = _prior_launchd_env(plist_path)
     return "".join(
         f"\n        <key>{name}</key>\n        <string>{escape(value)}</string>"
-        for name, value in bundled_resource_env_pairs(_prior_launchd_env(plist_path))
+        for name, value in [*bundled_resource_env_pairs(prior), *service_distribution_pairs(prior)]
     )

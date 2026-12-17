@@ -1,4 +1,4 @@
-# Hermes Agent bootstrap: git checkout + venv + hermes command on PATH.
+﻿# Hermes Agent bootstrap: git checkout + venv + hermes command on PATH.
 # Heavy dependencies (tool binaries, browsers, node) are pm's job after
 # this: `hermes pm install`. Stage protocol kept for Hermes-Setup:
 #   -Manifest             print the stage list as JSON
@@ -27,11 +27,11 @@
 #                         `hermes update --set-channel`
 [CmdletBinding(PositionalBinding=$false)]
 param(
-    [string]$Branch = "main",
+    [string]$Branch = "reagent",
     [string]$Commit = "",
     [string]$Channel = $(if ($env:HERMES_INSTALL_CHANNEL) { $env:HERMES_INSTALL_CHANNEL } else { "" }),
-    [string]$HermesHome = $(if ($env:HERMES_HOME) { $env:HERMES_HOME } else { "$env:LOCALAPPDATA\hermes" }),
-    [string]$InstallDir = $(if ($env:HERMES_HOME) { "$env:HERMES_HOME\hermes-agent" } else { "$env:LOCALAPPDATA\hermes\hermes-agent" }),
+    [string]$HermesHome = $(if ($env:HERMES_HOME) { $env:HERMES_HOME } else { "$env:LOCALAPPDATA\requrv_one" }),
+    [string]$InstallDir = $(if ($env:HERMES_HOME) { "$env:HERMES_HOME\hermes-agent" } else { "$env:LOCALAPPDATA\requrv_one\hermes-agent" }),
     [switch]$Manifest,
     [string]$Stage,
     [switch]$ProtocolVersion,
@@ -61,6 +61,45 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# SHA256 without Get-FileHash: that cmdlet comes from Microsoft.PowerShell.Utility via module
+# autoloading, which breaks when the launcher inherits another PowerShell's PSModulePath (a pwsh 7
+# list in a Windows PowerShell 5.1 process): the prerequisites stage died on Windows with
+# "Termine 'Get-FileHash' non riconosciuto". .NET is there in either shell.
+function Get-Sha256Hex {
+    param([Parameter(Mandatory = $true)][string]$Path)
+
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+
+    try {
+        $stream = [System.IO.File]::OpenRead($Path)
+
+        try {
+            $bytes = $sha.ComputeHash($stream)
+        } finally {
+            $stream.Dispose()
+        }
+    } finally {
+        $sha.Dispose()
+    }
+
+    return ([System.BitConverter]::ToString($bytes) -replace '-', '').ToLowerInvariant()
+}
+
+# Expand-Archive has the same problem (Microsoft.PowerShell.Archive); ZipFile is part of the runtime.
+function Expand-ZipArchive {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][string]$DestinationPath
+    )
+
+    Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction SilentlyContinue
+    if (-not (Test-Path -LiteralPath $DestinationPath)) {
+        New-Item -ItemType Directory -Force -Path $DestinationPath | Out-Null
+    }
+
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($Path, $DestinationPath)
+}
+
 # -SkipSetup is the pre-rework spelling of -NonInteractive.
 if ($SkipSetup) { $NonInteractive = $true }
 
@@ -86,7 +125,7 @@ $script:BoundParams = $PSBoundParameters
 # Under iex, script scope is the caller's session and outlives a run; start
 # each run without the previous run's answer (see Set-LauncherUserPath).
 $script:BinDirOnCallerPath = $null
-$RepoUrl = if ($env:HERMES_REPO_URL) { $env:HERMES_REPO_URL } else { "https://github.com/NousResearch/hermes-agent.git" }
+$RepoUrl = if ($env:HERMES_REPO_URL) { $env:HERMES_REPO_URL } else { "https://github.com/CesaTor/phillis_one.git" }
 
 # --- BEGIN GENERATED: bootstrap pins (scripts/gen-bootstrap-pins.py) ---
 # Derived from pm/lock.json. DO NOT EDIT BY HAND:
@@ -95,12 +134,10 @@ $script:UvPinVersion = "0.13.5"
 $script:UvPinFiles = @{
     "win32-x64" = @{
         Url    = "https://github.com/astral-sh/uv/releases/download/0.13.5/uv-x86_64-pc-windows-msvc.zip"
-        MirrorUrl = "https://hermes-assets.nousresearch.com/upstream/sha256/a38b8d1902b7cfbc76b423ba1bb456f623f42064cdc72628b6075b89afd1019a"
         Sha256 = "a38b8d1902b7cfbc76b423ba1bb456f623f42064cdc72628b6075b89afd1019a"
     }
     "win32-arm64" = @{
         Url    = "https://github.com/astral-sh/uv/releases/download/0.13.5/uv-aarch64-pc-windows-msvc.zip"
-        MirrorUrl = "https://hermes-assets.nousresearch.com/upstream/sha256/09f47edf90726084a70f9426f6e3ca4f46e9bf7cbf23b1716ec64d60b055fae3"
         Sha256 = "09f47edf90726084a70f9426f6e3ca4f46e9bf7cbf23b1716ec64d60b055fae3"
     }
 }
@@ -109,12 +146,10 @@ $script:GitPinVersion = "2.56.1+1"
 $script:GitPinFiles = @{
     "win32-x64" = @{
         Url    = "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.1/PortableGit-2.56.1-64-bit.7z.exe"
-        MirrorUrl = "https://hermes-assets.nousresearch.com/upstream/sha256/9dd04a608ceb5f6ab32a73709e0ecb159d211da71b697c45ff81f6dd0c6b49c7"
         Sha256 = "9dd04a608ceb5f6ab32a73709e0ecb159d211da71b697c45ff81f6dd0c6b49c7"
     }
     "win32-arm64" = @{
         Url    = "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.1/PortableGit-2.56.1-arm64.7z.exe"
-        MirrorUrl = "https://hermes-assets.nousresearch.com/upstream/sha256/0dca0d9f760924a7e6752235d7dd6eb1a9b508ee714b6ed15d89252e5a58c5c9"
         Sha256 = "0dca0d9f760924a7e6752235d7dd6eb1a9b508ee714b6ed15d89252e5a58c5c9"
     }
 }
@@ -337,7 +372,7 @@ function Initialize-ResolvedPaths {
         ConvertTo-LongPath $HermesHome
     } else {
         ConvertTo-LongPath $(
-            if ($env:HERMES_HOME) { $env:HERMES_HOME } else { "$env:LOCALAPPDATA\hermes" }
+            if ($env:HERMES_HOME) { $env:HERMES_HOME } else { "$env:LOCALAPPDATA\requrv_one" }
         )
     }
     $resolvedDir = if ($script:BoundParams.ContainsKey('InstallDir')) {
@@ -402,48 +437,36 @@ function Get-WindowsArch {
     return 'x64'
 }
 
-# Mirror bytes must match the same pin; corruption is never a cache miss.
+# The download must match the pin; corruption is never retried as a cache miss.
 function Invoke-VerifiedDownload {
     param(
         [Parameter(Mandatory = $true)][string]$Url,
         [Parameter(Mandatory = $true)][string]$Sha256,
-        [Parameter(Mandatory = $true)][string]$OutFile,
-        [string]$MirrorUrl = ""
+        [Parameter(Mandatory = $true)][string]$OutFile
     )
-    $urls = @($Url)
-    if ($MirrorUrl -and $MirrorUrl -ne $Url) { $urls += $MirrorUrl }
-    $httpFailure = ""
-    foreach ($candidate in $urls) {
-        try {
-            Invoke-DownloadWithProgress -Uri $candidate -OutFile $OutFile
-        } catch {
-            $errorType = $_.Exception.GetType().FullName
-            if ($_.Exception -is [System.Net.WebException]) {
-                # Windows PowerShell 5.1: DNS/connect/HTTP failures.
-                if ($_.Exception.Status -in @('TrustFailure', 'SecureChannelFailure')) { throw }
-            } elseif ($errorType -eq 'System.Net.Http.HttpRequestException') {
-                # pwsh 7: DNS/connect failures. A TLS trust failure arrives
-                # with an AuthenticationException inside and is never a routing
-                # problem. (Matched by name: 5.1 may not load System.Net.Http.)
-                $inner = $_.Exception.InnerException
-                if ($inner -and $inner.GetType().FullName -eq 'System.Security.Authentication.AuthenticationException') { throw }
-            } elseif ($errorType -ne 'Microsoft.PowerShell.Commands.HttpResponseException') {
-                throw
-            }
-            $httpFailure = $_.Exception.Message
-            continue
+    try {
+        Invoke-DownloadWithProgress -Uri $Url -OutFile $OutFile
+    } catch {
+        $errorType = $_.Exception.GetType().FullName
+        if ($_.Exception -is [System.Net.WebException]) {
+            # Windows PowerShell 5.1: DNS/connect/HTTP failures.
+            if ($_.Exception.Status -in @('TrustFailure', 'SecureChannelFailure')) { throw }
+        } elseif ($errorType -eq 'System.Net.Http.HttpRequestException') {
+            # pwsh 7: DNS/connect failures. A TLS trust failure arrives
+            # with an AuthenticationException inside and is never a routing
+            # problem. (Matched by name: 5.1 may not load System.Net.Http.)
+            $inner = $_.Exception.InnerException
+            if ($inner -and $inner.GetType().FullName -eq 'System.Security.Authentication.AuthenticationException') { throw }
+        } elseif ($errorType -ne 'Microsoft.PowerShell.Commands.HttpResponseException') {
+            throw
         }
-        $digest = (Get-FileHash -Path $OutFile -Algorithm SHA256).Hash.ToLowerInvariant()
-        if ($digest -eq $Sha256.ToLowerInvariant()) { return }
-        Remove-Item -Path $OutFile -Force -ErrorAction SilentlyContinue
-        # Wrong bytes = tampering or a corrupt mirror, not a routing problem.
-        Fail "download digest mismatch for $candidate (expected $Sha256, got $digest)" download_digest_mismatch
+        Fail "failed to download from $Url : $($_.Exception.Message)" download_failed
     }
-    $tried = $urls -join " or "
-    if ($httpFailure) {
-        Fail "failed to download from $tried : $httpFailure" download_failed
-    }
-    Fail "failed to download from $tried" download_failed
+    $digest = Get-Sha256Hex -Path $OutFile
+    if ($digest -eq $Sha256.ToLowerInvariant()) { return }
+    Remove-Item -Path $OutFile -Force -ErrorAction SilentlyContinue
+    # Wrong bytes = tampering or a corrupt download, not a routing problem.
+    Fail "download digest mismatch for $Url (expected $Sha256, got $digest)" download_digest_mismatch
 }
 
 # Best-effort: how big is $Uri, per the server? Returns 0 when the server
@@ -546,9 +569,9 @@ function Get-Uv {
     try {
         New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
         $zipPath = Join-Path $tmpDir "uv.zip"
-        Invoke-VerifiedDownload -Url $pin.Url -MirrorUrl $pin.MirrorUrl -Sha256 $pin.Sha256 -OutFile $zipPath
+        Invoke-VerifiedDownload -Url $pin.Url -Sha256 $pin.Sha256 -OutFile $zipPath
         $extractDir = Join-Path $tmpDir "unpacked"
-        Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force
+        Expand-ZipArchive -Path $zipPath -DestinationPath $extractDir
         # The zip carries uv.exe (+ uvx.exe) at the root or under one
         # versioned wrapper dir — take whichever layout arrived.
         $found = Get-ChildItem -Path $extractDir -Filter "uv.exe" -Recurse | Select-Object -First 1
@@ -642,7 +665,7 @@ function Get-PinnedGit {
     try {
         New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
         $sfxPath = Join-Path $tmpDir "portable-git.7z.exe"
-        Invoke-VerifiedDownload -Url $pin.Url -MirrorUrl $pin.MirrorUrl -Sha256 $pin.Sha256 -OutFile $sfxPath
+        Invoke-VerifiedDownload -Url $pin.Url -Sha256 $pin.Sha256 -OutFile $sfxPath
         New-Item -ItemType Directory -Force -Path $extractDir | Out-Null
         # PortableGit's self-extracting 7z carries its own extractor: stock
         # Windows 10 tar.exe has no bzip2 ("unable to run program bzip2 -d").
@@ -969,29 +992,40 @@ function Get-ChosenChannel {
     return ''
 }
 
-# The latest published stable release (vX.Y.Z), the release `hermes update` resolves for the
-# stable channel. github.com's /releases/latest redirect answers when the API quota is spent, and
-# origin's highest vX.Y.Z tag (final tags are pushed by the publication run) when github.com's web
-# endpoints are unreachable but git is not. Returns '' when none answers.
+# The latest published stable release (vX.Y.Z) of the origin repository, the release
+# `hermes update` resolves for the stable channel. github.com's /releases/latest redirect
+# answers when the API quota is spent, and origin's highest vX.Y.Z tag (final tags are pushed
+# by the publication run) when github.com's web endpoints are unreachable but git is not.
+# Returns '' when none answers.
+function Get-GitHubRepoSlug([string]$Origin) {
+    if ($Origin -match '^(?:https://(?:www\.)?github\.com/|git@github\.com:|ssh://git@github\.com/)([^/]+/[^/]+?)(?:\.git)?/?$') {
+        return $Matches[1]
+    }
+    return ''
+}
+
 function Get-LatestStableRelease([string]$Origin) {
     $pattern = '^v(0|[1-9]\d{0,2})\.(0|[1-9]\d*)\.(0|[1-9]\d*)$'  # update_channel.STABLE_TAG_RE
     $tag = ''
-    try {
-        $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/NousResearch/hermes-agent/releases/latest' `
-            -Headers @{ Accept = 'application/vnd.github+json'; 'User-Agent' = 'hermes-installer' } -TimeoutSec 20
-        $tag = "$($release.tag_name)"
-    } catch { }
-    if ($tag -cnotmatch $pattern) {
+    $slug = Get-GitHubRepoSlug $Origin
+    if ($slug) {
         try {
-            $request = [Net.HttpWebRequest]::Create('https://github.com/NousResearch/hermes-agent/releases/latest')
-            $request.Method = 'HEAD'
-            $request.AllowAutoRedirect = $false
-            $request.Timeout = 20000
-            $request.UserAgent = 'hermes-installer'
-            $response = $request.GetResponse()
-            try { if ("$($response.Headers['Location'])" -match '/releases/tag/([^/]+)$') { $tag = $Matches[1] } }
-            finally { $response.Close() }
+            $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$slug/releases/latest" `
+                -Headers @{ Accept = 'application/vnd.github+json'; 'User-Agent' = 'hermes-installer' } -TimeoutSec 20
+            $tag = "$($release.tag_name)"
         } catch { }
+        if ($tag -cnotmatch $pattern) {
+            try {
+                $request = [Net.HttpWebRequest]::Create("https://github.com/$slug/releases/latest")
+                $request.Method = 'HEAD'
+                $request.AllowAutoRedirect = $false
+                $request.Timeout = 20000
+                $request.UserAgent = 'hermes-installer'
+                $response = $request.GetResponse()
+                try { if ("$($response.Headers['Location'])" -match '/releases/tag/([^/]+)$') { $tag = $Matches[1] } }
+                finally { $response.Close() }
+            } catch { }
+        }
     }
     if ($tag -cnotmatch $pattern) {
         $tags = @(Invoke-Native { git ls-remote --tags --refs $Origin 'refs/tags/v*' 2>$null } |
@@ -1003,13 +1037,13 @@ function Get-LatestStableRelease([string]$Origin) {
 }
 
 # The stable release this run installs, '' to follow the branch, or '-' when stable applies but no
-# release could be looked up: an explicit -Channel, else stable for the official repository's main line (forks and mirrors publish no official
-# releases; hermes_cli.update_channel.default_channel decides the same way).
+# release could be looked up: an explicit -Channel, else stable for a main-line branch. The
+# lookup always targets the origin repository, never an upstream one.
 function Get-StableTarget([string]$Origin) {
     if ($Commit -or $Channel -ceq 'main') { return '' }
     if ($Channel -cne 'stable') {
         if ($Branch -cne 'main') { return '' }
-        if ($Origin -notmatch '^(https://github\.com/|git@github\.com:|ssh://git@github\.com/)NousResearch/hermes-agent(\.git)?/?$') { return '' }
+        if (-not (Get-GitHubRepoSlug $Origin)) { return '' }
     }
     $release = Get-LatestStableRelease $Origin
     if ($release) { return $release }
@@ -1065,6 +1099,39 @@ function Get-RealDirectoryPath([string]$Path) {
         $real = [IO.Path]::GetFullPath([IO.Path]::Combine((Split-Path -Parent $real), $target)).TrimEnd('\', '/')
     }
     return $real
+}
+
+# A reinstall after an uninstall finds the previous checkout still there, and a gateway left running
+# from it holds the directory: "Impossibile rimuovere l'elemento … hermes-agent … in uso da un altro
+# processo". Stop what this install owns (everything whose executable lives in the home: the gateway,
+# tool pythons) before touching the tree. Never matches the app or this script — they live outside.
+function Stop-ProcessesUnder([string]$Root) {
+    if (-not (Test-Path -LiteralPath $Root)) { return }
+    $prefix = [IO.Path]::GetFullPath($Root).TrimEnd('\') + '\'
+    try {
+        Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object {
+            $_.ExecutablePath -and $_.ProcessId -ne $PID -and
+            $_.ExecutablePath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)
+        } | ForEach-Object {
+            Write-Host "stopping $($_.Name) ($($_.ProcessId)) so the old install can be replaced"
+            Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+        }
+    } catch { }
+}
+
+function Remove-PreviousCheckout([string]$Dir) {
+    if (-not (Test-Path -LiteralPath $Dir)) { return }
+    Stop-ProcessesUnder (Split-Path -Parent $Dir)
+    Start-Sleep -Milliseconds 500
+    try {
+        Remove-Item -LiteralPath $Dir -Recurse -Force -ErrorAction Stop
+    } catch {
+        # A process can take a moment to exit; one more try, then let the stage report the real error.
+        Write-Warn "the previous checkout is still in use; retrying"
+        Start-Sleep -Seconds 2
+        Stop-ProcessesUnder (Split-Path -Parent $Dir)
+        Remove-Item -LiteralPath $Dir -Recurse -Force
+    }
 }
 
 function Stage-Repository {
@@ -1265,7 +1332,7 @@ function Stage-Repository {
         # Moving a clone onto an existing directory would nest it. The
         # preflight above already refused nonempty or linked destinations.
         if (Test-Path -LiteralPath $InstallDir) {
-            Remove-Item -LiteralPath $InstallDir -Force
+            Remove-PreviousCheckout $InstallDir
         }
         $parent = Split-Path $InstallDir
         New-Item -ItemType Directory -Force -Path $parent | Out-Null

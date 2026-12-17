@@ -423,6 +423,18 @@ async def set_model_assignment(body: ModelAssignment, profile: Optional[str] = N
     if scope not in {"main", "auxiliary"}:
         raise HTTPException(status_code=400, detail="scope must be 'main' or 'auxiliary'")
 
+    if scope == "main" and provider:
+        from agent.distribution_identity import active_distribution
+
+        if active_distribution():
+            from hermes_cli.auth_requrv import is_approved_provider
+
+            if not is_approved_provider(provider):
+                raise HTTPException(
+                    status_code=400,
+                    detail="ReQurv One accepts only ReQurv Hive as the model provider.",
+                )
+
     with http_failure("POST /api/model/set failed", 500, detail="Failed to save model assignment"):
         # #99859 (R2): the options picker already refuses on code skew; the WRITE path
         # must too — a stale process persisting a post-update model string is the

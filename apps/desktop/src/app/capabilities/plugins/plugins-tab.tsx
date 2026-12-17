@@ -18,6 +18,8 @@ import { Tip } from '@/components/ui/tooltip'
 import { $pluginRecords, enablePackageDesktopHalf, type PluginRecord, setPluginEnabled } from '@/contrib/plugins-store'
 import { useContributions } from '@/contrib/react/use-contributions'
 import { pluginSettingsRouteHref, SETTINGS_PLUGINS_AREA } from '@/contrib/settings-pages'
+import { developerCatalogAllowed } from '@/distribution'
+import { brandTranslations } from '@/distribution/branding'
 import type { ProfileScope } from '@/hermes'
 import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'
@@ -477,7 +479,7 @@ function PackageRow({
         <div className="flex w-full min-w-0 flex-1 items-start gap-2" role="cell">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2 text-[length:var(--conversation-text-font-size)] font-medium text-foreground">
-              <span>{pkg.name}</span>
+              <span>{brandTranslations(pkg.name)}</span>
               {agent?.version && <span className="text-(--ui-text-quaternary)">v{agent.version}</span>}
               <KindBadge kind={pkg.kind} />
               <ProvenancePill pkg={pkg} />
@@ -496,7 +498,7 @@ function PackageRow({
                   desktop?.status === 'error' ? 'text-(--ui-danger,#f87171)' : 'text-(--ui-text-tertiary)'
                 )}
               >
-                {desktop?.status === 'error' ? desktop.error : pkg.description}
+                {desktop?.status === 'error' ? desktop.error : brandTranslations(pkg.description)}
               </div>
             )}
             <PluginPageAccess plugin={desktop} pluginName={pkg.name} />
@@ -686,10 +688,14 @@ export function PluginActions({
   }
 
   useEffect(() => {
-    if (portal && !checkForUpdates && gatewayState === 'open') {
+    if (developerCatalogAllowed() && portal && !checkForUpdates && gatewayState === 'open') {
       void loadPluginAutoUpdate(requestGateway, scope).catch(() => undefined)
     }
   }, [checkForUpdates, gatewayState, portal, requestGateway, scope])
+
+  if (!developerCatalogAllowed()) {
+    return null
+  }
 
   // Foundations 03.1 / HADESK-624: the redesigned tab row keeps two 32px icon controls — `+`
   // (Install from Git) and `···` (this menu), grouped into Updates and Local Files so the actions

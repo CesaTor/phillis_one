@@ -94,6 +94,19 @@ function fallbackTimeoutGateway(): OnboardingContext['requestGateway'] {
 }
 
 describe('refreshOnboarding', () => {
+  it('does not count an imported non-Hive runtime as a configured ReQurv profile', async () => {
+    vi.stubEnv('HERMES_DISTRIBUTION', 'reagent')
+    installApiMock(async () => ({ providers: [] }))
+    $desktopOnboarding.set(baseState())
+
+    try {
+      expect(await refreshOnboarding(onboardingContext(keylessCustomGateway()))).toBe(false)
+      expect($desktopOnboarding.get().configured).toBe(false)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('keeps onboarding work in its initiating lifetime and profile', async () => {
     const { startManualOnboarding, startProviderOAuth, saveOnboardingApiKey, closeManualOnboarding } =
       await import('./onboarding')
@@ -972,6 +985,56 @@ describe('manual onboarding (Settings / Add provider on an already-configured in
     await confirmOnboardingModel(ctx)
 
     expect(assigned).toEqual([])
+  })
+})
+
+describe('Hive key onboarding', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    $desktopOnboarding.set(baseState())
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('probes, saves and assigns the model in the profile the flow was started for', async () => {
+    vi.stubEnv('HERMES_DISTRIBUTION', 'reagent')
+    const { saveOnboardingApiKey } = await import('./onboarding')
+    const calls: { body?: unknown; path: string; profile?: string }[] = []
+
+    installApiMock(async ({ body, path, profile }: { body?: unknown; path: string; profile?: string }) => {
+      calls.push({ body, path, profile })
+
+      if (path === '/api/providers/validate') {
+        return { ok: true, reachable: true }
+      }
+
+      if (path.startsWith('/api/model/options')) {
+        return {
+          model: 'legacy',
+          provider: 'nous',
+          providers: [{ models: ['requrv-giano', 'requrv-small-3.8'], slug: 'requrv-hive' }]
+        }
+      }
+
+      return { ok: true }
+    })
+
+    const ctx: OnboardingContext = {
+      profile: 'beta',
+      // SAFETY: onboarding reads only `provider_configured` from setup.status and `ok` from the rest.
+      requestGateway: async method => (method === 'setup.status' ? { provider_configured: true } : { ok: true }) as never
+    }
+
+    expect(await saveOnboardingApiKey('REQURV_HIVE_API_KEY', 'hive-key', 'Hive', ctx)).toEqual({ ok: true })
+    // Every leg of the one submit — probe, save, model read, model write — stayed on `beta`.
+    expect(calls.map(call => call.profile)).toEqual(['beta', 'beta', 'beta', 'beta'])
+    expect(calls.find(call => call.path === '/api/model/set')?.body).toMatchObject({
+      scope: 'main',
+      provider: 'requrv-hive',
+      model: 'requrv-small-3.8'
+    })
   })
 })
 

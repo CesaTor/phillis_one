@@ -8,6 +8,9 @@ import { Button } from '@/components/ui/button'
 import { codiconIcon } from '@/components/ui/codicon'
 import { KbdCombo } from '@/components/ui/kbd'
 import { Tip } from '@/components/ui/tooltip'
+import { settingsViewAllowed } from '@/distribution'
+import { useKnowledgeBaseAvailable } from '@/distribution/knowledge-base/availability'
+import { KnowledgeBasePage } from '@/distribution/knowledge-base/plugin'
 import { type Translations, useI18n } from '@/i18n'
 import { DOCS_URL } from '@/lib/docs'
 import { openExternalLink } from '@/lib/external-link'
@@ -22,6 +25,7 @@ import {
   Cpu,
   Download,
   ExternalLink,
+  FolderOpen,
   Gateway,
   Globe,
   Info,
@@ -109,8 +113,13 @@ const SETTINGS_VIEWS: readonly SettingsViewId[] = [
   'sessions',
   'backup',
   'plugins',
+  'knowledge-base',
   'about'
 ]
+
+// Where Settings opens when the product hides its default page (`config:model`): the first
+// destination this build actually offers, so a hidden row never becomes a blank screen.
+const firstAllowedView = (): SettingsViewId => SETTINGS_VIEWS.find(view => settingsViewAllowed(view)) ?? 'gateway'
 
 // Pages that take nothing but the resolved sub-page.
 const SUBPAGE_VIEWS: Partial<Record<SettingsViewId, ComponentType<{ subpage?: string }>>> = {
@@ -121,6 +130,7 @@ const SUBPAGE_VIEWS: Partial<Record<SettingsViewId, ComponentType<{ subpage?: st
   connections: GatewaySettings,
   gateway: GatewaySettings,
   keybinds: KeybindSettings,
+  'knowledge-base': KnowledgeBasePage,
   notifications: NotificationsSettings
 }
 
@@ -344,7 +354,7 @@ function ClassicCommandCenterTabRedirect({ simplified, view }: { simplified: boo
   const navigate = useNavigate()
 
   useEffect(() => {
-    if (simplified || (view !== 'usage' && view !== 'system')) {
+    if (simplified || !settingsViewAllowed(view) || (view !== 'usage' && view !== 'system')) {
       return
     }
 
@@ -354,6 +364,7 @@ function ClassicCommandCenterTabRedirect({ simplified, view }: { simplified: boo
   return null
 }
 
+// health: allow CC -- three product gates (settingsViewAllowed) around upstream's ladder
 export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statusItems }: SettingsPageProps) {
   const simplified = usePortalShell()
   const scopeProfile = useStore($settingsScopeProfile)
@@ -375,7 +386,7 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
       query.set('connection', activeConnectionId)
     }
 
-    navigate(`${SETTINGS_ROUTE}?${query}`)
+    void navigate(`${SETTINGS_ROUTE}?${query}`)
   }
 
   // MCP moved out of Settings into Capabilities. Keep old `/settings?tab=mcp`
@@ -386,14 +397,18 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
     const redirect = movedSettingsTabRedirect(search)
 
     if (redirect) {
-      navigate(redirect, { replace: true })
+      void navigate(redirect, { replace: true })
     }
   }, [navigate, search])
 
   const [activeView] = useRouteEnumParam(
     'tab',
     SETTINGS_VIEWS,
-    (simplified ? 'billing' : 'config:model') as SettingsViewId
+    !settingsViewAllowed('config:model')
+      ? firstAllowedView()
+      : simplified
+        ? 'billing'
+        : 'config:model'
   )
 
   useEffect(() => recordSettingsUse(showsHome, activeView), [activeView, showsHome])
@@ -424,7 +439,7 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
         next.set('page', destination)
       }
 
-      navigate({ hash, pathname, search: `?${next}` }, { replace: true })
+      void navigate({ hash, pathname, search: `?${next}` }, { replace: true })
     },
     [hash, navigate, pathname, search]
   )
@@ -443,8 +458,8 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
   const [providerView, setProviderView] = useRouteEnumParam<ProviderView>('pview', PROVIDER_VIEWS, 'accounts')
   const [keysView] = useRouteEnumParam<KeysView>('kview', KEYS_VIEWS, 'tools')
   const [billingView] = useRouteEnumParam<BillingSubView>('bview', BILLING_VIEWS, 'overview')
-  const billingState = useBillingState()
-  const subscriptionState = useSubscriptionState()
+  const billingState = useBillingState(settingsViewAllowed('billing'))
+  const subscriptionState = useSubscriptionState(settingsViewAllowed('billing'))
   const billingPresentation = deriveBillingView(billingState.data, subscriptionState.data)
   const canViewPlans = billingPresentation.status === 'normal' && Boolean(billingPresentation.plan?.action)
 
@@ -468,7 +483,7 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
       }
 
       const qs = params.toString()
-      navigate({ hash, pathname, search: qs ? `?${qs}` : '' }, { replace: true })
+      void navigate({ hash, pathname, search: qs ? `?${qs}` : '' }, { replace: true })
     },
     [hash, navigate, pathname, search]
   )
@@ -487,6 +502,15 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
   const { exportConfig, importConfig, resetConfig } = useConfigTransfer(importInputRef, onConfigSaved)
 
   const webAccessAvailable = useWebAccessAvailable()
+  const knowledgeBaseAvailable = useKnowledgeBaseAvailable()
+
+  // The Knowledge Base page configures the hermes-kb plugin: when that plugin is switched off the
+  // page leaves the nav, so a deep link must not land on it either.
+  useEffect(() => {
+    if (activeView === 'knowledge-base' && !knowledgeBaseAvailable) {
+      setActiveView(settingsViewAllowed('config:model') ? 'config:model' : firstAllowedView())
+    }
+  }, [activeView, knowledgeBaseAvailable, setActiveView])
 
   // Where the nav hides Web Access, its deep link lands on Gateways, like the Connections alias.
   useEffect(() => {
@@ -682,6 +706,13 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
             onSelect: () => setActiveView('backup')
           },
           {
+            active: activeView === 'knowledge-base',
+            icon: FolderOpen,
+            id: 'knowledge-base',
+            label: 'Knowledge Base',
+            onSelect: () => setActiveView('knowledge-base')
+          },
+          {
             active: activeView === 'plugins',
             children: pluginSettingsNavChildren(plugins.entries, plugins.target, plugins.open),
             gapBefore: true,
@@ -700,7 +731,11 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
             onSelect: () => setActiveView('about')
           }
         ] as OverlayNavGroup[]
-      ).map(group => {
+      )
+        // A product without its own account, plans and billing shows no such section. The Knowledge
+        // Base page follows the hermes-kb plugin: switch the plugin off and it leaves the nav too.
+        .filter(group => settingsViewAllowed(group.id) && (group.id !== 'knowledge-base' || knowledgeBaseAvailable))
+        .map(group => {
         const view = group.id as SettingsViewId
         const children = settingsSubpages(view)
 
@@ -728,6 +763,7 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
       subpage,
       t,
       webAccessAvailable,
+      knowledgeBaseAvailable,
       setActiveView,
       openProviderView,
       openKeysView,
@@ -750,7 +786,7 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
   )
 
   // The redesign draws these as labelled rows on Advanced (config-transfer.tsx); classic keeps its icons.
-  const navFooter = simplified ? (
+  const navFooter = !settingsViewAllowed('config:advanced') ? undefined : simplified ? (
     <Button onClick={() => openExternalLink(DOCS_URL)} size="sm" type="button" variant="ghost">
       <ExternalLink />
       {t.catalog.documentation}
@@ -778,7 +814,7 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged, statu
   const SubpageView = SUBPAGE_VIEWS[activeView]
   const RedesignSettingsPage = redesignPageFor(simplified, activeView)
 
-  const activeSettingsContent = SubpageView ? (
+  const activeSettingsContent = !settingsViewAllowed(activeView) ? null : SubpageView ? (
     <SubpageView subpage={subpage} />
   ) : activeView.startsWith('config:') ? (
     <ConfigSettings

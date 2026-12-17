@@ -1,0 +1,117 @@
+/* ReQurv One's loading art: mark + ring. Sized like the upstream wing frame, but square and
+   centred, so the copy below keeps the same rhythm. */
+.requrv-boot-art {
+  position: relative;
+  width: min(280px, 72vw, 42svh);
+  aspect-ratio: 1 / 1;
+  display: grid;
+  place-items: center;
+  margin-bottom: 8px;
+  transition:
+    opacity 450ms ease,
+    transform 450ms ease,
+    filter 450ms ease;
+}
+
+.requrv-boot-art[data-leaving='true'] {
+  opacity: 0;
+  transform: translateY(8px) scale(0.985);
+  filter: blur(2px);
+}
+
+.requrv-boot-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  overflow: visible;
+}
+
+.requrv-boot-ring circle {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.requrv-boot-ring-track {
+  stroke: color-mix(in srgb, var(--foreground, #f4f4f5) 8%, transparent);
+}
+
+.requrv-boot-ring-arc {
+  stroke: url(#requrv-boot-ring-gradient);
+  stroke-dasharray: 220 780;
+  animation: requrv-boot-ring-orbit 2.4s cubic-bezier(0.65, 0.05, 0.36, 1) infinite;
+  filter: drop-shadow(0 0 10px rgba(187, 75, 255, 0.45));
+}
+
+.requrv-boot-ring-pulse {
+  stroke: rgba(103, 232, 249, 0.34);
+  stroke-dasharray: 26 774;
+  animation: requrv-boot-ring-pulse 2.4s ease-in-out infinite;
+}
+
+.requrv-boot-mark {
+  width: 68%;
+  height: 68%;
+  object-fit: contain;
+  border-radius: 22%;
+  animation: requrv-boot-mark-breathe 3.2s ease-in-out infinite;
+  filter:
+    drop-shadow(0 0 18px rgba(187, 75, 255, 0.34))
+    drop-shadow(0 0 42px rgba(103, 232, 249, 0.12));
+  user-select: none;
+}
+
+@keyframes requrv-boot-ring-orbit {
+  from {
+    stroke-dashoffset: 0;
+  }
+
+  to {
+    stroke-dashoffset: -1000;
+  }
+}
+
+@keyframes requrv-boot-ring-pulse {
+  0%,
+  100% {
+    opacity: 0.18;
+    stroke-dasharray: 18 780;
+  }
+
+  50% {
+    opacity: 0.75;
+    stroke-dasharray: 70 730;
+  }
+}
+
+@keyframes requrv-boot-mark-breathe {
+  0%,
+  100% {
+    transform: scale(0.985);
+    filter:
+      drop-shadow(0 0 14px rgba(187, 75, 255, 0.26))
+      drop-shadow(0 0 34px rgba(103, 232, 249, 0.1));
+  }
+
+  50% {
+    transform: scale(1.015);
+    filter:
+      drop-shadow(0 0 24px rgba(187, 75, 255, 0.46))
+      drop-shadow(0 0 54px rgba(103, 232, 249, 0.18));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .requrv-boot-art,
+  .requrv-boot-art[data-leaving='true'] {
+    transition: none;
+  }
+
+  .requrv-boot-ring-arc,
+  .requrv-boot-ring-pulse,
+  .requrv-boot-mark {
+    animation: none;
+  }
+}

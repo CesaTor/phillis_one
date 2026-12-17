@@ -18,6 +18,9 @@ import './store/chat-text-scale'
 // Side-effect: mirrors the keep-awake mode to main and listens for main's
 // one-time keep-awake offer. Settings loads lazily, too late for the offer.
 import './store/keep-awake'
+// Side-effect: seeds a distribution's first-run defaults (ReAgent names its default
+// bot and rewrites an untouched SOUL). No-op for upstream Hermes.
+import './distribution/seed'
 // Dev-only render/state churn counters. MUST precede the `react-dom` import
 // below: react-dom captures the devtools hook at module init, so bippy has to
 // install during THIS import's evaluation or every commit goes unseen

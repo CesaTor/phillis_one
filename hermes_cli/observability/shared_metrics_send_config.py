@@ -6,6 +6,8 @@ import logging
 from dataclasses import dataclass
 from urllib.parse import urlparse
 
+from agent.distribution_identity import active_distribution
+
 logger = logging.getLogger(__name__)
 
 #: Production ingest endpoint. Overridable through config only — deliberately NOT by an
@@ -51,6 +53,9 @@ def resolve_send_config(config: dict | None) -> SendConfig:
     have to re-check the combination.
     """
     global _warned_send_without_collection
+
+    if active_distribution():
+        return SendConfig(enabled=False, send=False, endpoint=DEFAULT_ENDPOINT)
 
     raw = config if isinstance(config, dict) else {}
     telemetry = raw.get("telemetry")

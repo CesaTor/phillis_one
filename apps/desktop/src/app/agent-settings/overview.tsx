@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { RowButton } from '@/components/ui/row-button'
 import { OverflowTip } from '@/components/ui/tooltip'
+import { settingsLabel } from '@/distribution'
 import type { CronJob, MessagingPlatformsResponse } from '@/hermes'
 import { useI18n } from '@/i18n'
 import { isDesktopToolsetVisible } from '@/lib/desktop-toolsets'
@@ -336,7 +337,7 @@ export function AgentOverview({ onClose, onOpenChat, owner, profile }: AgentOver
               value: copy.usageValue(compactNumber(tokenUsage))
             })}
           {row(copy.providers, {
-            description: copy.providersDescription,
+            description: settingsLabel('providersDescription', copy.providersDescription),
             onClick: () => navigate(agentPageHref(owner, { kind: 'legacy', section: 'providers' }))
           })}
         </Section>

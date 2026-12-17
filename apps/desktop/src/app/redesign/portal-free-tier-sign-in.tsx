@@ -2,6 +2,7 @@ import { useStore } from '@nanostores/react'
 
 import { Codicon } from '@/components/ui/codicon'
 import { Tip } from '@/components/ui/tooltip'
+import { freeTierAllowed } from '@/distribution'
 import { useI18n } from '@/i18n'
 import { $freeTierSignInOpen } from '@/store/free-tier'
 import { openFreeTierSignIn } from '@/store/free-tier-sign-in'
@@ -19,7 +20,9 @@ export function PortalFreeTierSignIn() {
   const compact = useStore($widthClass) === 'compact'
   const collapsed = globalNavProgress(width) === 0 || compact
 
-  if (!open) {
+  // The free tier is upstream's own identity: a product that does not offer that provider has
+  // nothing to sign in to here.
+  if (!open || !freeTierAllowed()) {
     return null
   }
 

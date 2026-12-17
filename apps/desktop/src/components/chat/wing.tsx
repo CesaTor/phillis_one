@@ -1,5 +1,6 @@
 import { type RefObject, useEffect, useRef } from 'react'
 
+import { distributionLogo } from '@/distribution'
 import { cn } from '@/lib/utils'
 
 // How far the pointer can pull each fringe, as a share of the wing's width.
@@ -73,10 +74,27 @@ function usePointerPull(ref: RefObject<HTMLElement | null>) {
  * The drawing and its geometry live in `.brand-wing` (styles.css); the inner
  * elements are the upright wing that rule turns onto its side, then its green
  * and red fringes.
+ *
+ * A distribution supplies its own full logo instead (`product-identity`
+ * distribution layer): ReQurv's artwork replaces the wing wherever upstream
+ * letters its wordmark, so the identity lives in one artwork, not in this path.
  */
 export function Wing({ className }: { className?: string }) {
   const ref = useRef<HTMLDivElement>(null)
   usePointerPull(ref)
+
+  const logo = distributionLogo()
+
+  if (logo) {
+    return (
+      <img
+        alt="ReQurv Agent"
+        className={cn('mx-auto block h-auto w-[min(70%,28rem)] select-none', className)}
+        draggable={false}
+        src={`${import.meta.env.BASE_URL}${logo}`}
+      />
+    )
+  }
 
   return (
     <div aria-label="Hermes Agent" className={cn('brand-wing', className)} ref={ref} role="img">

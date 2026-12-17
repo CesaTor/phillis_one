@@ -32,10 +32,20 @@ export function applyDesktopIdentity(
     getPath(name: 'appData'): string
     setPath(name: 'userData', value: string): void
     setName(name: string): void
+    getName?(): string
   },
   identity: Readonly<ProductIdentity> = PRODUCT_IDENTITY
 ): string | null {
-  if (!identity.token && identity.appNamePascal === identity.artifactNamePascal) {
+  // The shortcut is only safe when Electron already picked the same folder: its default userData is
+  // appData/<getName()>. Upstream's stable identity satisfies that; a distribution whose packaging
+  // identity differs from the app's own name (ReQurv One runs as Hermes in package.json) does not —
+  // it kept writing its state to %APPDATA%\Hermes, sharing it with any real Hermes on the machine,
+  // and a "configured" flag then survived every reinstall.
+  const runningName: null | string = typeof app.getName === 'function' ? app.getName() : null
+  const samePlace =
+    runningName === null ? identity.appNamePascal === identity.artifactNamePascal : runningName === identity.appNamePascal
+
+  if (!identity.token && samePlace) {
     return null
   }
 
