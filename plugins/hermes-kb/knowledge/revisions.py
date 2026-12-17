@@ -599,7 +599,7 @@ def close(
     publish_change=False,
 ):
     cfg = lib.connection()
-    if cfg.get("it_view"):
+    if cfg.get("it_view") or lib._is_it_view_path(cfg.get("kb")):
         raise fs.KBError(
             "Questa è una vista IT temporanea: le decisioni si prendono sulla cartella IT, non sulla copia locale."
         )

@@ -52,11 +52,6 @@ def data_dir():
     return root() / "plugin-data" / ID
 
 
-def connection():
-    path = data_dir() / "connection.json"
-    return fs.read(path) if path.exists() else {}
-
-
 def roots(paths):
     if (
         not isinstance(paths, list)
@@ -347,6 +342,7 @@ def materialize_it_view(base, operator):
     target = Path(tempfile.mkdtemp(prefix=f"requrv-one-kb-views-{fs.slug(operator)}-"))
     ignore = shutil.ignore_patterns(".DS_Store", "._*", "Thumbs.db")
     try:
+        (target / ".requrv-it-view").write_text("requrv-one-it-view\n", encoding="utf-8")
         for ident in sorted(needed):
             folder = libraries[ident]
             _copy_tree(folder, target / folder.name, ignore)
@@ -394,6 +390,8 @@ def _is_it_view_path(path):
         temp = Path(tempfile.gettempdir()).resolve()
     except OSError:
         return False
+    if (view / ".requrv-it-view").is_file():
+        return True
     return view.parent == temp and view.name.startswith("requrv-one-kb-views-")
 
 
@@ -402,12 +400,16 @@ def _remove_it_view(view):
         shutil.rmtree(view, ignore_errors=True)
 
 
-def _cleanup_it_view():
-    """Remove the private temporary copy made by ``apply_it_operator``, if still registered."""
-    cfg = connection()
-    if not cfg.get("it_view") or not cfg.get("kb"):
-        return
-    _remove_it_view(cfg["kb"])
+def _read_connection():
+    path = data_dir() / "connection.json"
+    cfg = fs.read(path) if path.exists() else {}
+    if cfg and cfg.get("kb") and _is_it_view_path(cfg["kb"]):
+        cfg["it_view"] = True
+    return cfg
+
+
+def connection():
+    return _read_connection()
 
 
 def _reset_local_operator_state_locked():
@@ -447,14 +449,29 @@ def apply_it_operator(base, operator):
     base = resolve_folder(base)
     if not kb2_it_tree(base):
         raise fs.KBError("La cartella selezionata non è una vista IT KB.")
-    old_view = connection().get("kb") if connection().get("it_view") else None
     view, report = materialize_it_view(base, operator)
     report["connection"]["it_view"] = True
+    data = data_dir()
+    connection_path = data / "connection.json"
     try:
         # Same lock as reconcile: the view cannot be replaced while a check is reading it.
-        with fs.lock(data_dir() / "check.lock"):
-            _reset_local_operator_state_locked()
-            persist_connection(report)
+        with fs.lock(data / "check.lock"):
+            previous = connection()
+            old_view = previous.get("kb") if previous.get("it_view") else None
+            if previous and not previous.get("it_view"):
+                # A classic or operator connection may not be silently replaced by an IT view.
+                check_format(report["connection"])
+            backup = connection_path.read_bytes() if connection_path.is_file() else None
+            try:
+                _reset_local_operator_state_locked()
+                persist_connection(report)
+            except BaseException:
+                if backup is not None:
+                    connection_path.parent.mkdir(parents=True, exist_ok=True)
+                    connection_path.write_bytes(backup)
+                else:
+                    connection_path.unlink(missing_ok=True)
+                raise
         _remove_it_view(old_view)
     except Exception:
         _remove_it_view(view)
