@@ -50,7 +50,7 @@ test('runBootstrap bails immediately when the signal is already aborted', async 
   )
 })
 
-test('downloadInstallScript retries a 429 through the github.com raw fallback', async () => {
+test('downloadInstallScript retries a 429 through the GitHub contents API fallback', async () => {
   const calls: string[] = []
   const dest = '/tmp/rq-install.sh'
 
@@ -72,7 +72,7 @@ test('downloadInstallScript retries a 429 through the github.com raw fallback', 
   assert.equal(result, dest)
   assert.equal(calls.length, 2)
   assert.match(calls[0], /raw\.githubusercontent\.com/)
-  assert.match(calls[1], /github\.com\/.*\/raw/)
+  assert.match(calls[1], /api\.github\.com\/repos\/.*\/contents\/scripts/)
 })
 
 test('downloadInstallScript does not retry a 404', async () => {

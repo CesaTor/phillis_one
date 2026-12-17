@@ -226,18 +226,32 @@ function cachedScriptPath(hermesHome, cacheKey) {
 }
 
 const SCRIPT_DOWNLOAD_ATTEMPTS = 4
-const RETRYABLE_SCRIPT_STATUSES = new Set([429, 500, 502, 503, 504])
+const RETRYABLE_SCRIPT_STATUSES = new Set([403, 429, 500, 502, 503, 504])
 
 function installScriptUrls(ref: string, scriptName: string) {
   const repo = PRODUCT_IDENTITY.sourceRepository
 
   return [
-    `https://raw.githubusercontent.com/${repo}/${ref}/scripts/${scriptName}`,
-    `https://github.com/${repo}/raw/${ref}/scripts/${scriptName}`
+    {
+      headers: {} as Record<string, string>,
+      url: `https://raw.githubusercontent.com/${repo}/${ref}/scripts/${scriptName}`
+    },
+    {
+      // raw.githubusercontent.com rate-limits per IP; the contents API has its own quota and
+      // returns the same bytes with Accept: raw, so a first run is not blocked by an HTTP 429.
+      headers: { Accept: 'application/vnd.github.raw', 'User-Agent': 'ReQurvOne' },
+      url: `https://api.github.com/repos/${repo}/contents/scripts/${scriptName}?ref=${encodeURIComponent(ref)}`
+    }
   ]
 }
 
-function fetchRemoteFile(url: string, destPath: string, scriptName: string, redirects = 0): Promise<string> {
+function fetchRemoteFile(
+  url: string,
+  destPath: string,
+  scriptName: string,
+  headers: Record<string, string> = {},
+  redirects = 0
+): Promise<string> {
   return new Promise((resolve, reject) => {
     const tmpPath = destPath + '.tmp'
     const fail = (err: any) => {
@@ -252,11 +266,11 @@ function fetchRemoteFile(url: string, destPath: string, scriptName: string, redi
 
     fs.mkdirSync(path.dirname(destPath), { recursive: true })
     https
-      .get(url, res => {
+      .get(url, { headers: { 'User-Agent': 'ReQurvOne', ...headers } }, (res: any) => {
         if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && redirects < 3) {
           res.resume()
           const next = new URL(res.headers.location, url).toString()
-          fetchRemoteFile(next, destPath, scriptName, redirects + 1).then(resolve, reject)
+          fetchRemoteFile(next, destPath, scriptName, headers, redirects + 1).then(resolve, reject)
 
           return
         }
@@ -318,7 +332,8 @@ async function downloadInstallScript(
 
   for (let attempt = 0; attempt < attempts; attempt++) {
     try {
-      await fetchFile(urls[attempt % urls.length], destPath, scriptName)
+      const source = urls[attempt % urls.length]
+      await fetchFile(source.url, destPath, scriptName, source.headers)
 
       return destPath
     } catch (err: any) {
