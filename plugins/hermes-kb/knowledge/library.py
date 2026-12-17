@@ -504,7 +504,7 @@ def check_format(cfg, *, allow_view_switch=False):
             )
         if not previous and not allow_view_switch and any(data_dir().glob("bots/*/profile.json")):
             raise fs.KBError("Sono presenti bot già gestiti: usa un’installazione separata per questa KB.")
-    check_account(cfg)
+    check_account(cfg, allow_view_switch=allow_view_switch)
 
 
 def inspect_kb(path):
@@ -676,13 +676,14 @@ def inspect_releases(cfg, areas):
     }
 
 
-def check_account(cfg):
+def check_account(cfg, *, allow_view_switch=False):
     previous = connection()
     old_identity = (previous.get("operator"), bool(previous.get("operators")))
     new_identity = (cfg.get("operator"), bool(cfg.get("operators")))
     if (
         previous
         and old_identity != new_identity
+        and not (allow_view_switch and previous.get("it_view"))
         and any(data_dir().glob("bots/*/profile.json"))
     ):
         raise fs.KBError(

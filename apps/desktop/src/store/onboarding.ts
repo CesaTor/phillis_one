@@ -326,6 +326,34 @@ async function checkRuntime(ctx: OnboardingContext, requestedProvider?: string):
     }
   }
 
+  if (
+    result.ready &&
+    hive &&
+    (productHasNowhereElse || !connection || connection === LOCAL_CONNECTION_ID) &&
+    signals.runtime?.provider === hive.provider
+  ) {
+    try {
+      const status = await readHive(ctx.scope ?? LAUNCH_HOME_SCOPE)
+      if (status.models.length === 0) {
+        return {
+          ...result,
+          ready: false,
+          source: signals.runtime ? result.source : 'fallback',
+          reason: status.keySaved
+            ? hiveCopy(getRuntimeI18nLocale()).noModel
+            : hiveCopy(getRuntimeI18nLocale()).notConnected
+        }
+      }
+    } catch {
+      return {
+        ...result,
+        ready: false,
+        source: 'fallback',
+        reason: hiveCopy(getRuntimeI18nLocale()).noModel
+      }
+    }
+  }
+
   return result
 }
 
