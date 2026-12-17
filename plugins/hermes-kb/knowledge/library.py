@@ -385,14 +385,29 @@ def _remove_local_profile(target):
         return
 
 
+def _cleanup_it_view():
+    """Remove the private temporary copy made by ``apply_it_operator``, if still registered."""
+    cfg = connection()
+    if not cfg.get("it_view") or not cfg.get("kb"):
+        return
+    try:
+        view = Path(cfg["kb"]).resolve(strict=True)
+        temp = Path(tempfile.gettempdir()).resolve()
+    except OSError:
+        return
+    if view.parent == temp and view.name.startswith("requrv-one-kb-views-"):
+        shutil.rmtree(view, ignore_errors=True)
+
+
 def reset_local_operator_state():
     """Clear the local KB state before impersonating another person.
 
     Only the bot profiles this plugin provisioned (the ones recorded under
     ``plugin-data/hermes-kb/bots/<bot>/profile.json``) are removed: a profile the user
     created outside the KB is never touched. Local KB state (bot stores, connection) is
-    cleared too.
+    cleared too, together with the previous temporary IT view.
     """
+    _cleanup_it_view()
     data = data_dir()
     if not data.exists():
         return
@@ -417,6 +432,7 @@ def apply_it_operator(base, operator):
     if not kb2_it_tree(base):
         raise fs.KBError("La cartella selezionata non è una vista IT KB.")
     _view, report = materialize_it_view(base, operator)
+    report["connection"]["it_view"] = True
     reset_local_operator_state()
     return save_connection(report)
 

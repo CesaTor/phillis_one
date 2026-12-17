@@ -365,6 +365,37 @@ def proposals():
     return {"proposals": rows, "warnings": issues}
 
 
+def kb_official_skill(cfg, bot, skill):
+    """Where the published skill lives in a KB connection: the sealed library, not the bot."""
+    doc = lib.yaml_at(fs.child(Path(cfg["assignment"]), "operatore.yaml"))
+    spec = doc.get("bots", {}).get(bot)
+    if not isinstance(spec, dict) or not spec.get("reparto"):
+        raise fs.KBError(f"Bot non assegnato nel profilo operatore: {bot}.")
+    reparto = fs.slug(str(spec["reparto"]))
+    areas = lib.departments(cfg.get("roots", []))
+    candidates = []
+    for name in ("sistema", reparto):
+        area = areas.get(name)
+        if area is not None:
+            candidates.append(fs.child(area, "skills", skill))
+    candidates.append(fs.child(Path(cfg["assignment"]), "skills", skill))
+    matches = [path for path in candidates if path.is_dir()]
+    if len(matches) != 1:
+        raise fs.KBError(f"Skill ufficiale assente o ambigua nella biblioteca: {skill}.")
+    return matches[0]
+
+
+def kb_official_files(cfg, bot, skill):
+    folder = kb_official_skill(cfg, bot, skill)
+    prefix = f"skills/{skill}/"
+    files = {f"{prefix}{name}": digest for name, digest in lib.skill_files(folder).items()}
+    release_path = fs.child(folder.parent, "release.json")
+    version = ""
+    if release_path.is_file():
+        version = str(fs.verified(folder.parent, "release.json").get("version") or "")
+    return folder, version, files
+
+
 def lookup(cfg, operator, bot, skill, rev):
     operator, bot, skill, rev = map(fs.slug, (operator, bot, skill, rev))
     persons = people(cfg)
@@ -379,6 +410,11 @@ def lookup(cfg, operator, bot, skill, rev):
     official, version, content, issues = lib.current(folder)
     if issues or not official:
         raise fs.KBError("La versione ufficiale non è completamente sincronizzata.")
+    if cfg.get("assignment"):
+        _, official_version, official_content = kb_official_files(cfg, bot, skill)
+        if official_version:
+            version = official_version
+        content = official_content
     return personal, path, selected, official, version, content
 
 
@@ -393,10 +429,15 @@ def validate_files(path, selected, skill):
 
 
 def review(operator, bot, skill, rev):
+    cfg = lib.connection()
     _, path, data, official, version, content = lookup(
-        lib.connection(), operator, bot, skill, rev
+        cfg, operator, bot, skill, rev
     )
-    prior = fs.child(official, "skills", skill)
+    prior = (
+        kb_official_skill(cfg, bot, skill)
+        if cfg.get("assignment")
+        else fs.child(official, "skills", skill)
+    )
     old = lib.skill_files(prior) if prior.is_dir() else {}
     result = []
     for name in sorted(set(old) | set(data["files"])):
@@ -548,6 +589,47 @@ def close(
             raise fs.KBError(
                 "La proposta o la versione ufficiale è cambiata. Riapri il confronto."
             )
+        if cfg.get("assignment"):
+            if cfg.get("it_view"):
+                raise fs.KBError(
+                    "Questa è una vista IT temporanea: le decisioni si prendono sulla cartella IT, non sulla copia locale."
+                )
+            if publish_change:
+                raise fs.KBError(
+                    "Nella KB la pubblicazione avviene aggiornando la biblioteca IT: qui puoi solo archiviare la proposta."
+                )
+            closed = list(decisions(personal, operator, bot, skill))
+            if rev in {v for d in closed for v in d["covered"]}:
+                raise fs.KBError("Questa revisione è già gestita.")
+            esiti = fs.child(Path(cfg["assignment"]), "esiti")
+            item = chosen
+            managed = []
+            while True:
+                current = item["revision"]
+                source = fs.child(history(personal, bot), "skills", skill, current)
+                if not source.is_dir():
+                    raise fs.KBError("La proposta non è più nello storico dell’operatore.")
+                meta = revision(source, operator, bot, skill)
+                fs.save(
+                    fs.child(esiti, current + ".json"),
+                    {
+                        "operator": operator,
+                        "bot": bot,
+                        "skill": skill,
+                        "revision": current,
+                        "esito": "archiviata",
+                        "files": meta["files"],
+                    },
+                )
+                managed.append(current)
+                previous = item.get("previous")
+                if not previous or previous in managed:
+                    break
+                prior_path = fs.child(history(personal, bot), "skills", skill, previous)
+                if not prior_path.is_dir():
+                    break
+                item = revision(prior_path, operator, bot, skill)
+            return {"managed": managed[0], "version": version, "warnings": []}
         grouped = history(personal, bot)
         target = fs.child(grouped, "gestite", skill, rev)
         closed = list(decisions(personal, operator, bot, skill))

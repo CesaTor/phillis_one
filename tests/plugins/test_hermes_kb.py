@@ -429,16 +429,78 @@ def _make_it_tree(base):
     return base
 
 
-def test_kb_proposals_use_the_operator_view(kb, monkeypatch):
+def _kb_proposal(base, rev="a" * 32):
+    folder = base / "nome-cartella" / "storico" / "vendite" / "skills" / "listino" / rev
+    folder.mkdir(parents=True)
+    (folder / "SKILL.md").write_text(
+        "---\nname: listino\ndescription: Nuovo listino\n---\n", encoding="utf-8"
+    )
+    files = {
+        path.relative_to(folder).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in folder.rglob("*")
+        if path.is_file()
+    }
+    meta = {
+        "operator": "martina",
+        "bot": "vendite",
+        "skill": "listino",
+        "revision": rev,
+        "previous": "",
+        "base": "1.0.0",
+        "files": files,
+    }
+    (folder / "revision.json").write_text(json.dumps(meta), encoding="utf-8")
+    return folder, meta
+
+
+def test_kb_proposals_review_and_close_use_the_operator_view(kb, monkeypatch):
     client, _, _, body = kb
-    make_kb2(Path(body["path"]))
+    base = Path(body["path"])
+    make_kb2(base)
     endpoint = connect_endpoint(client)
     monkeypatch.setitem(endpoint.__globals__, "start_check", lambda _: False)
     saved = client.post("/connect", json=body).json()["connection"]
     assert saved.get("assignment") and saved.get("personal") and saved["operator"] == "martina"
-    response = client.get("/proposals")
-    assert response.status_code == 200
-    assert response.json() == {"proposals": [], "warnings": []}
+    proposal, meta = _kb_proposal(base)
+    library = endpoint.__globals__["library"]
+    journal = library.store("vendite") / "journal" / "listino" / ("a" * 32)
+    journal.parent.mkdir(parents=True)
+    shutil.copytree(proposal, journal)
+
+    rows = client.get("/proposals").json()
+    assert rows["warnings"] == [] and [row["revision"] for row in rows["proposals"]] == ["a" * 32]
+
+    ref = {"operator": "martina", "bot": "vendite", "skill": "listino", "rev": "a" * 32}
+    review = client.post("/review", json=ref).json()
+    # The diff compares against the sealed library skill, not an empty bot folder.
+    diff = "\n".join(item["diff"] for item in review["files"])
+    assert "-description: Esempio" in diff and "+description: Nuovo listino" in diff
+
+    decision = {
+        **ref,
+        "expected_version": review["version"],
+        "digest": review["digest"],
+        "official_digest": review["official_digest"],
+        "publish_change": True,
+    }
+    refused = client.post("/close", json=decision)
+    assert refused.status_code == 400 and "biblioteca" in refused.json()["detail"]
+    assert proposal.is_dir() and not (Path(saved["assignment"]) / "esiti").exists()
+
+    archived = client.post("/close", json={**decision, "publish_change": False})
+    assert archived.status_code == 200
+    assert archived.json()["managed"] == "a" * 32
+    receipt = Path(saved["assignment"]) / "esiti" / ("a" * 32 + ".json")
+    assert json.loads(receipt.read_text(encoding="utf-8")) == {
+        "operator": "martina",
+        "bot": "vendite",
+        "skill": "listino",
+        "revision": "a" * 32,
+        "esito": "archiviata",
+        "files": meta["files"],
+    }
+    assert proposal.is_dir()
+    assert client.get("/proposals").json()["proposals"] == []
 
 
 def test_kb2_it_tree_lists_users_and_apply_resets_local_state(kb, monkeypatch):
