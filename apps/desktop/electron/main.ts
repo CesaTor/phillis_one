@@ -4894,6 +4894,10 @@ async function resolveHermesBackend(backendArgs: string[], progress?: typeof adv
           're-running the installer to move it forward'
       )
       bootstrapRepairRequested = true
+      // A repair must go straight through the installer: without this the first-run setup gate
+      // treats the sentinel as a fresh machine and asks "Connect or install ReQurv One", stalling
+      // an update that the user never asked to configure.
+      getFirstRunSetupGate().continueLocal()
     }
   }
 

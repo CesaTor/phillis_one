@@ -184,23 +184,22 @@ export function macInstallScript(input: {
   ].join('\n')
 }
 
-/** The detached update batch: wait for the app's PID to vanish, run the Setup silently, relaunch. */
+/**
+ * The detached PowerShell script: wait for the app's PID to exit (bounded), run the Setup
+ * silently, relaunch. PowerShell, not a cmd batch: a batch pipeline (`tasklist | findstr`)
+ * spawned from the console-less Electron main hung on the pipe forever, leaving the app quit
+ * with no installer running (2.1.9 on Windows, before this rewrite).
+ */
 export function windowsInstallScript(input: { pid: number; installerPath: string; appPath: string }): string {
   const pid = Number(input.pid)
-  const installer = `"${input.installerPath.replace(/"/g, '')}"`
-  const app = `"${input.appPath.replace(/"/g, '')}"`
+  const quote = (value: string): string => `'${String(value).replace(/'/g, "''")}'`
 
   return [
-    '@echo off',
-    'setlocal',
-    ':wait',
-    `tasklist /FI "PID eq ${pid}" /NH 2>nul | findstr /C:"${pid}" >nul`,
-    'if not errorlevel 1 (',
-    '  ping -n 2 127.0.0.1 >nul',
-    '  goto wait',
-    ')',
-    `${installer} /S`,
-    `start "" ${app}`,
+    "$ErrorActionPreference = 'SilentlyContinue'",
+    '$deadline = (Get-Date).AddMinutes(2)',
+    `while ((Get-Date) -lt $deadline -and (Get-Process -Id ${pid} -ErrorAction SilentlyContinue)) { Start-Sleep -Milliseconds 500 }`,
+    `Start-Process -FilePath ${quote(input.installerPath)} -ArgumentList '/S' -Wait`,
+    `Start-Process -FilePath ${quote(input.appPath)}`,
     ''
   ].join('\r\n')
 }
@@ -543,9 +542,18 @@ export async function applyProductUpdate(raw: unknown, deps: ApplyProductUpdateD
     }
 
     if (deps.platform === 'win32') {
-      const scriptPath = path.join(deps.tempDir, 'requrv-update.cmd')
+      const scriptPath = path.join(deps.tempDir, 'requrv-update.ps1')
       writeExecutable(scriptPath, windowsInstallScript({ pid: process.pid, installerPath, appPath: deps.execPath }))
-      launch('cmd.exe', ['/d', '/c', scriptPath])
+      launch('powershell.exe', [
+        '-NoProfile',
+        '-NonInteractive',
+        '-WindowStyle',
+        'Hidden',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-File',
+        scriptPath
+      ])
 
       return { ok: true, restarting: true }
     }
