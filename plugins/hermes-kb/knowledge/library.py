@@ -200,10 +200,12 @@ def inspect_selective(base, *, check_previous=True):
             "il profilo e il deposito. Non selezionare l’archivio IT."
         )
     cfg = {"roots": roots(sources), "assignment": str(deliveries[0]), "personal": str(deposits[0])}
+    if _is_it_view_path(base):
+        cfg["it_view"] = True
     # Read-only pre-check: validate and connect must reject the same format/account changes.
     if check_previous:
         check_format({**cfg, "operator": operator_id(deliveries[0])})
-    plan = hybrid.plan(**cfg)
+    plan = hybrid.plan(cfg["roots"], cfg["assignment"], cfg["personal"])
     if check_previous:
         for bot in plan["bots"]:
             check_profile(bot, managed(bot))
@@ -385,18 +387,45 @@ def _remove_local_profile(target):
         return
 
 
+def _is_it_view_path(path):
+    """Whether *path* is one of the private temporary copies made by ``apply_it_operator``."""
+    try:
+        view = Path(path).resolve(strict=True)
+        temp = Path(tempfile.gettempdir()).resolve()
+    except OSError:
+        return False
+    return view.parent == temp and view.name.startswith("requrv-one-kb-views-")
+
+
+def _remove_it_view(view):
+    if view is not None and _is_it_view_path(view):
+        shutil.rmtree(view, ignore_errors=True)
+
+
 def _cleanup_it_view():
     """Remove the private temporary copy made by ``apply_it_operator``, if still registered."""
     cfg = connection()
     if not cfg.get("it_view") or not cfg.get("kb"):
         return
-    try:
-        view = Path(cfg["kb"]).resolve(strict=True)
-        temp = Path(tempfile.gettempdir()).resolve()
-    except OSError:
+    _remove_it_view(cfg["kb"])
+
+
+def _reset_local_operator_state_locked():
+    data = data_dir()
+    if not data.exists():
         return
-    if view.parent == temp and view.name.startswith("requrv-one-kb-views-"):
-        shutil.rmtree(view, ignore_errors=True)
+    bots = data / "bots"
+    if bots.is_dir():
+        for folder in sorted(bots.iterdir()):
+            if not folder.is_dir() or fs.linked(folder):
+                continue
+            if (folder / "profile.json").is_file():
+                _remove_local_profile(root() / "profiles" / fs.slug(folder.name))
+        shutil.rmtree(bots)
+    for name in ("connection.json", "last.json", "assegnazione.json"):
+        path = data / name
+        if path.exists() or path.is_symlink():
+            path.unlink()
 
 
 def reset_local_operator_state():
@@ -407,23 +436,10 @@ def reset_local_operator_state():
     created outside the KB is never touched. Local KB state (bot stores, connection) is
     cleared too, together with the previous temporary IT view.
     """
-    _cleanup_it_view()
-    data = data_dir()
-    if not data.exists():
-        return
-    with fs.lock(data / "check.lock"):
-        bots = data / "bots"
-        if bots.is_dir():
-            for folder in sorted(bots.iterdir()):
-                if not folder.is_dir() or fs.linked(folder):
-                    continue
-                if (folder / "profile.json").is_file():
-                    _remove_local_profile(root() / "profiles" / fs.slug(folder.name))
-            shutil.rmtree(bots)
-        for name in ("connection.json", "last.json", "assegnazione.json"):
-            path = data / name
-            if path.exists() or path.is_symlink():
-                path.unlink()
+    old_view = connection().get("kb") if connection().get("it_view") else None
+    with fs.lock(data_dir() / "check.lock"):
+        _reset_local_operator_state_locked()
+    _remove_it_view(old_view)
 
 
 def apply_it_operator(base, operator):
@@ -431,10 +447,19 @@ def apply_it_operator(base, operator):
     base = resolve_folder(base)
     if not kb2_it_tree(base):
         raise fs.KBError("La cartella selezionata non è una vista IT KB.")
-    _view, report = materialize_it_view(base, operator)
+    old_view = connection().get("kb") if connection().get("it_view") else None
+    view, report = materialize_it_view(base, operator)
     report["connection"]["it_view"] = True
-    reset_local_operator_state()
-    return save_connection(report)
+    try:
+        # Same lock as reconcile: the view cannot be replaced while a check is reading it.
+        with fs.lock(data_dir() / "check.lock"):
+            _reset_local_operator_state_locked()
+            persist_connection(report)
+        _remove_it_view(old_view)
+    except Exception:
+        _remove_it_view(view)
+        raise
+    return {**state(), "report": report}
 
 
 def check_format(cfg):

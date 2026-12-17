@@ -550,6 +550,26 @@ def test_kb2_it_tree_lists_users_and_apply_resets_local_state(kb, monkeypatch):
     assert (base / "20-Profili" / "Profilo-martina" / "operatore.yaml").is_file()
     assert not (base / "Profilo-martina").exists()
 
+    # A background reconcile must keep the temporary-view marker and decisions must stay refused.
+    assert saved["it_view"] is True
+    monkeypatch.setattr(library.hybrid, "align", lambda cfg: cfg["operator"])
+    assert library.reconcile() == "martina"
+    assert library.connection()["it_view"] is True
+    refused = client.post(
+        "/close",
+        json={
+            "operator": "martina",
+            "bot": "vendite",
+            "skill": "listino",
+            "rev": "a" * 32,
+            "expected_version": "1.0.0",
+            "digest": "x",
+            "official_digest": "y",
+            "publish_change": False,
+        },
+    )
+    assert refused.status_code == 400 and "temporanea" in refused.json()["detail"]
+
     bad = client.post("/apply", json={"path": str(base), "operator": "nessuno"}).json()
     assert bad["report"]["valid"] is False
     assert client.get("/state").json()["connection"]["operator"] == "martina"

@@ -18,6 +18,8 @@ interface Connection {
   operators?: string
   archive?: string
   operator?: string
+  assignment?: string
+  it_view?: boolean
 }
 
 interface OperatorInfo {
@@ -310,8 +312,14 @@ export function KnowledgeBaseSettings({ ctx }: { ctx: PluginContext }) {
           </p>
         )}
       </section>
-      {state.connection.operators && (
-        <KnowledgeBaseReview ctx={ctx} disabled={blocked} key={JSON.stringify(state.connection)} />
+      {(state.connection.operators ||
+        (state.connection.assignment && !state.connection.it_view)) && (
+        <KnowledgeBaseReview
+          allowPublish={!state.connection.assignment}
+          ctx={ctx}
+          disabled={blocked}
+          key={JSON.stringify(state.connection)}
+        />
       )}
     </div>
   )

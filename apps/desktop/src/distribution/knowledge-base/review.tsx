@@ -23,7 +23,15 @@ interface Review {
   files: { file: string; diff: string; truncated: boolean }[]
 }
 
-export function KnowledgeBaseReview({ ctx, disabled }: { ctx: PluginContext; disabled: boolean }) {
+export function KnowledgeBaseReview({
+  allowPublish = true,
+  ctx,
+  disabled
+}: {
+  allowPublish?: boolean
+  ctx: PluginContext
+  disabled: boolean
+}) {
   const [items, setItems] = useState<{ proposals: Proposal[]; warnings: string[] }>()
   const [review, setReview] = useState<{ ref: ProposalRef; result: Review }>()
   const [decision, setDecision] = useState<'archive' | 'publish'>()
@@ -114,15 +122,22 @@ export function KnowledgeBaseReview({ ctx, disabled }: { ctx: PluginContext; dis
               <Button onClick={() => setDecision('archive')} type="button" variant="secondary">
                 Archivia senza pubblicare
               </Button>
-              <Button
-                disabled={!review.result.files.length}
-                onClick={() => setDecision('publish')}
-                type="button"
-                variant="secondary"
-              >
-                Pubblica e archivia
-              </Button>
+              {allowPublish && (
+                <Button
+                  disabled={!review.result.files.length}
+                  onClick={() => setDecision('publish')}
+                  type="button"
+                  variant="secondary"
+                >
+                  Pubblica e archivia
+                </Button>
+              )}
             </div>
+            {!allowPublish && (
+              <p className="text-sm text-muted-foreground">
+                Nella KB la pubblicazione avviene aggiornando la biblioteca IT: puoi solo archiviare la proposta.
+              </p>
+            )}
             {decision && (
               <>
                 <p>
