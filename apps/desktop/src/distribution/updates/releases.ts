@@ -1,3 +1,5 @@
+import { productReleaseVersion } from '@hermes/shared'
+
 import { releaseRepository } from '@/distribution'
 
 export interface ProductRelease {
@@ -22,13 +24,7 @@ let cache: { at: number; summary: ProductReleaseSummary } | null = null
 
 /** A product release tag and its core, or null for tags with suffixes or non-numeric parts. */
 export function strictProductVersion(value: string | null | undefined): string | null {
-  if (!value) {
-    return null
-  }
-
-  const match = /^v?(\d+\.\d+\.\d+)$/.exec(value.trim())
-
-  return match ? match[1] : null
+  return value ? productReleaseVersion(value.trim()) : null
 }
 
 export function parseProductVersion(value: string | null | undefined): string | null {

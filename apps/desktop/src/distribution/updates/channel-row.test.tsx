@@ -132,6 +132,20 @@ describe('ProductReleaseChannelRow', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Controlla ora' })).toBeTruthy())
   })
 
+  it('keeps the last known release when a later check fails', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => releases })
+      .mockRejectedValueOnce(new Error('rate limit'))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<ProductReleaseChannelRow />)
+
+    await screen.findByText(/la release più recente è v2\.0\.21/)
+    fireEvent.click(screen.getByRole('button', { name: 'Controlla ora' }))
+    expect(await screen.findByText(/Controllo non riuscito: rate limit/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Apri release' })).toBeTruthy()
+  })
+
   it('applies the available release from the UI through the desktop bridge', async () => {
     mockFetch(stableUpdates)
     const apply = vi.fn(async () => ({ ok: true, restarting: true }))

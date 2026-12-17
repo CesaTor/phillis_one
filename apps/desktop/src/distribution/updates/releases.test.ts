@@ -4,7 +4,8 @@ import {
   compareProductVersions,
   parseProductVersion,
   pickProductReleases,
-  productUpdateAvailable
+  productUpdateAvailable,
+  strictProductVersion
 } from './releases'
 
 describe('product release channels', () => {
@@ -13,6 +14,16 @@ describe('product release channels', () => {
     expect(parseProductVersion('2.1.0')).toBe('2.1.0')
     expect(parseProductVersion('v2.1.0-rc.1')).toBe('2.1.0')
     expect(parseProductVersion('main')).toBeNull()
+  })
+
+  it('accepts only strict release tags as product releases', () => {
+    expect(strictProductVersion(' v2.1.0 ')).toBe('2.1.0')
+    expect(strictProductVersion('2.1.0')).toBe('2.1.0')
+    expect(strictProductVersion('v2.1.0-rc.1')).toBeNull()
+    expect(strictProductVersion('v2.1.0+build.5')).toBeNull()
+    expect(strictProductVersion('V2.1.0')).toBeNull()
+    expect(strictProductVersion('')).toBeNull()
+    expect(strictProductVersion(null)).toBeNull()
   })
 
   it('compares versions numerically', () => {

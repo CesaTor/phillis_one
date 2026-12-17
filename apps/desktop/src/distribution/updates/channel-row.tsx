@@ -39,7 +39,11 @@ export function ProductReleaseChannelRow() {
       const summary = await fetchProductReleases(undefined, force)
       setState({ checking: false, summary })
     } catch (error) {
-      setState({ checking: false, error: error instanceof Error ? error.message : String(error) })
+      setState(current => ({
+        ...current,
+        checking: false,
+        error: error instanceof Error ? error.message : String(error)
+      }))
     }
   }, [])
 

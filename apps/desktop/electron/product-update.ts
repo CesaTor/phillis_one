@@ -20,7 +20,14 @@ import fs from 'node:fs'
 import https from 'node:https'
 import path from 'node:path'
 
+import {
+  isNewerProductVersion,
+  productReleaseVersion
+} from '../../shared/src/product-version'
+
 import type { InstallStamp } from './install-stamp'
+
+export { isNewerProductVersion, productReleaseVersion } from '../../shared/src/product-version'
 
 export interface ProductUpdateProgress {
   stage: 'download' | 'verify' | 'install'
@@ -38,38 +45,6 @@ export interface ProductUpdateResult {
 export interface ProductUpdateAssetNames {
   installer: string
   checksums: string
-}
-
-/** The release tag's `x.y.z` core, or null when it is not a product release tag. */
-export function productReleaseVersion(tag: unknown): string | null {
-  if (typeof tag !== 'string') {
-    return null
-  }
-
-  const match = /^v?(\d+\.\d+\.\d+)$/.exec(tag.trim())
-
-  return match ? match[1] : null
-}
-
-/** Whether `candidate` is strictly newer than `current` (release cores `x.y.z`). */
-export function isNewerProductVersion(candidate: string, current: string): boolean {
-  const next = productReleaseVersion(candidate)
-  const installed = productReleaseVersion(current)
-
-  if (!next || !installed) {
-    return false
-  }
-
-  const a = next.split('.').map(Number)
-  const b = installed.split('.').map(Number)
-
-  for (let i = 0; i < 3; i += 1) {
-    if (a[i] !== b[i]) {
-      return a[i] > b[i]
-    }
-  }
-
-  return false
 }
 
 /** The asset names a release of `version` publishes for this machine, or null when unsupported. */

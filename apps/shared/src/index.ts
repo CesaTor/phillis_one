@@ -142,6 +142,7 @@ export {
 } from './plan-usage'
 export { pluginSocketPathFor, pluginWsPath } from './plugin-ws-path'
 export { PORTAL_SHELL_RELEASE_ENABLED } from './portal-shell-flag'
+export { isNewerProductVersion, productReleaseVersion } from './product-version'
 export {
   DEFAULT_REASONING_EFFORT,
   isReasoningEffort,
@@ -167,6 +168,7 @@ export {
   type SkinColors,
   type SkinColorToken
 } from './skin'
+
 export {
   type AliasCommandDispatchResponse,
   type CommandDispatchResponse,
@@ -183,13 +185,13 @@ export {
   type SkillCommandDispatchResponse,
   SLASH_COMMAND_RE
 } from './slash'
-
 export {
   THEME_PRESET_PALETTES,
   type ThemePresetColors,
   type ThemePresetName,
   type ThemePresetPalette
 } from './theme-presets'
+
 export {
   backgroundMaterialFor,
   clampIntensity,
@@ -222,7 +224,6 @@ export {
   WINDOWS_GLASS_MIN_BUILD,
   type WindowsBackgroundMaterial
 } from './translucency'
-
 export { type UpdateDebt, updateDebt, type UpdateDebtReceipt, type UpdateDebtStep } from './update-debt'
 export {
   mergeUsage,

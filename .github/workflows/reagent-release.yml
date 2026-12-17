@@ -363,6 +363,9 @@ jobs:
           (needs.macos.result == 'success' || needs.macos.result == 'skipped') &&
           (needs.windows.result == 'success' || needs.windows.result == 'skipped') &&
           needs.guard.outputs.signed == '1' }}
+    concurrency:
+      group: reagent-release-publish-${{ inputs.release_tag || github.ref_name }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -383,10 +386,14 @@ jobs:
         run: |
           set -euo pipefail
           ls -l dist
-          draft=$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq '.isDraft' 2>/dev/null || echo none)
-          if [ "$draft" = "none" ]; then
-            gh release create "$TAG" --repo "$REPO" --draft --title "ReQurv One ${TAG#v}" --generate-notes
-            draft=true
+          draft=$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq '.isDraft' 2>/dev/null || true)
+          if [ -z "$draft" ]; then
+            if gh release create "$TAG" --repo "$REPO" --draft --title "ReQurv One ${TAG#v}" --generate-notes >/dev/null 2>&1; then
+              draft=true
+            else
+              # Another run may have created it between view and create.
+              draft=$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq '.isDraft')
+            fi
           fi
           # Only the packages this run actually built: a Windows-only release has no DMGs, and an
           # unmatched glob would abort the whole upload.
