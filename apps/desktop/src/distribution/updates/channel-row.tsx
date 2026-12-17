@@ -14,10 +14,6 @@ import {
   productUpdateAvailable
 } from './releases'
 
-// Canary is not offered: the in-app updater accepts only vX.Y.Z tags and the release workflow
-// publishes no pre-releases, so the channel choice would only lead to a refused update.
-const CHANNEL = 'stable' as const
-
 interface CheckState {
   checking: boolean
   error?: string
@@ -67,21 +63,20 @@ export function ProductReleaseChannelRow() {
   }, [])
 
   const currentVersion = version?.appVersion || version?.baseVersion || null
-  const latest = latestProductRelease(state.summary, CHANNEL)
-  const updateAvailable = productUpdateAvailable(currentVersion, state.summary, CHANNEL)
-  const channelLabel = 'Stable'
+  const latest = latestProductRelease(state.summary)
+  const updateAvailable = productUpdateAvailable(currentVersion, state.summary)
 
   const checkStatus = state.checking
     ? 'Controllo aggiornamenti…'
     : state.error
       ? `Controllo non riuscito: ${state.error}`
-      : !state.summary || (!state.summary.stable && !state.summary.canary)
+      : !state.summary?.stable
         ? 'Nessuna release pubblicata su questo repository.'
         : updateAvailable && latest
-          ? `Aggiornamento disponibile: ${latest.tag} (${channelLabel}).`
+          ? `Aggiornamento disponibile: ${latest.tag}.`
           : latest
-            ? `Aggiornato: la release più recente del canale ${channelLabel} è ${latest.tag}.`
-            : `Nessuna release pubblicata sul canale ${channelLabel}.`
+            ? `Aggiornato: la release più recente è ${latest.tag}.`
+            : 'Nessuna release pubblicata.'
 
   // An apply in flight (or its failure) owns the status line; the check verdict stays underneath it.
   const status = applyState.error

@@ -22,27 +22,26 @@ describe('product release channels', () => {
     expect(compareProductVersions('unknown', '2.1.0')).toBe(0)
   })
 
-  it('keeps drafts out and picks the newest stable and prerelease', () => {
+  it('keeps drafts and pre-releases out and picks the newest stable by version', () => {
     const summary = pickProductReleases([
       { tag_name: 'v2.2.0', prerelease: true, draft: false, published_at: '2026-12-16T00:00:00Z', html_url: 'c' },
       { tag_name: 'v2.1.0', prerelease: true, draft: false, published_at: '2026-12-15T00:00:00Z', html_url: 'b' },
-      { tag_name: 'v2.0.21', prerelease: false, draft: false, published_at: '2026-12-14T00:00:00Z', html_url: 'a' },
+      { tag_name: 'v2.0.21', prerelease: false, draft: false, published_at: '2026-12-17T00:00:00Z', html_url: 'a' },
+      { tag_name: 'v2.1.1', prerelease: false, draft: false, published_at: '2026-12-14T00:00:00Z', html_url: 'e' },
       { tag_name: 'v2.3.0', prerelease: false, draft: true, published_at: '2026-12-16T00:00:00Z', html_url: 'd' }
     ])
 
-    expect(summary.stable?.tag).toBe('v2.0.21')
-    expect(summary.canary?.tag).toBe('v2.2.0')
+    expect(summary.stable?.tag).toBe('v2.1.1')
   })
 
-  it('offers an update only when the selected channel is newer', () => {
+  it('offers an update only when the latest stable is newer', () => {
     const summary = pickProductReleases([
       { tag_name: 'v2.1.0', prerelease: true, draft: false, published_at: '2026-12-15T00:00:00Z', html_url: 'c' },
       { tag_name: 'v2.0.21', prerelease: false, draft: false, published_at: '2026-12-14T00:00:00Z', html_url: 'a' }
     ])
 
-    expect(productUpdateAvailable('2.1.2', summary, 'stable')).toBe(false)
-    expect(productUpdateAvailable('2.1.2', summary, 'canary')).toBe(false)
-    expect(productUpdateAvailable('2.0.21', summary, 'canary')).toBe(true)
-    expect(productUpdateAvailable('2.0.21', summary, 'stable')).toBe(false)
+    expect(productUpdateAvailable('2.1.2', summary)).toBe(false)
+    expect(productUpdateAvailable('2.0.20', summary)).toBe(true)
+    expect(productUpdateAvailable('2.0.21', summary)).toBe(false)
   })
 })

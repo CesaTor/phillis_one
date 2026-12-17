@@ -1,18 +1,14 @@
 import { releaseRepository } from '@/distribution'
 
-export type ProductReleaseChannel = 'stable' | 'canary'
-
 export interface ProductRelease {
   tag: string
   version: string
-  prerelease: boolean
   publishedAt: string | null
   url: string
 }
 
 export interface ProductReleaseSummary {
   stable?: ProductRelease
-  canary?: ProductRelease
 }
 
 interface GitHubRelease {
@@ -58,7 +54,12 @@ export function compareProductVersions(left: string | null | undefined, right: s
 }
 
 function toRelease(row: GitHubRelease): ProductRelease | null {
-  if (row.draft === true || typeof row.tag_name !== 'string' || typeof row.html_url !== 'string') {
+  if (
+    row.draft === true ||
+    row.prerelease === true ||
+    typeof row.tag_name !== 'string' ||
+    typeof row.html_url !== 'string'
+  ) {
     return null
   }
 
@@ -71,26 +72,9 @@ function toRelease(row: GitHubRelease): ProductRelease | null {
   return {
     tag: row.tag_name,
     version,
-    prerelease: row.prerelease === true,
     publishedAt: typeof row.published_at === 'string' ? row.published_at : null,
     url: row.html_url
   }
-}
-
-function newer(a: ProductRelease | undefined, b: ProductRelease | undefined): ProductRelease | undefined {
-  if (!a) {
-    return b
-  }
-
-  if (!b) {
-    return a
-  }
-
-  if (a.publishedAt && b.publishedAt && a.publishedAt !== b.publishedAt) {
-    return a.publishedAt > b.publishedAt ? a : b
-  }
-
-  return compareProductVersions(a.version, b.version) >= 0 ? a : b
 }
 
 export function pickProductReleases(rows: readonly unknown[]): ProductReleaseSummary {
@@ -100,8 +84,7 @@ export function pickProductReleases(rows: readonly unknown[]): ProductReleaseSum
     .filter((row): row is ProductRelease => row !== null)
 
   return {
-    stable: releases.filter(row => !row.prerelease).sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''))[0],
-    canary: releases.filter(row => row.prerelease).sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''))[0]
+    stable: releases.sort((a, b) => compareProductVersions(b.version, a.version))[0]
   }
 }
 
@@ -135,17 +118,13 @@ export function clearProductReleaseCache(): void {
 
 export function productUpdateAvailable(
   currentVersion: string | null | undefined,
-  summary: ProductReleaseSummary | undefined,
-  channel: ProductReleaseChannel
+  summary: ProductReleaseSummary | undefined
 ): boolean {
-  const latest = summary?.[channel]
+  const latest = summary?.stable
 
   return Boolean(latest && compareProductVersions(currentVersion, latest.version) < 0)
 }
 
-export function latestProductRelease(
-  summary: ProductReleaseSummary | undefined,
-  channel: ProductReleaseChannel
-): ProductRelease | undefined {
-  return summary?.[channel]
+export function latestProductRelease(summary: ProductReleaseSummary | undefined): ProductRelease | undefined {
+  return summary?.stable
 }

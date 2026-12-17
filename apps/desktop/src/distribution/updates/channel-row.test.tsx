@@ -88,7 +88,7 @@ describe('ProductReleaseChannelRow', () => {
     render(<ProductReleaseChannelRow />)
 
     expect(await screen.findByText('Aggiornamenti ReQurv One')).toBeTruthy()
-    expect(await screen.findByText(/la release più recente del canale Stable è v2\.0\.21/)).toBeTruthy()
+    expect(await screen.findByText(/la release più recente è v2\.0\.21/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Apri release' })).toBeNull()
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock.mock.calls[0][0]).toBe('https://api.github.com/repos/CesaTor/phillis_one/releases?per_page=50')
@@ -100,7 +100,7 @@ describe('ProductReleaseChannelRow', () => {
     ;($desktopVersion as unknown as { set: (value: unknown) => void }).set({ appVersion: '2.0.21' })
     render(<ProductReleaseChannelRow />)
 
-    await screen.findByText(/la release più recente del canale Stable è v2\.0\.21/)
+    await screen.findByText(/la release più recente è v2\.0\.21/)
     expect(screen.queryByRole('button', { name: 'Canary' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Aggiorna' })).toBeNull()
   })
@@ -122,7 +122,7 @@ describe('ProductReleaseChannelRow', () => {
     ;($desktopVersion as unknown as { set: (value: unknown) => void }).set({ appVersion: '2.0.21' })
 
     render(<ProductReleaseChannelRow />)
-    await screen.findByText(/Aggiornamento disponibile: v2\.1\.1 \(Stable\)/)
+    await screen.findByText(/Aggiornamento disponibile: v2\.1\.1/)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Aggiorna' }))
 
@@ -146,7 +146,7 @@ describe('ProductReleaseChannelRow', () => {
     ;($desktopVersion as unknown as { set: (value: unknown) => void }).set({ appVersion: '2.0.21' })
 
     render(<ProductReleaseChannelRow />)
-    await screen.findByText(/Aggiornamento disponibile: v2\.1\.1 \(Stable\)/)
+    await screen.findByText(/Aggiornamento disponibile: v2\.1\.1/)
     fireEvent.click(await screen.findByRole('button', { name: 'Aggiorna' }))
 
     expect(
