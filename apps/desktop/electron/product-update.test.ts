@@ -128,16 +128,19 @@ describe('product update install scripts', () => {
   it('waits for the process, runs the Setup silently and relaunches on Windows', () => {
     const script = windowsInstallScript({
       pid: 99,
-      installerPath: "C:\\Users\\cesar\\AppData\\Local\\Temp\\ReQurvOne-Setup-2.1.10.exe",
-      appPath: "C:\\Users\\cesar\\AppData\\Local\\ReQurv One\\ReQurv One.exe"
+      startedAt: Date.parse('2026-12-17T12:00:00Z'),
+      installerPath: 'C:\\Users\\cesar\\AppData\\Local\\Temp\\ReQurvOne-Setup-2.1.12.exe',
+      appPath: 'C:\\Users\\cesar\\AppData\\Local\\ReQurv One\\ReQurv One.exe'
     })
 
     expect(script).toContain('$deadline = (Get-Date).AddMinutes(2)')
-    expect(script).toContain('(Get-Process -Id 99 -ErrorAction SilentlyContinue)')
+    expect(script).toContain("$appStart = [datetime]'2026-12-17T12:00:00.000Z'")
+    expect(script).toContain('$p = Get-Process -Id 99 -ErrorAction SilentlyContinue')
     expect(script).toContain(
-      "Start-Process -FilePath 'C:\\Users\\cesar\\AppData\\Local\\Temp\\ReQurvOne-Setup-2.1.10.exe' -ArgumentList '/S' -Wait"
+      "Start-Process -FilePath 'C:\\Users\\cesar\\AppData\\Local\\Temp\\ReQurvOne-Setup-2.1.12.exe' -ArgumentList '/S' -Wait -PassThru"
     )
     expect(script).toContain("Start-Process -FilePath 'C:\\Users\\cesar\\AppData\\Local\\ReQurv One\\ReQurv One.exe'")
+    expect(script).toContain("'requrv-update.log'")
     expect(script).not.toContain('tasklist')
   })
 })
@@ -289,18 +292,19 @@ describe('applyProductUpdate', () => {
 
     expect(result).toEqual({ ok: true, restarting: true })
     const [command, args] = launch.mock.calls[0] as [string, string[]]
-    expect(command).toBe('powershell.exe')
-    expect(args.slice(0, 8)).toEqual([
+    expect(command).toBe('cmd.exe')
+    expect(args.slice(0, 3)).toEqual(['/d', '/c', 'powershell.exe'])
+    expect(args.slice(3, 11)).toEqual([
       '-NoProfile',
       '-NonInteractive',
-      '-WindowStyle',
-      'Hidden',
       '-ExecutionPolicy',
       'Bypass',
+      '-WindowStyle',
+      'Hidden',
       '-File',
       expect.stringMatching(/requrv-update\.ps1$/)
     ])
-    expect(fs.readFileSync(args[7], 'utf8')).toContain("ReQurvOne-Setup-2.1.7.exe' -ArgumentList '/S' -Wait")
+    expect(fs.readFileSync(args[10], 'utf8')).toContain("ReQurvOne-Setup-2.1.7.exe' -ArgumentList '/S' -Wait -PassThru")
   })
 
   it('reports a missing installer asset without downloading anything', async () => {

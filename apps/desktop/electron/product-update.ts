@@ -185,21 +185,48 @@ export function macInstallScript(input: {
 }
 
 /**
- * The detached PowerShell script: wait for the app's PID to exit (bounded), run the Setup
- * silently, relaunch. PowerShell, not a cmd batch: a batch pipeline (`tasklist | findstr`)
- * spawned from the console-less Electron main hung on the pipe forever, leaving the app quit
- * with no installer running (2.1.9 on Windows, before this rewrite).
+ * The swap PowerShell script: waits (bounded) for the app's PID to exit — ignoring a recycled
+ * PID by checking the process start time — runs the Setup silently and relaunches the app. It
+ * writes its steps to `%TEMP%\requrv-update.log` so a silent failure is still diagnosable.
+ *
+ * PowerShell, not a cmd batch: the 2.1.9 batch (`tasklist | findstr`) spawned from the
+ * console-less Electron main hung on the pipe forever. And it must be started through a detached
+ * cmd (see applyProductUpdate): `powershell.exe` spawned directly with DETACHED_PROCESS exits 0
+ * without running -File at all (verified on Windows with electron-as-node probes).
  */
-export function windowsInstallScript(input: { pid: number; installerPath: string; appPath: string }): string {
+export function windowsInstallScript(input: {
+  pid: number
+  startedAt: number
+  installerPath: string
+  appPath: string
+}): string {
   const pid = Number(input.pid)
   const quote = (value: string): string => `'${String(value).replace(/'/g, "''")}'`
+  const startedIso = new Date(input.startedAt).toISOString()
 
   return [
-    "$ErrorActionPreference = 'SilentlyContinue'",
-    '$deadline = (Get-Date).AddMinutes(2)',
-    `while ((Get-Date) -lt $deadline -and (Get-Process -Id ${pid} -ErrorAction SilentlyContinue)) { Start-Sleep -Milliseconds 500 }`,
-    `Start-Process -FilePath ${quote(input.installerPath)} -ArgumentList '/S' -Wait`,
+    "$ErrorActionPreference = 'Stop'",
+    `$log = Join-Path $env:TEMP 'requrv-update.log'`,
+    `function Note([string]$m) { try { Add-Content -LiteralPath $log -Value ((Get-Date -Format o) + ' ' + $m) } catch { } }`,
+    `Note 'swap script started'`,
+    'try {',
+    `  $appStart = [datetime]'${startedIso}'`,
+    '  $deadline = (Get-Date).AddMinutes(2)',
+    '  while ((Get-Date) -lt $deadline) {',
+    `    $p = Get-Process -Id ${pid} -ErrorAction SilentlyContinue`,
+    '    if (-not $p) { break }',
+    '    if ([Math]::Abs(($p.StartTime - $appStart).TotalSeconds) -gt 10) { break }',
+    '    Start-Sleep -Milliseconds 500',
+    '  }',
+    `  Note 'app exited; running installer'`,
+    `  $installer = Start-Process -FilePath ${quote(input.installerPath)} -ArgumentList '/S' -Wait -PassThru`,
+    '  $installer.WaitForExit()',
+    `  Note ('installer exit=' + $installer.ExitCode)`,
+    '} catch {',
+    `  Note ('swap failed: ' + $_.Exception.Message)`,
+    '}',
     `Start-Process -FilePath ${quote(input.appPath)}`,
+    `Note 'relaunched app'`,
     ''
   ].join('\r\n')
 }
@@ -543,14 +570,21 @@ export async function applyProductUpdate(raw: unknown, deps: ApplyProductUpdateD
 
     if (deps.platform === 'win32') {
       const scriptPath = path.join(deps.tempDir, 'requrv-update.ps1')
-      writeExecutable(scriptPath, windowsInstallScript({ pid: process.pid, installerPath, appPath: deps.execPath }))
-      launch('powershell.exe', [
+      const startedAt = Date.now() - Math.round(process.uptime() * 1000)
+      writeExecutable(scriptPath, windowsInstallScript({ pid: process.pid, startedAt, installerPath, appPath: deps.execPath }))
+      // Detached cmd trampoline: powershell.exe started directly with detached:true
+      // (DETACHED_PROCESS) exits 0 without executing -File; under a detached cmd it runs and
+      // outlives app.quit().
+      launch('cmd.exe', [
+        '/d',
+        '/c',
+        'powershell.exe',
         '-NoProfile',
         '-NonInteractive',
-        '-WindowStyle',
-        'Hidden',
         '-ExecutionPolicy',
         'Bypass',
+        '-WindowStyle',
+        'Hidden',
         '-File',
         scriptPath
       ])
