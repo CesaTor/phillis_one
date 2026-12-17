@@ -367,29 +367,60 @@ export function parseProductUpdateRequest(raw: unknown): { tag: string; version:
   return { tag, version }
 }
 
+/** The `x.y.z` core of a stamp version (`2.1.0`, `2.1.0+3.gabc`, `v2.1.0-rc.1`), or null. */
+export function stampVersionCore(value: unknown): [number, number, number] | null {
+  if (typeof value !== 'string') {
+    return null
+  }
+
+  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:[+.-].*)?$/.exec(value.trim())
+
+  return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null
+}
+
+/**
+ * True when a light artifact's app stamp is ahead of the backend checkout it boots.
+ *
+ * Reads the checkout's own `install-stamp.json` (published by the source completion tail) and
+ * compares release versions — no git and no subprocess on the boot path. `install.ps1` clones the
+ * backend with `--filter=blob:none`, so asking git about a commit the clone has never fetched
+ * triggers a promisor lazy fetch from GitHub, which can outlast any boot timeout.
+ */
 export function isLightBackendBehindAppStamp(input: {
   payload: InstallStamp['payload'] | undefined
   stampSource: InstallStamp['source'] | undefined
   stampCommit: string | null | undefined
-  checkoutHead: string | null | undefined
-  /** `git merge-base --is-ancestor <checkoutHead> <stampCommit>` result. */
-  headIsAncestorOfStamp: boolean
+  appVersion: string | null | undefined
+  checkoutStamp: { commit?: unknown; baseVersion?: unknown; displayVersion?: unknown } | null | undefined
 }): boolean {
-  const { payload, stampSource, stampCommit, checkoutHead, headIsAncestorOfStamp } = input
+  const { payload, stampSource, stampCommit, appVersion, checkoutStamp } = input
 
-  if (payload !== 'light') {
+  if (payload !== 'light' || stampSource === 'fallback') {
     return false
   }
 
-  if (stampSource === 'fallback' || !stampCommit || !checkoutHead) {
+  const appCommit = typeof stampCommit === 'string' ? stampCommit.trim().toLowerCase() : ''
+  const checkoutCommit = typeof checkoutStamp?.commit === 'string' ? checkoutStamp.commit.trim().toLowerCase() : ''
+
+  if (!/^[0-9a-f]{40}$/.test(appCommit) || !/^[0-9a-f]{40}$/.test(checkoutCommit) || checkoutCommit === appCommit) {
     return false
   }
 
-  if (checkoutHead === stampCommit) {
+  const app = stampVersionCore(appVersion)
+  const checkout = stampVersionCore(checkoutStamp?.baseVersion) ?? stampVersionCore(checkoutStamp?.displayVersion)
+
+  if (!app || !checkout) {
     return false
   }
 
-  return headIsAncestorOfStamp
+  for (let index = 0; index < 3; index += 1) {
+    if (checkout[index] !== app[index]) {
+      return checkout[index] < app[index]
+    }
+  }
+
+  // Same release line at a different commit: without a network-free ancestry answer, leave it alone.
+  return false
 }
 
 function writeExecutable(file: string, contents: string): void {

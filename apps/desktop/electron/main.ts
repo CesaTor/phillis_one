@@ -4729,50 +4729,31 @@ const installedRuntimeGate = createInstalledRuntimeGate(process.env, rememberLog
 // Boot rungs fall through to the first-run install card, so a timed-out probe is "unknown", not "absent" (#79087).
 const BOOT_RUNG_PROBE = { hermesHome: HERMES_HOME, onProbeTimeout: 'accept', log: rememberLog } as const
 
-/** HEAD of the canonical backend checkout, or null (not a git checkout / git unavailable). */
-async function installedBackendHeadCommit(): Promise<string | null> {
-  const result = await runOptionalGit(
-    resolveGitBinary(),
-    ['-c', 'windows.appendAtomically=false', 'rev-parse', 'HEAD'],
-    { cwd: ACTIVE_HERMES_ROOT, timeoutMs: 5000 },
-    execGit
-  )
-  const sha = (result.stdout || '').trim().toLowerCase()
+/**
+ * True when a light artifact's app stamp is ahead of the backend checkout it boots. Reads the
+ * checkout's own install-stamp.json (written by the source completion tail): no git and no
+ * subprocess here. `install.ps1` clones the backend with `--filter=blob:none`, so asking git
+ * about the newer stamp commit triggers a promisor lazy fetch from GitHub; that can outlast any
+ * timeout and once aborted the app's boot ("Desktop boot failed: git timed out").
+ */
+function lightBackendBehindAppStamp(): boolean {
+  try {
+    if (!INSTALL_STAMP || INSTALL_STAMP.payload !== 'light') {
+      return false
+    }
 
-  return /^[0-9a-f]{40}$/.test(sha) ? sha : null
-}
+    return isLightBackendBehindAppStamp({
+      payload: INSTALL_STAMP.payload,
+      stampSource: INSTALL_STAMP.source,
+      stampCommit: INSTALL_STAMP.commit,
+      appVersion: INSTALL_STAMP.baseVersion ?? INSTALL_STAMP.displayVersion,
+      checkoutStamp: readCanonicalInstallStamp()
+    })
+  } catch (error) {
+    rememberLog(`[bootstrap] light backend skew check failed: ${error instanceof Error ? error.message : String(error)}`)
 
-async function gitIsAncestor(ancestor: string, descendant: string): Promise<boolean> {
-  const result = await runOptionalGit(
-    resolveGitBinary(),
-    ['-c', 'windows.appendAtomically=false', 'merge-base', '--is-ancestor', ancestor, descendant],
-    { cwd: ACTIVE_HERMES_ROOT, timeoutMs: 5000 },
-    execGit
-  )
-
-  return result.code === 0
-}
-
-/** True when a light artifact's app stamp is ahead of the backend checkout it boots (see call site). */
-async function lightBackendBehindAppStamp(): Promise<boolean> {
-  if (!INSTALL_STAMP || INSTALL_STAMP.payload !== 'light') {
     return false
   }
-
-  const stampCommit = typeof INSTALL_STAMP.commit === 'string' ? INSTALL_STAMP.commit.trim().toLowerCase() : ''
-  const checkoutHead = await installedBackendHeadCommit()
-
-  if (!stampCommit || !checkoutHead || checkoutHead === stampCommit) {
-    return false
-  }
-
-  return isLightBackendBehindAppStamp({
-    payload: INSTALL_STAMP.payload,
-    stampSource: INSTALL_STAMP.source,
-    stampCommit,
-    checkoutHead,
-    headIsAncestorOfStamp: await gitIsAncestor(checkoutHead, stampCommit)
-  })
 }
 
 // health: allow CC -- one product gate at the entry of upstream's own ladder
@@ -4900,11 +4881,12 @@ async function resolveHermesBackend(backendArgs: string[], progress?: typeof adv
   const activeRuntime: ActiveRuntimeState = activeRuntimeState(activeBackend)
 
   // A light artifact ships only the desktop app: its backend is the separate checkout the first-run
-  // bootstrap created, and installing a newer Setup over the app does not touch it. When the app's
-  // stamp commit is ahead of that checkout, run the installer once so install.ps1 moves an existing
-  // checkout forward to the release — otherwise the window runs the new renderer over an old agent.
+  // bootstrap created, and installing a newer Setup over the app does not touch it. When the
+  // checkout's own stamp names an older release than this app, run the installer once so
+  // install.ps1 moves an existing checkout forward to the release — otherwise the window runs the
+  // new renderer over an old agent.
   if (activeBackend && !bootstrapRepairRequested && INSTALL_STAMP?.payload === 'light') {
-    const behind = await lightBackendBehindAppStamp()
+    const behind = lightBackendBehindAppStamp()
 
     if (behind) {
       rememberLog(

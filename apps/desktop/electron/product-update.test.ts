@@ -16,6 +16,7 @@ import {
   productReleaseVersion,
   productUpdateAssetNames,
   selectReleaseAssets,
+  stampVersionCore,
   windowsInstallScript
 } from './product-update'
 
@@ -142,19 +143,23 @@ describe('light backend behind the app stamp', () => {
     payload: 'light' as const,
     stampSource: 'ci' as const,
     stampCommit: 'a'.repeat(40),
-    checkoutHead: 'b'.repeat(40),
-    headIsAncestorOfStamp: true
+    appVersion: '2.1.8',
+    checkoutStamp: { commit: 'b'.repeat(40), baseVersion: '2.1.0', displayVersion: '2.1.0+5.gbbbbbbb' }
   }
 
-  it('flags a light checkout whose HEAD is an ancestor of the app build', () => {
+  it('flags a light checkout on an older release than the app', () => {
     expect(isLightBackendBehindAppStamp(base)).toBe(true)
+    expect(stampVersionCore('2.1.0+5.gbbbbbbb')).toEqual([2, 1, 0])
   })
 
-  it('ignores bundled artifacts, equal commits and diverged history', () => {
+  it('leaves equal, newer, same-line and unknown checkouts alone', () => {
     expect(isLightBackendBehindAppStamp({ ...base, payload: 'bundled' })).toBe(false)
-    expect(isLightBackendBehindAppStamp({ ...base, checkoutHead: base.stampCommit })).toBe(false)
-    expect(isLightBackendBehindAppStamp({ ...base, headIsAncestorOfStamp: false })).toBe(false)
+    expect(isLightBackendBehindAppStamp({ ...base, checkoutStamp: { ...base.checkoutStamp, commit: base.stampCommit } })).toBe(false)
+    expect(isLightBackendBehindAppStamp({ ...base, checkoutStamp: { ...base.checkoutStamp, baseVersion: '2.1.9' } })).toBe(false)
+    expect(isLightBackendBehindAppStamp({ ...base, checkoutStamp: { ...base.checkoutStamp, baseVersion: '2.1.8' } })).toBe(false)
     expect(isLightBackendBehindAppStamp({ ...base, stampSource: 'fallback' })).toBe(false)
+    expect(isLightBackendBehindAppStamp({ ...base, checkoutStamp: null })).toBe(false)
+    expect(isLightBackendBehindAppStamp({ ...base, checkoutStamp: { commit: 'b'.repeat(40), baseVersion: 'unknown' } })).toBe(false)
   })
 })
 
