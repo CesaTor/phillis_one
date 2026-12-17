@@ -1,6 +1,6 @@
-import { atom } from 'nanostores'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { atom } from 'nanostores'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/distribution', () => ({
   releaseRepository: () => 'CesaTor/phillis_one'
@@ -17,8 +17,9 @@ vi.mock('@/lib/external-link', () => ({
 }))
 
 import { $desktopVersion } from '@/store/updates'
-import { clearProductReleaseCache } from './releases'
+
 import { $productReleaseChannel, ProductReleaseChannelRow } from './channel-row'
+import { clearProductReleaseCache } from './releases'
 
 const KEY = 'hermes.desktop.requrvReleaseChannel.v1'
 const STABLE_URL = 'https://github.com/CesaTor/phillis_one/releases/tag/v2.0.21'
@@ -59,6 +60,10 @@ function mockFetch(rows: unknown[] | Error) {
 }
 
 describe('ProductReleaseChannelRow', () => {
+  afterEach(() => {
+    delete (window as unknown as { hermesDesktop?: unknown }).hermesDesktop
+  })
+
   beforeEach(() => {
     clearProductReleaseCache()
     window.localStorage.removeItem(KEY)
@@ -101,5 +106,46 @@ describe('ProductReleaseChannelRow', () => {
     expect(await screen.findByText(/Controllo non riuscito: GitHub answered 403/)).toBeTruthy()
     expect(screen.queryByText(/Aggiornato:/)).toBeNull()
     await waitFor(() => expect(screen.getByRole('button', { name: 'Controlla ora' })).toBeTruthy())
+  })
+
+  it('applies the available release from the UI through the desktop bridge', async () => {
+    mockFetch(releases)
+    const apply = vi.fn(async () => ({ ok: true, restarting: true }))
+    const onProgress = vi.fn(() => () => {})
+    ;(window as unknown as { hermesDesktop: unknown }).hermesDesktop = { productUpdate: { apply, onProgress } }
+    ;($desktopVersion as unknown as { set: (value: unknown) => void }).set({ appVersion: '2.0.21' })
+
+    render(<ProductReleaseChannelRow />)
+    await screen.findByText(/la release più recente del canale Stable è v2\.0\.21/)
+    fireEvent.click(screen.getByRole('button', { name: 'Canary' }))
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Aggiorna' }))
+
+    await waitFor(() => expect(apply).toHaveBeenCalledWith({ tag: 'v2.1.0', version: '2.1.0' }))
+    expect(await screen.findByText(/Aggiornamento pronto/)).toBeTruthy()
+    expect(onProgress).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows why an apply was refused instead of pretending it updated', async () => {
+    mockFetch(releases)
+    const apply = vi.fn(async () => ({
+      ok: false,
+      error: 'checksum-mismatch',
+      message: 'Il pacchetto scaricato non corrisponde alla release.'
+    }))
+    ;(window as unknown as { hermesDesktop: unknown }).hermesDesktop = {
+      productUpdate: { apply, onProgress: () => () => {} }
+    }
+    ;($desktopVersion as unknown as { set: (value: unknown) => void }).set({ appVersion: '2.0.21' })
+
+    render(<ProductReleaseChannelRow />)
+    await screen.findByText(/la release più recente del canale Stable è v2\.0\.21/)
+    fireEvent.click(screen.getByRole('button', { name: 'Canary' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Aggiorna' }))
+
+    expect(
+      await screen.findByText(/Aggiornamento non riuscito: Il pacchetto scaricato non corrisponde alla release\./)
+    ).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Aggiorna' })).toBeTruthy()
   })
 })

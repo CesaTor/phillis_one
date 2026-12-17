@@ -814,6 +814,17 @@ contextBridge.exposeInMainWorld('hermesDesktop', {
       return () => ipcRenderer.removeListener('hermes:updates:metric:pending', listener)
     }
   },
+  // ReQurv One's in-app update apply (the stable/canary row in About): the renderer
+  // checked the product's own releases, main downloads the verified installer and swaps it.
+  productUpdate: {
+    apply: payload => ipcRenderer.invoke('hermes:product-update:apply', payload),
+    onProgress: callback => {
+      const listener = (_event, payload) => callback(payload)
+      ipcRenderer.on('hermes:product-update:progress', listener)
+
+      return () => ipcRenderer.removeListener('hermes:product-update:progress', listener)
+    }
+  },
   desktopMetrics: {
     setEnabled: (on, profile) => ipcRenderer.invoke('hermes:desktop-metrics:set-enabled', on, profile),
     takeRendererCrashes: () => ipcRenderer.invoke('hermes:desktop-metrics:crash:take'),

@@ -865,6 +865,22 @@ declare global {
         ackPendingRun?: (sent: boolean) => Promise<void>
         onPendingRun?: (callback: () => void) => () => void
       }
+      /** ReQurv One's own update apply: download the verified release installer and swap the app. */
+      productUpdate?: {
+        apply: (payload: { tag: string; version?: string }) => Promise<{
+          ok: boolean
+          error?: string
+          message?: string
+          restarting?: boolean
+        }>
+        onProgress: (
+          callback: (payload: {
+            stage: 'download' | 'verify' | 'install'
+            percent: number | null
+            message: string
+          }) => void
+        ) => () => void
+      }
       desktopMetrics?: {
         /** Mirror this window's focused profile and its opt-in; false deletes that profile's pending crashes. */
         setEnabled?: (on: boolean, profile: string) => Promise<void>

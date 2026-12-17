@@ -468,6 +468,7 @@ import { PrimaryProfilePin, resolveLaunchProfile } from './primary-profile-pin'
 import { connectPrimaryRemote } from './primary-remote-startup'
 import { claimProductHermesHome, productAdoptsLauncherInstalls } from './product-home'
 import { applyDesktopIdentity, PRODUCT_IDENTITY } from './product-identity'
+import { applyProductUpdate, isLightBackendBehindAppStamp, type ProductUpdateResult } from './product-update'
 import { invalidateLocalGatewayRoute, sendProfileApiRequest } from './profile-api-redial'
 import { registerProfileBackendIpc } from './profile-backend-ipc'
 import {
@@ -4728,6 +4729,52 @@ const installedRuntimeGate = createInstalledRuntimeGate(process.env, rememberLog
 // Boot rungs fall through to the first-run install card, so a timed-out probe is "unknown", not "absent" (#79087).
 const BOOT_RUNG_PROBE = { hermesHome: HERMES_HOME, onProbeTimeout: 'accept', log: rememberLog } as const
 
+/** HEAD of the canonical backend checkout, or null (not a git checkout / git unavailable). */
+async function installedBackendHeadCommit(): Promise<string | null> {
+  const result = await runOptionalGit(
+    resolveGitBinary(),
+    ['-c', 'windows.appendAtomically=false', 'rev-parse', 'HEAD'],
+    { cwd: ACTIVE_HERMES_ROOT, timeoutMs: 5000 },
+    execGit
+  )
+  const sha = (result.stdout || '').trim().toLowerCase()
+
+  return /^[0-9a-f]{40}$/.test(sha) ? sha : null
+}
+
+async function gitIsAncestor(ancestor: string, descendant: string): Promise<boolean> {
+  const result = await runOptionalGit(
+    resolveGitBinary(),
+    ['-c', 'windows.appendAtomically=false', 'merge-base', '--is-ancestor', ancestor, descendant],
+    { cwd: ACTIVE_HERMES_ROOT, timeoutMs: 5000 },
+    execGit
+  )
+
+  return result.code === 0
+}
+
+/** True when a light artifact's app stamp is ahead of the backend checkout it boots (see call site). */
+async function lightBackendBehindAppStamp(): Promise<boolean> {
+  if (!INSTALL_STAMP || INSTALL_STAMP.payload !== 'light') {
+    return false
+  }
+
+  const stampCommit = typeof INSTALL_STAMP.commit === 'string' ? INSTALL_STAMP.commit.trim().toLowerCase() : ''
+  const checkoutHead = await installedBackendHeadCommit()
+
+  if (!stampCommit || !checkoutHead || checkoutHead === stampCommit) {
+    return false
+  }
+
+  return isLightBackendBehindAppStamp({
+    payload: INSTALL_STAMP.payload,
+    stampSource: INSTALL_STAMP.source,
+    stampCommit,
+    checkoutHead,
+    headIsAncestorOfStamp: await gitIsAncestor(checkoutHead, stampCommit)
+  })
+}
+
 // health: allow CC -- one product gate at the entry of upstream's own ladder
 async function resolveHermesBackend(backendArgs: string[], progress?: typeof advanceBootProgress): Promise<ResolvedHermesBackend> {
   const payload = await runnableBundledPayload(rememberLog, progress)
@@ -4851,6 +4898,22 @@ async function resolveHermesBackend(backendArgs: string[], progress?: typeof adv
   )
 
   const activeRuntime: ActiveRuntimeState = activeRuntimeState(activeBackend)
+
+  // A light artifact ships only the desktop app: its backend is the separate checkout the first-run
+  // bootstrap created, and installing a newer Setup over the app does not touch it. When the app's
+  // stamp commit is ahead of that checkout, run the installer once so install.ps1 moves an existing
+  // checkout forward to the release — otherwise the window runs the new renderer over an old agent.
+  if (activeBackend && !bootstrapRepairRequested && INSTALL_STAMP?.payload === 'light') {
+    const behind = await lightBackendBehindAppStamp()
+
+    if (behind) {
+      rememberLog(
+        `[bootstrap] light backend checkout is behind this app's stamp (${INSTALL_STAMP.commit?.slice(0, 12)}); ` +
+          're-running the installer to move it forward'
+      )
+      bootstrapRepairRequested = true
+    }
+  }
 
   if (activeBackend && !bootstrapRepairRequested) {
     if (!activeRuntime.hasValidMarker) {
@@ -16337,6 +16400,37 @@ ipcMain.handle('hermes:updates:apply', async (_event, payload) =>
     message: error?.message || String(error)
   }))
 )
+
+// ReQurv One's own update apply, driven from the stable/canary row in About: the renderer checked
+// the product's releases, this downloads the verified installer and swaps the app. Product-only.
+ipcMain.handle('hermes:product-update:apply', async (event, raw): Promise<ProductUpdateResult> => {
+  if (PRODUCT_IDENTITY.distribution !== 'reagent') {
+    return { ok: false, error: 'not-product' }
+  }
+
+  const sender = event.sender
+  const result = await applyProductUpdate(raw, {
+    platform: process.platform,
+    arch: process.arch,
+    repository: PRODUCT_IDENTITY.sourceRepository,
+    tempDir: app.getPath('temp'),
+    execPath: process.execPath,
+    appName: PRODUCT_IDENTITY.displayName,
+    emit: progress => {
+      if (!sender.isDestroyed()) {
+        sender.send('hermes:product-update:progress', progress)
+      }
+    },
+    log: rememberLog
+  })
+
+  if (result.ok && result.restarting) {
+    rememberLog('[product-update] installer staged; quitting so it can swap the app')
+    setTimeout(() => app.quit(), 500)
+  }
+
+  return result
+})
 
 ipcMain.handle('hermes:updates:channel:set', async (_event, name: unknown): Promise<UpdaterStatusWire> => {
   assertSourceUpdateChannel(INSTALL_STAMP)
