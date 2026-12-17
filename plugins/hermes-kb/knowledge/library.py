@@ -24,8 +24,8 @@ from . import hybrid
 
 ID = "hermes-kb"
 FAILURES = (OSError, ValueError, UnicodeError)
-KB2_CLI_HINT = (
-    "KB2: per la connessione ibrida usa --kb <cartella dell’operatore>: "
+KB_CLI_HINT = (
+    "KB: usa --kb <cartella dell’operatore>: "
     "la cartella offline dell’operatore contiene biblioteche, profilo e deposito."
 )
 
@@ -128,7 +128,7 @@ def discover_kb(path):
 
 
 def kb2_delivery(folder):
-    """A received KB2 profile declares its assigned bots in operatore.yaml."""
+    """A received KB profile declares its assigned bots in operatore.yaml."""
     marker = fs.child(folder, "operatore.yaml")
     if not marker.is_file():
         return False
@@ -141,10 +141,10 @@ def kb2_delivery(folder):
 
 
 def kb2_markers(folder):
-    """Explicit KB2 markers: root marker, sealed library skills, assigned profile.
+    """Explicit KB markers: root marker, sealed library skills, assigned profile.
 
     A classic operator carries ``operatore_id``+``revisione`` and a classic bot
-    package keeps ``release.json`` inside the bot folder: neither is a KB2 marker,
+    package keeps ``release.json`` inside the bot folder: neither is a KB marker,
     and a plain ``skills`` folder without its seal is not one either, so directory
     contents never decide the format.
     """
@@ -156,7 +156,7 @@ def kb2_markers(folder):
 
 
 def kb2_format(base):
-    """Recognize KB2 only by explicit markers in the selected root or its folders."""
+    """Recognize KB only by explicit markers in the selected root or its folders."""
     base = Path(base)
     return kb2_markers(base) or any(kb2_markers(folder) for folder in fs.directories(base))
 
@@ -181,7 +181,7 @@ def kb2_it_tree(base):
 
 
 def inspect_selective(base, *, check_previous=True):
-    """An operator groups the independently shared KB2 folders locally, in any order."""
+    """An operator groups the independently shared KB folders locally, in any order."""
     sources, deliveries, deposits = [], [], []
     for folder in fs.directories(base):
         if fs.child(folder, "reparto.yaml").is_file():
@@ -189,14 +189,14 @@ def inspect_selective(base, *, check_previous=True):
         marker = fs.child(folder, "operatore.yaml")
         if marker.is_file():
             data = yaml_at(marker)
-            # Inside KB2 only: the received profile carries the assignment.
+            # Inside KB only: the received profile carries the assignment.
             if "bots" in data or fs.child(folder, "release.json").is_file():
                 deliveries.append(folder)
             else:
                 deposits.append(folder)
     if not sources or len(deliveries) != 1 or len(deposits) != 1:
         raise fs.KBError(
-            "KB2: seleziona la cartella offline di un solo operatore con le biblioteche, "
+            "KB: seleziona la cartella offline di un solo operatore con le biblioteche, "
             "il profilo e il deposito. Non selezionare l’archivio IT."
         )
     cfg = {"roots": roots(sources), "assignment": str(deliveries[0]), "personal": str(deposits[0])}
@@ -222,7 +222,7 @@ def inspect_it_tree(base):
     profiles = fs.child(base, "20-Profili")
     deposits = fs.child(base, "30-Depositi")
     if not profiles.is_dir() or not deposits.is_dir():
-        raise fs.KBError("Vista IT KB2 incompleta: mancano 20-Profili o 30-Depositi.")
+        raise fs.KBError("Vista IT KB incompleta: mancano 20-Profili o 30-Depositi.")
     deposit_ids = set()
     for folder in fs.directories(deposits):
         marker = fs.child(folder, "operatore.yaml")
@@ -415,7 +415,7 @@ def apply_it_operator(base, operator):
     """Validate and activate an operator view from the IT tree after a local reset."""
     base = resolve_folder(base)
     if not kb2_it_tree(base):
-        raise fs.KBError("La cartella selezionata non è una vista IT KB2.")
+        raise fs.KBError("La cartella selezionata non è una vista IT KB.")
     _view, report = materialize_it_view(base, operator)
     reset_local_operator_state()
     return save_connection(report)
@@ -427,7 +427,7 @@ def check_format(cfg):
     old_selective = bool(previous.get("assignment"))
     selective = bool(cfg.get("assignment"))
     if previous and old_selective != selective:
-        current = "KB2" if old_selective else "classica"
+        current = "KB" if old_selective else "classica"
         raise fs.KBError(
             "Usa un’installazione ReQurv One separata per cambiare formato KB: "
             f"la connessione attuale è {current}."
@@ -436,10 +436,10 @@ def check_format(cfg):
         if previous and previous.get("operator") != cfg.get("operator"):
             raise fs.KBError(
                 "Usa un’installazione ReQurv One separata per cambiare utenza: "
-                "i bot KB2 sono associati a un altro operatore."
+                "i bot KB sono associati a un altro operatore."
             )
         if not previous and any(data_dir().glob("bots/*/profile.json")):
-            raise fs.KBError("Sono presenti bot già gestiti: usa un’installazione separata per KB2.")
+            raise fs.KBError("Sono presenti bot già gestiti: usa un’installazione separata per questa KB.")
     check_account(cfg)
 
 
@@ -544,7 +544,7 @@ def inspect_connection(paths, personal="", archive="", operators=""):
     """Use exactly the same read-only checks for preview and save."""
     cfg = {"roots": roots(paths)}
     if any(kb2_format(Path(path)) for path in cfg["roots"]):
-        raise fs.KBError(KB2_CLI_HINT)
+        raise fs.KBError(KB_CLI_HINT)
     areas = departments(cfg["roots"])
     if not areas:
         raise fs.KBError(
@@ -575,12 +575,12 @@ def inspect_connection(paths, personal="", archive="", operators=""):
 
 
 def require_classic(cfg, areas):
-    """A classic selection must never read a KB2 root, even through explicit --root paths."""
+    """A classic selection must never read a KB root, even through explicit --root paths."""
     candidates = [*map(Path, cfg.get("roots", [])), *map(Path, areas.values())]
     if cfg.get("personal"):
         candidates.append(Path(cfg["personal"]))
     if any(kb2_format(path) for path in candidates):
-        raise fs.KBError(KB2_CLI_HINT)
+        raise fs.KBError(KB_CLI_HINT)
 
 
 def inspect_releases(cfg, areas):

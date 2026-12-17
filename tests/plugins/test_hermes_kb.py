@@ -262,7 +262,7 @@ def test_kb2_classic_explicit_roots_cannot_bypass_assignment(kb):
     make_kb2(base)
     endpoint = next(route.endpoint for route in client.app.routes if getattr(route, "path", None) == "/connect")
     library = endpoint.__globals__["library"]
-    with pytest.raises(ValueError, match="KB2"):
+    with pytest.raises(ValueError, match="KB"):
         library.inspect_connection([str(base / "Commerciale")], personal=str(base / "nome-cartella"))
 
 
@@ -293,12 +293,12 @@ def test_kb2_partial_profile_without_skills_or_deposit_never_falls_back(kb):
         shutil.rmtree(area / "skills")
     preview = client.post("/validate", json=body).json()
     assert preview["valid"] is False
-    assert "KB2" in preview["errors"][0]
+    assert "KB" in preview["errors"][0]
     assert not client.post("/connect", json=body).json()["report"]["valid"]
     assert list(home.iterdir()) == []
     library = connect_endpoint(client).__globals__["library"]
     for roots in ([str(base)], [str(base / "Commerciale")]):
-        with pytest.raises(ValueError, match="KB2") as raised:
+        with pytest.raises(ValueError, match="KB") as raised:
             library.inspect_connection(roots, personal=str(profile))
         assert "--kb" in str(raised.value)
         assert "<cartella dell’operatore>" in str(raised.value)
@@ -316,7 +316,7 @@ def test_kb2_root_marker_without_library_seals_rejects_explicit_roots(kb):
     assert list(home.iterdir()) == []
     library = connect_endpoint(client).__globals__["library"]
     for root in (base, base / "Commerciale"):
-        with pytest.raises(ValueError, match="KB2") as raised:
+        with pytest.raises(ValueError, match="KB") as raised:
             library.inspect_connection([str(root)], personal=str(profile))
         assert "--kb" in str(raised.value)
 
@@ -425,8 +425,20 @@ def _make_it_tree(base):
     depositi = base / "30-Depositi"
     depositi.mkdir()
     (base / "nome-cartella").rename(depositi / "Deposito-martina")
-    (base / "kb2.yaml").write_text("formato: KB2\nschema: 1\nvista: IT\n", encoding="utf-8")
+    (base / "kb2.yaml").write_text("formato: KB\nschema: 1\nvista: IT\n", encoding="utf-8")
     return base
+
+
+def test_kb_proposals_use_the_operator_view(kb, monkeypatch):
+    client, _, _, body = kb
+    make_kb2(Path(body["path"]))
+    endpoint = connect_endpoint(client)
+    monkeypatch.setitem(endpoint.__globals__, "start_check", lambda _: False)
+    saved = client.post("/connect", json=body).json()["connection"]
+    assert saved.get("assignment") and saved.get("personal") and saved["operator"] == "martina"
+    response = client.get("/proposals")
+    assert response.status_code == 200
+    assert response.json() == {"proposals": [], "warnings": []}
 
 
 def test_kb2_it_tree_lists_users_and_apply_resets_local_state(kb, monkeypatch):

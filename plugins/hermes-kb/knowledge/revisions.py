@@ -281,6 +281,10 @@ def clean_prepared(bot):
 
 
 def people(cfg):
+    if cfg.get("assignment"):
+        if not cfg.get("operator") or not cfg.get("personal"):
+            raise fs.KBError("Collegamento KB incompleto: manca il profilo operatore.")
+        return {cfg["operator"]: Path(cfg["personal"])}
     if not cfg.get("operators"):
         raise fs.KBError(
             "Questa installazione non è collegata al contenitore Operatori dell’IT."
