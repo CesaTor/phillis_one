@@ -1199,6 +1199,7 @@ stage_config() {
     if [ ! -f "$HERMES_HOME/config.yaml" ] && [ -f "$INSTALL_DIR/cli-config.yaml.example" ]; then
         cp "$INSTALL_DIR/cli-config.yaml.example" "$HERMES_HOME/config.yaml"
     fi
+    printf 'reagent\n' > "$HERMES_HOME/distribution"
     log_success "config prepared in $HERMES_HOME"
 }
 

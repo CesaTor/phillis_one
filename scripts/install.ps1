@@ -1588,6 +1588,7 @@ function Stage-Config {
     $cfg = Join-Path $HermesHome "config.yaml"
     $cfgExample = Join-Path $InstallDir "cli-config.yaml.example"
     if (-not (Test-Path $cfg) -and (Test-Path $cfgExample)) { Copy-Item $cfgExample $cfg }
+    Set-Content -Path (Join-Path $HermesHome "distribution") -Value "reagent" -Encoding ascii
     Write-Ok "config prepared in $HermesHome"
 }
 

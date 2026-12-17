@@ -385,14 +385,17 @@ def _remove_local_profile(target):
 
 def _is_it_view_path(path):
     """Whether *path* is one of the private temporary copies made by ``apply_it_operator``."""
+    if not path or not isinstance(path, (str, os.PathLike)):
+        return False
     try:
         view = Path(path).resolve(strict=True)
         temp = Path(tempfile.gettempdir()).resolve()
-    except OSError:
+    except (OSError, TypeError, ValueError):
         return False
-    if (view / ".requrv-it-view").is_file():
-        return True
-    return view.parent == temp and view.name.startswith("requrv-one-kb-views-")
+    if view.parent != temp or not view.name.startswith("requrv-one-kb-views-"):
+        return False
+    marker = view / ".requrv-it-view"
+    return marker.is_file() and not marker.is_symlink()
 
 
 def _remove_it_view(view):
@@ -412,7 +415,7 @@ def connection():
     return _read_connection()
 
 
-def _reset_local_operator_state_locked():
+def _reset_local_operator_state_locked(*, keep_connection=False):
     data = data_dir()
     if not data.exists():
         return
@@ -425,6 +428,8 @@ def _reset_local_operator_state_locked():
                 _remove_local_profile(root() / "profiles" / fs.slug(folder.name))
         shutil.rmtree(bots)
     for name in ("connection.json", "last.json", "assegnazione.json"):
+        if keep_connection and name == "connection.json":
+            continue
         path = data / name
         if path.exists() or path.is_symlink():
             path.unlink()
@@ -438,8 +443,10 @@ def reset_local_operator_state():
     created outside the KB is never touched. Local KB state (bot stores, connection) is
     cleared too, together with the previous temporary IT view.
     """
-    old_view = connection().get("kb") if connection().get("it_view") else None
+    old_view = None
     with fs.lock(data_dir() / "check.lock"):
+        previous = connection()
+        old_view = previous.get("kb") if previous.get("it_view") else None
         _reset_local_operator_state_locked()
     _remove_it_view(old_view)
 
@@ -452,34 +459,29 @@ def apply_it_operator(base, operator):
     view, report = materialize_it_view(base, operator)
     report["connection"]["it_view"] = True
     data = data_dir()
-    connection_path = data / "connection.json"
+    committed = False
     try:
         # Same lock as reconcile: the view cannot be replaced while a check is reading it.
         with fs.lock(data / "check.lock"):
             previous = connection()
             old_view = previous.get("kb") if previous.get("it_view") else None
             if previous and not previous.get("it_view"):
-                # A classic or operator connection may not be silently replaced by an IT view.
-                check_format(report["connection"])
-            backup = connection_path.read_bytes() if connection_path.is_file() else None
-            try:
-                _reset_local_operator_state_locked()
-                persist_connection(report)
-            except BaseException:
-                if backup is not None:
-                    connection_path.parent.mkdir(parents=True, exist_ok=True)
-                    connection_path.write_bytes(backup)
-                else:
-                    connection_path.unlink(missing_ok=True)
-                raise
+                raise fs.KBError(
+                    "Usa un’installazione ReQurv One separata: la connessione attuale non è una vista IT."
+                )
+            check_format(report["connection"], allow_view_switch=True)
+            persist_connection(report, allow_view_switch=True)
+            committed = True
+            _reset_local_operator_state_locked(keep_connection=True)
         _remove_it_view(old_view)
-    except Exception:
-        _remove_it_view(view)
+    except BaseException:
+        if not committed:
+            _remove_it_view(view)
         raise
     return {**state(), "report": report}
 
 
-def check_format(cfg):
+def check_format(cfg, *, allow_view_switch=False):
     """Refuse a different KB format or account before anything is written."""
     previous = connection()
     old_selective = bool(previous.get("assignment"))
@@ -491,12 +493,16 @@ def check_format(cfg):
             f"la connessione attuale è {current}."
         )
     if selective:
-        if previous and previous.get("operator") != cfg.get("operator"):
+        if (
+            previous
+            and previous.get("operator") != cfg.get("operator")
+            and not (allow_view_switch and previous.get("it_view"))
+        ):
             raise fs.KBError(
                 "Usa un’installazione ReQurv One separata per cambiare utenza: "
                 "i bot KB sono associati a un altro operatore."
             )
-        if not previous and any(data_dir().glob("bots/*/profile.json")):
+        if not previous and not allow_view_switch and any(data_dir().glob("bots/*/profile.json")):
             raise fs.KBError("Sono presenti bot già gestiti: usa un’installazione separata per questa KB.")
     check_account(cfg)
 
@@ -707,11 +713,11 @@ def save_connection(report):
     return {**state(), "report": report}
 
 
-def persist_connection(report):
+def persist_connection(report, *, allow_view_switch=False):
     if not report["valid"]:
         raise fs.KBError("\n".join(report["errors"]))
     cfg = report["connection"]
-    check_format(cfg)
+    check_format(cfg, allow_view_switch=allow_view_switch)
     if cfg != connection():
         (data_dir() / "last.json").unlink(missing_ok=True)
         fs.save(data_dir() / "connection.json", cfg)

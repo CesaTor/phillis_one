@@ -344,6 +344,28 @@ def test_kb2_reconcile_keeps_the_registered_format_on_partial_sync(kb, monkeypat
     assert client.get("/state").json()["connection"] == saved
 
 
+def test_classic_close_is_not_misrouted_as_it_view(kb, monkeypatch):
+    client, _, _, body = kb
+    endpoint = connect_endpoint(client)
+    monkeypatch.setitem(endpoint.__globals__, "start_check", lambda _: False)
+    saved = client.post("/connect", json=body).json()["connection"]
+    assert "kb" in saved and "assignment" not in saved
+    response = client.post(
+        "/close",
+        json={
+            "operator": "martina",
+            "bot": "vendite",
+            "skill": "testi",
+            "rev": "a" * 32,
+            "expected_version": "1.0.0",
+            "digest": "x",
+            "official_digest": "y",
+            "publish_change": False,
+        },
+    )
+    assert response.status_code == 400 and "Operatori" in response.json()["detail"]
+
+
 def test_classic_operator_with_revision_stays_classic(kb):
     client, _, _, body = kb
     personal = Path(body["path"]) / "nome-cartella" / "operatore.yaml"

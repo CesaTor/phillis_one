@@ -39,4 +39,3 @@ path = ["apps/desktop/public/reagent/fonts/**"]
 precedence = "override"
 SPDX-FileCopyrightText = "The Syne Project Authors"
 SPDX-License-Identifier = "OFL-1.1"
-

@@ -4,14 +4,21 @@ The provider facts (slug, base URL, env vars, approved models, efforts) live in
 ``requrv/product.json`` so the backend, renderer and seed never drift.
 """
 
+import json
+from pathlib import Path
 from typing import Any
 
-from agent.distribution_identity import product_manifest
 from agent.reasoning_effort import clamp_effort
 from providers import register_provider
 from providers.base import ProviderProfile
 
-_PROVIDER = product_manifest()["provider"]
+
+def _product_provider() -> dict[str, Any]:
+    manifest = Path(__file__).resolve().parents[3] / "requrv" / "product.json"
+    return json.loads(manifest.read_text(encoding="utf-8-sig"))["provider"]
+
+
+_PROVIDER = _product_provider()
 _MODEL_EFFORTS = {
     str(model): tuple(str(level) for level in efforts)
     for model, efforts in _PROVIDER["models"].items()

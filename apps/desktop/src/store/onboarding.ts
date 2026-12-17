@@ -1485,13 +1485,7 @@ export async function saveOnboardingApiKey(
       // is the same one every other provider path ends on, and its picker only ever lists the
       // models this key unlocked — the choice is theirs, the provider is not.
       if (!ready) {
-        // Nothing to choose from: finish as before rather than hold the person on a card whose
-        // picker would be empty.
-        notifyReady(label)
-        completeDesktopOnboarding(true)
-        ctx.onCompleted?.()
-
-        return { ok: true }
+        return { ok: false, message: hiveCopy(getRuntimeI18nLocale()).noModel }
       }
 
       notifyReady(label)
