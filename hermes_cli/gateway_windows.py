@@ -85,15 +85,6 @@ def _launcher_owned_exit_line(hermes_home: str) -> str:
 _GATEWAY_ENV = (("PYTHONIOENCODING", "utf-8"), ("HERMES_GATEWAY_DETACHED", "1"), ("HERMES_SUPERVISED_CHILD", "1"))
 
 
-def _distribution_env() -> dict[str, str]:
-    value = os.environ.get("HERMES_DISTRIBUTION", "").strip().lower()
-    return {"HERMES_DISTRIBUTION": value} if value and value.replace("-", "").isalnum() else {}
-
-
-def _gateway_env_pairs() -> tuple[tuple[str, str], ...]:
-    return (*_GATEWAY_ENV, *_distribution_env().items())
-
-
 def _schtasks_encoding() -> str:
     """Console encoding for ``schtasks.exe`` output: localized Windows emits the OEM/ANSI code page,
     not UTF-8, and decoding with the wrong codec raised UnicodeDecodeError in subprocess' reader
@@ -427,7 +418,7 @@ def _build_gateway_cmd_script(python_path: str, working_dir: str, hermes_home: s
         f"rem {_TASK_DESCRIPTION}",
         f"cd /d {_quote_cmd_script_arg(working_dir)}",
         f'set "HERMES_HOME={hermes_home}"',
-        *[f'set "{k}={v}"' for k, v in _gateway_env_pairs()],
+        *[f'set "{k}={v}"' for k, v in _GATEWAY_ENV],
         # VIRTUAL_ENV lets the gateway's own python detection find the venv.
         f'set "VIRTUAL_ENV={_preserve_hermes_home_path(venv_dir)}"',
         f'set "PYTHONPATH={pythonpath}"',
@@ -468,7 +459,7 @@ def _build_gateway_vbs_script(python_path: str, working_dir: str, hermes_home: s
         'Set sh = CreateObject("WScript.Shell")',
         'Set env = sh.Environment("PROCESS")',
         f"env.Item({q('HERMES_HOME')}) = {q(hermes_home)}",
-        *[f"env.Item({q(k)}) = {q(v)}" for k, v in _gateway_env_pairs()],
+        *[f"env.Item({q(k)}) = {q(v)}" for k, v in _GATEWAY_ENV],
         f"env.Item({q('VIRTUAL_ENV')}) = {q(_preserve_hermes_home_path(venv_dir))}",
         # Mirror the cmd wrapper's ``PYTHONPATH=<static>;%PYTHONPATH%`` at runtime.
         f"existing_pp = env.Item({q('PYTHONPATH')})",
@@ -803,7 +794,7 @@ def _build_gateway_argv(home: Path | None = None) -> tuple[list[str], str, dict[
 
     python_path, working_dir, hermes_home, profile_arg = _launcher_settings(home)
     python_exe, venv_dir, extra_pythonpath = _resolve_detached_python(python_path)
-    env_overlay = {"HERMES_HOME": hermes_home, **dict(_gateway_env_pairs()), "VIRTUAL_ENV": _preserve_hermes_home_path(venv_dir)}
+    env_overlay = {"HERMES_HOME": hermes_home, **dict(_GATEWAY_ENV), "VIRTUAL_ENV": _preserve_hermes_home_path(venv_dir)}
     _prepend_pythonpath(env_overlay, [_preserve_hermes_home_path(p) for p in (PROJECT_ROOT, *extra_pythonpath)])
     return _gateway_run_argv(python_exe, profile_arg), working_dir, env_overlay
 
@@ -835,12 +826,7 @@ def windowless_gateway_restart_spec(run_argv: list[str], home: str | None = None
         hermes_home = str(Path(home or _hermes_home()).resolve())
     except Exception:
         hermes_home = ""
-    env_overlay: dict[str, str] = {
-        "PYTHONIOENCODING": "utf-8",
-        "HERMES_GATEWAY_DETACHED": "1",
-        "VIRTUAL_ENV": str(venv_dir),
-        **_distribution_env(),
-    }
+    env_overlay: dict[str, str] = {"PYTHONIOENCODING": "utf-8", "HERMES_GATEWAY_DETACHED": "1", "VIRTUAL_ENV": str(venv_dir)}
     if hermes_home:
         env_overlay["HERMES_HOME"] = hermes_home
     _prepend_pythonpath(env_overlay, [str(PROJECT_ROOT), *extra_pythonpath])

@@ -51,6 +51,27 @@ export function productReleaseVersion(tag: unknown): string | null {
   return match ? match[1] : null
 }
 
+/** Whether `candidate` is strictly newer than `current` (release cores `x.y.z`). */
+export function isNewerProductVersion(candidate: string, current: string): boolean {
+  const next = productReleaseVersion(candidate)
+  const installed = productReleaseVersion(current)
+
+  if (!next || !installed) {
+    return false
+  }
+
+  const a = next.split('.').map(Number)
+  const b = installed.split('.').map(Number)
+
+  for (let i = 0; i < 3; i += 1) {
+    if (a[i] !== b[i]) {
+      return a[i] > b[i]
+    }
+  }
+
+  return false
+}
+
 /** The asset names a release of `version` publishes for this machine, or null when unsupported. */
 export function productUpdateAssetNames(input: {
   version: string
@@ -171,12 +192,14 @@ export function macInstallScript(input: {
   const mount = shellQuote(input.mountPoint)
   const src = shellQuote(path.posix.join(input.mountPoint, `${input.appName}.app`))
   const dmg = shellQuote(input.installerPath)
+  const backup = shellQuote(input.bundlePath + '.update-backup')
 
   return [
     '#!/bin/sh',
     `while kill -0 ${Number(input.pid)} 2>/dev/null; do sleep 1; done`,
-    `rm -rf ${bundle} || exit 1`,
-    `if ! ditto ${src} ${bundle}; then hdiutil detach ${mount} >/dev/null 2>&1; exit 1; fi`,
+    `if [ -e ${bundle} ]; then mv ${bundle} ${backup} || { hdiutil detach ${mount} >/dev/null 2>&1; exit 1; }; fi`,
+    `if ! ditto ${src} ${bundle}; then rm -rf ${bundle}; if [ -e ${backup} ]; then mv ${backup} ${bundle}; fi; hdiutil detach ${mount} >/dev/null 2>&1; exit 1; fi`,
+    `rm -rf ${backup}`,
     `hdiutil detach ${mount} >/dev/null 2>&1`,
     `rm -f ${dmg}`,
     `open ${bundle}`,
@@ -218,10 +241,12 @@ export function windowsInstallScript(input: {
     '    if ([Math]::Abs(($p.StartTime - $appStart).TotalSeconds) -gt 10) { break }',
     '    Start-Sleep -Milliseconds 500',
     '  }',
+    `  if (Get-Process -Id ${pid} -ErrorAction SilentlyContinue) { throw 'app did not exit within 2 minutes' }`,
     `  Note 'app exited; running installer'`,
     `  $installer = Start-Process -FilePath ${quote(input.installerPath)} -ArgumentList '/S' -Wait -PassThru`,
     '  $installer.WaitForExit()',
     `  Note ('installer exit=' + $installer.ExitCode)`,
+    `  if ($installer.ExitCode -ne 0) { throw ('installer failed with exit=' + $installer.ExitCode) }`,
     '} catch {',
     `  Note ('swap failed: ' + $_.Exception.Message)`,
     '}',
@@ -251,8 +276,10 @@ function download(
       }
     }
 
-    https
-      .get(url, { headers: { 'User-Agent': 'ReQurvOne-Updater' } }, response => {
+    const request = https.get(
+      url,
+      { headers: { 'User-Agent': 'ReQurvOne-Updater' }, timeout: 60_000 },
+      response => {
         const status = response.statusCode ?? 0
 
         if (status >= 300 && status < 400 && response.headers.location) {
@@ -308,15 +335,19 @@ function download(
           })
         })
         response.pipe(out)
-      })
-      .on('error', fail)
+      }
+    )
+    request.on('error', fail)
+    request.on('timeout', () => request.destroy(new Error('download-timeout')))
   })
 }
 
 function fetchText(url: string, redirects = 5): Promise<string> {
   return new Promise((resolve, reject) => {
-    https
-      .get(url, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'ReQurvOne-Updater' } }, response => {
+    const request = https.get(
+      url,
+      { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'ReQurvOne-Updater' }, timeout: 60_000 },
+      response => {
         const status = response.statusCode ?? 0
 
         if (status >= 300 && status < 400 && response.headers.location) {
@@ -352,8 +383,10 @@ function fetchText(url: string, redirects = 5): Promise<string> {
         })
         response.on('end', () => resolve(body))
         response.on('error', reject)
-      })
-      .on('error', reject)
+      }
+    )
+    request.on('error', reject)
+    request.on('timeout', () => request.destroy(new Error('fetch-timeout')))
   })
 }
 
@@ -369,11 +402,13 @@ export interface ApplyProductUpdateDeps {
   appName: string
   emit: (progress: ProductUpdateProgress) => void
   log?: (line: string) => void
+  /** The version currently installed; a candidate must be strictly newer when supplied. */
+  currentVersion?: string
   /** Test seams. */
   fetchText?: (url: string) => Promise<string>
   download?: (url: string, dest: string, onProgress: (percent: number | null) => void) => Promise<DownloadOutcome>
   mount?: (dmgPath: string, mountPoint: string) => void
-  launch?: (command: string, args: string[]) => void
+  launch?: (command: string, args: string[]) => void | Promise<void>
 }
 
 /** Validate the renderer's request: only a `vX.Y.Z` tag of the product's line can be applied. */
@@ -472,6 +507,10 @@ export async function applyProductUpdate(raw: unknown, deps: ApplyProductUpdateD
     return { ok: false, error: 'invalid-request', message: 'Richiesta di aggiornamento non valida.' }
   }
 
+  if (deps.currentVersion && !isNewerProductVersion(request.version, deps.currentVersion)) {
+    return { ok: false, error: 'not-newer', message: 'Questa versione è già installata.' }
+  }
+
   const names = productUpdateAssetNames({ version: request.version, platform: deps.platform, arch: deps.arch })
 
   if (!names) {
@@ -524,10 +563,15 @@ export async function applyProductUpdate(raw: unknown, deps: ApplyProductUpdateD
 
     const launch =
       deps.launch ??
-      ((command: string, args: string[]): void => {
-        const child = spawn(command, args, { detached: true, stdio: 'ignore', windowsHide: true, shell: false })
-        child.unref()
-      })
+      ((command: string, args: string[]) =>
+        new Promise<void>((resolve, reject) => {
+          const child = spawn(command, args, { detached: true, stdio: 'ignore', windowsHide: true, shell: false })
+          child.once('error', reject)
+          child.once('spawn', () => {
+            child.unref()
+            resolve()
+          })
+        }))
 
     if (deps.platform === 'darwin') {
       const bundlePath = macBundlePath(deps.execPath)
@@ -563,7 +607,7 @@ export async function applyProductUpdate(raw: unknown, deps: ApplyProductUpdateD
         scriptPath,
         macInstallScript({ pid: process.pid, bundlePath, mountPoint, appName: deps.appName, installerPath })
       )
-      launch('/bin/sh', [scriptPath])
+      await launch('/bin/sh', [scriptPath])
 
       return { ok: true, restarting: true }
     }
@@ -575,7 +619,7 @@ export async function applyProductUpdate(raw: unknown, deps: ApplyProductUpdateD
       // Detached cmd trampoline: powershell.exe started directly with detached:true
       // (DETACHED_PROCESS) exits 0 without executing -File; under a detached cmd it runs and
       // outlives app.quit().
-      launch('cmd.exe', [
+      await launch('cmd.exe', [
         '/d',
         '/c',
         'powershell.exe',

@@ -6,6 +6,9 @@
 // Hermes install on the same machine, so its default home, the runtime it
 // installs under that home, and every child it spawns stay inside it. An
 // explicit HERMES_HOME still wins, exactly as upstream.
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { type HermesHomeOptions, resolveDesktopHermesHome } from './data-paths'
 import { setSensitiveHermesHome } from './hardening'
 import { PRODUCT_IDENTITY } from './product-identity'
@@ -52,6 +55,15 @@ export function claimProductHermesHome(
 
   if (identity.distribution) {
     env.HERMES_DISTRIBUTION = identity.distribution
+    // The backend reads this marker when a service starts outside the desktop (no env), so the
+    // product identity survives gateway restarts without patching launchd/systemd/Windows templates.
+    try {
+      mkdirSync(home, { recursive: true })
+      const marker = join(home, 'distribution')
+      writeFileSync(marker, `${identity.distribution}\n`, 'utf8')
+    } catch {
+      // best effort: the env var still carries the identity for every child the desktop spawns
+    }
   }
 
   return home

@@ -48,10 +48,24 @@ def _distributions() -> dict[str, dict[str, str]]:
 
 
 def active_distribution() -> Optional[str]:
-    """The distribution id from ``HERMES_DISTRIBUTION``, or None for upstream Hermes."""
+    """The distribution id from ``HERMES_DISTRIBUTION`` or the home's ``distribution`` marker.
+
+    The desktop writes the marker into its own home; gateway services pin ``HERMES_HOME`` in their
+    unit, so a service restarted outside the desktop still knows which product it belongs to
+    without patching launchd/systemd/Windows service templates.
+    """
     # health: allow HX002 -- the build-time distribution id, re-exported by the desktop; not a new setting
     value = os.environ.get("HERMES_DISTRIBUTION", "").strip().lower()
-    return value if value in _distributions() else None
+    if value in _distributions():
+        return value
+    home = os.environ.get("HERMES_HOME", "").strip()
+    if not home:
+        return None
+    try:
+        marker = (Path(home) / "distribution").read_text(encoding="utf-8").strip().lower()
+    except OSError:
+        return None
+    return marker if marker in _distributions() else None
 
 
 def agent_identity(upstream: str) -> str:

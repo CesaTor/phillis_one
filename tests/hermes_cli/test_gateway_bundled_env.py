@@ -7,7 +7,7 @@ import pytest
 pytest.importorskip("pwd")
 
 import hermes_cli.gateway as gateway_cli
-from hermes_cli.gateway_bundled_env import BUNDLED_RESOURCE_ENV_VARS, SERVICE_DISTRIBUTION_ENV_VAR
+from hermes_cli.gateway_bundled_env import BUNDLED_RESOURCE_ENV_VARS
 from hermes_cli.gateway_launchd import generate_launchd_plist
 
 
@@ -19,7 +19,7 @@ class TestBundledResourceEnvPropagation:
     an ordinary start from a shell without the wrapper env doesn't silently strip them."""
 
     def _clear_bundled_env(self, monkeypatch):
-        for name in (*BUNDLED_RESOURCE_ENV_VARS, SERVICE_DISTRIBUTION_ENV_VAR):
+        for name in BUNDLED_RESOURCE_ENV_VARS:
             monkeypatch.delenv(name, raising=False)
 
     def test_systemd_unit_omits_bundled_env_when_absent(self, monkeypatch, tmp_path):
@@ -124,32 +124,3 @@ class TestBundledResourceEnvPropagation:
         monkeypatch.setenv("HERMES_TUI_DIR", "/opt/tui")
         env = plistlib.loads(generate_launchd_plist().encode("utf-8"))["EnvironmentVariables"]
         assert env["HERMES_TUI_DIR"] == "/opt/tui"
-
-    def test_launchd_plist_bakes_distribution_and_carries_it_forward(self, monkeypatch, tmp_path):
-        self._clear_bundled_env(monkeypatch)
-        plist_path = tmp_path / "gw.plist"
-        monkeypatch.setattr(gateway_cli, "get_launchd_plist_path", lambda: plist_path)
-        monkeypatch.setenv(SERVICE_DISTRIBUTION_ENV_VAR, "reagent")
-        first = generate_launchd_plist()
-        env = plistlib.loads(first.encode("utf-8"))["EnvironmentVariables"]
-        assert env[SERVICE_DISTRIBUTION_ENV_VAR] == "reagent"
-        plist_path.write_text(first, encoding="utf-8")
-        monkeypatch.delenv(SERVICE_DISTRIBUTION_ENV_VAR)
-        regenerated = generate_launchd_plist()
-        env = plistlib.loads(regenerated.encode("utf-8"))["EnvironmentVariables"]
-        assert env[SERVICE_DISTRIBUTION_ENV_VAR] == "reagent"
-
-    def test_systemd_unit_bakes_distribution(self, monkeypatch, tmp_path):
-        self._clear_bundled_env(monkeypatch)
-        unit_path = tmp_path / "hermes-gateway.service"
-        monkeypatch.setattr(gateway_cli, "get_systemd_unit_path", lambda system=False: unit_path)
-        monkeypatch.setenv(SERVICE_DISTRIBUTION_ENV_VAR, "reagent")
-        unit = gateway_cli.generate_systemd_unit(system=False)
-        assert f'Environment="{SERVICE_DISTRIBUTION_ENV_VAR}=reagent"' in unit
-
-    def test_windows_gateway_launcher_env_includes_distribution(self, monkeypatch):
-        from hermes_cli import gateway_windows
-        monkeypatch.delenv(SERVICE_DISTRIBUTION_ENV_VAR, raising=False)
-        assert SERVICE_DISTRIBUTION_ENV_VAR not in dict(gateway_windows._gateway_env_pairs())
-        monkeypatch.setenv(SERVICE_DISTRIBUTION_ENV_VAR, "reagent")
-        assert dict(gateway_windows._gateway_env_pairs())[SERVICE_DISTRIBUTION_ENV_VAR] == "reagent"

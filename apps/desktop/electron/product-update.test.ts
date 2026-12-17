@@ -119,8 +119,11 @@ describe('product update install scripts', () => {
     })
 
     expect(script).toContain('while kill -0 4321 2>/dev/null; do sleep 1; done')
-    expect(script).toContain("rm -rf '/Applications/ReQurv One.app' || exit 1")
+    expect(script).toContain("mv '/Applications/ReQurv One.app' '/Applications/ReQurv One.app.update-backup'")
     expect(script).toContain("ditto '/tmp/mount/ReQurv One.app' '/Applications/ReQurv One.app'")
+    expect(script).toContain("mv '/Applications/ReQurv One.app.update-backup' '/Applications/ReQurv One.app'")
+    expect(script.indexOf('mv ')).toBeLessThan(script.indexOf('ditto '))
+    expect(script.indexOf("rm -rf '/Applications/ReQurv One.app'")).toBeGreaterThan(script.indexOf("ditto '/tmp/mount/ReQurv One.app'"))
     expect(script).toContain("hdiutil detach '/tmp/mount'")
     expect(script).toContain("open '/Applications/ReQurv One.app'")
   })
@@ -140,6 +143,8 @@ describe('product update install scripts', () => {
       "Start-Process -FilePath 'C:\\Users\\cesar\\AppData\\Local\\Temp\\ReQurvOne-Setup-2.1.12.exe' -ArgumentList '/S' -Wait -PassThru"
     )
     expect(script).toContain("Start-Process -FilePath 'C:\\Users\\cesar\\AppData\\Local\\ReQurv One\\ReQurv One.exe'")
+    expect(script).toContain("if ($installer.ExitCode -ne 0) { throw ('installer failed with exit=' + $installer.ExitCode) }")
+    expect(script).toContain("if (Get-Process -Id 99 -ErrorAction SilentlyContinue) { throw 'app did not exit within 2 minutes' }")
     expect(script).toContain("'requrv-update.log'")
     expect(script).not.toContain('tasklist')
   })

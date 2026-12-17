@@ -16389,33 +16389,46 @@ ipcMain.handle('hermes:updates:apply', async (_event, payload) =>
 
 // ReQurv One's own update apply, driven from the stable/canary row in About: the renderer checked
 // the product's releases, this downloads the verified installer and swaps the app. Product-only.
+let productUpdateApplyInFlight = false
+
 ipcMain.handle('hermes:product-update:apply', async (event, raw): Promise<ProductUpdateResult> => {
   if (PRODUCT_IDENTITY.distribution !== 'reagent') {
     return { ok: false, error: 'not-product' }
   }
 
-  const sender = event.sender
-  const result = await applyProductUpdate(raw, {
-    platform: process.platform,
-    arch: process.arch,
-    repository: PRODUCT_IDENTITY.sourceRepository,
-    tempDir: app.getPath('temp'),
-    execPath: process.execPath,
-    appName: PRODUCT_IDENTITY.displayName,
-    emit: progress => {
-      if (!sender.isDestroyed()) {
-        sender.send('hermes:product-update:progress', progress)
-      }
-    },
-    log: rememberLog
-  })
-
-  if (result.ok && result.restarting) {
-    rememberLog('[product-update] installer staged; quitting so it can swap the app')
-    setTimeout(() => app.quit(), 500)
+  if (productUpdateApplyInFlight) {
+    return { ok: false, error: 'busy', message: 'Aggiornamento già in corso.' }
   }
 
-  return result
+  productUpdateApplyInFlight = true
+  const sender = event.sender
+
+  try {
+    const result = await applyProductUpdate(raw, {
+      platform: process.platform,
+      arch: process.arch,
+      repository: PRODUCT_IDENTITY.sourceRepository,
+      tempDir: app.getPath('temp'),
+      execPath: process.execPath,
+      appName: PRODUCT_IDENTITY.displayName,
+      currentVersion: app.getVersion(),
+      emit: progress => {
+        if (!sender.isDestroyed()) {
+          sender.send('hermes:product-update:progress', progress)
+        }
+      },
+      log: rememberLog
+    })
+
+    if (result.ok && result.restarting) {
+      rememberLog('[product-update] installer staged; quitting so it can swap the app')
+      setTimeout(() => app.quit(), 500)
+    }
+
+    return result
+  } finally {
+    productUpdateApplyInFlight = false
+  }
 })
 
 ipcMain.handle('hermes:updates:channel:set', async (_event, name: unknown): Promise<UpdaterStatusWire> => {
