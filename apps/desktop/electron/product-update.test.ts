@@ -126,6 +126,7 @@ describe('product update install scripts', () => {
     expect(script.indexOf("rm -rf '/Applications/ReQurv One.app'")).toBeGreaterThan(script.indexOf("ditto '/tmp/mount/ReQurv One.app'"))
     expect(script).toContain("hdiutil detach '/tmp/mount'")
     expect(script).toContain("open '/Applications/ReQurv One.app'")
+    expect(script.match(/open '\/Applications\/ReQurv One\.app'/g)).toHaveLength(1)
   })
 
   it('waits for the process, runs the Setup silently and relaunches on Windows', () => {
@@ -329,5 +330,57 @@ describe('applyProductUpdate', () => {
 
     expect(result.ok).toBe(false)
     expect(result.error).toBe('no-asset')
+  })
+
+  it('compares a prerelease installed version by its numeric core', async () => {
+    const dir = tempDir()
+    const mountPoint = path.join(dir, 'requrv-update-mount')
+    fs.mkdirSync(mountPoint, { recursive: true })
+    fs.mkdirSync(path.join(mountPoint, 'ReQurv One.app'))
+
+    const bytes = Buffer.from('fake dmg bytes')
+    const sha = crypto.createHash('sha256').update(bytes).digest('hex')
+    const launch = vi.fn()
+
+    const result = await applyProductUpdate(
+      { tag: 'v2.1.8', version: '2.1.8' },
+      {
+        platform: 'darwin',
+        arch: 'arm64',
+        repository: 'CesaTor/phillis_one',
+        tempDir: dir,
+        execPath: '/Applications/ReQurv One.app/Contents/MacOS/ReQurv One',
+        appName: 'ReQurv One',
+        currentVersion: '2.1.7-rc.1',
+        emit: () => {},
+        fetchText: async url =>
+          url.includes('/releases/tags/')
+            ? JSON.stringify({
+                assets: [
+                  {
+                    name: 'ReQurvOne-2.1.8-mac-arm64.dmg',
+                    browser_download_url:
+                      'https://github.com/CesaTor/phillis_one/releases/download/v2.1.8/ReQurvOne-2.1.8-mac-arm64.dmg'
+                  },
+                  {
+                    name: 'SHA256SUMS-macos-arm64.txt',
+                    browser_download_url:
+                      'https://github.com/CesaTor/phillis_one/releases/download/v2.1.8/SHA256SUMS-macos-arm64.txt'
+                  }
+                ]
+              })
+            : `${sha}  ReQurvOne-2.1.8-mac-arm64.dmg\n`,
+        download: async (_url, dest) => {
+          fs.writeFileSync(dest, bytes)
+
+          return { sha256: sha, bytes: bytes.length }
+        },
+        mount: () => {},
+        launch
+      }
+    )
+
+    expect(result).toEqual({ ok: true, restarting: true })
+    expect(launch).toHaveBeenCalledTimes(1)
   })
 })

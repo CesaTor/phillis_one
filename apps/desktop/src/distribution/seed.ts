@@ -136,6 +136,20 @@ async function seedDefaultModel(): Promise<void> {
   }
 }
 
+// Startup auto-update stays a dynamic import so the seed tests and non-product builds
+// never load the update bridge.
+function scheduleStartupUpdate(): void {
+  const bridge = typeof window === 'undefined' ? undefined : window.hermesDesktop
+
+  if (!bridge?.getVersion || !bridge.productUpdate?.apply) {
+    return
+  }
+
+  void import('./updates/auto-update')
+    .then(({ scheduleStartupProductUpdate }) => scheduleStartupProductUpdate())
+    .catch(error => console.warn('[distribution] could not schedule the update check', error))
+}
+
 if (distribution() !== 'hermes') {
   seedDefaultBotName()
   seedDefaultSoul()
@@ -157,4 +171,7 @@ if (distribution() !== 'hermes') {
   })()
   // Before anything renders a chat: no key, no product.
   void enforceProductKeyGate().catch(error => console.warn('[distribution] key gate failed', error))
+  // Check for a newer stable release after the window has settled; a failed swap waits
+  // before retrying the same target so it cannot become a relaunch loop.
+  scheduleStartupUpdate()
 }

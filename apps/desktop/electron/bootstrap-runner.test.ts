@@ -6,6 +6,7 @@ import path from 'node:path'
 import { test } from 'vitest'
 
 import {
+  bootstrapPinCommit,
   buildPinArgs,
   buildPosixPinArgs,
   cachedScriptPath,
@@ -162,6 +163,13 @@ test('existing-checkout bootstrap args keep branch but skip the packaged commit 
     }),
     ['--dir', '/tmp/hermes-agent', '--hermes-home', '/tmp/hermes', '--branch', 'main']
   )
+})
+
+test('a light repair pins an existing checkout to the app stamp instead of looping on the branch', () => {
+  assert.equal(bootstrapPinCommit(true, false), false)
+  assert.equal(bootstrapPinCommit(true, true), true)
+  assert.equal(bootstrapPinCommit(false, false), true)
+  assert.equal(bootstrapPinCommit(false, true), true)
 })
 
 test('fallback install stamps use an unpinned branch ref', () => {

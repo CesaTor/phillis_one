@@ -904,6 +904,10 @@ function openRunLog(logRoot) {
 // Public entrypoint
 // ---------------------------------------------------------------------------
 
+export function bootstrapPinCommit(existingCheckout: boolean, pinStamp: boolean): boolean {
+  return Boolean(pinStamp) || !existingCheckout
+}
+
 async function runBootstrap(opts) {
   const {
     installStamp,
@@ -914,7 +918,8 @@ async function runBootstrap(opts) {
     onEvent,
     abortSignal,
     writeMarker, // callback to write the bootstrap-complete marker; main.ts provides
-    gitBinary // probed git path from main.ts; bare 'git' when absent
+    gitBinary, // probed git path from main.ts; bare 'git' when absent
+    pinCommit: pinStamp = false
   } = opts
 
   // Bail before spawning anything if the user already cancelled — otherwise an
@@ -964,14 +969,15 @@ async function runBootstrap(opts) {
 
   try {
     const existingCheckout = hasExistingGitCheckout(activeRoot)
-    const pinCommit = !existingCheckout
+    const pinCommit = bootstrapPinCommit(existingCheckout, pinStamp)
 
     if (existingCheckout && installStamp && installStamp.commit) {
       emit({
         type: 'log',
-        line:
-          `[bootstrap] existing checkout detected at ${activeRoot}; ` +
-          `not pinning to packaged install stamp ${installStamp.commit.slice(0, 12)}`
+        line: pinStamp
+          ? `[bootstrap] existing checkout detected at ${activeRoot}; pinning repair to app stamp ${installStamp.commit.slice(0, 12)}`
+          : `[bootstrap] existing checkout detected at ${activeRoot}; ` +
+            `not pinning to packaged install stamp ${installStamp.commit.slice(0, 12)}`
       })
     }
 

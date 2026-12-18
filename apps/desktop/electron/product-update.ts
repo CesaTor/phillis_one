@@ -384,6 +384,8 @@ export interface ApplyProductUpdateDeps {
   download?: (url: string, dest: string, onProgress: (percent: number | null) => void) => Promise<DownloadOutcome>
   mount?: (dmgPath: string, mountPoint: string) => void
   launch?: (command: string, args: string[]) => void | Promise<void>
+  /** Re-checked before touching the installed app; non-null refuses with that error code. */
+  blocked?: () => string | null
 }
 
 /** Validate the renderer's request: only a `vX.Y.Z` tag of the product's line can be applied. */
@@ -482,8 +484,14 @@ export async function applyProductUpdate(raw: unknown, deps: ApplyProductUpdateD
     return { ok: false, error: 'invalid-request', message: 'Richiesta di aggiornamento non valida.' }
   }
 
-  if (deps.currentVersion && !isNewerProductVersion(request.version, deps.currentVersion)) {
-    return { ok: false, error: 'not-newer', message: 'Questa versione è già installata.' }
+  if (deps.currentVersion) {
+    // A prerelease/suffixed installed version (e.g. 3.1.1-rc.1) is compared by its
+    // numeric core, the same way the renderer's productUpdateAvailable does.
+    const currentCore = stampVersionCore(deps.currentVersion)?.join('.') ?? deps.currentVersion
+
+    if (!isNewerProductVersion(request.version, currentCore)) {
+      return { ok: false, error: 'not-newer', message: 'Questa versione è già installata.' }
+    }
   }
 
   const names = productUpdateAssetNames({ version: request.version, platform: deps.platform, arch: deps.arch })
@@ -535,6 +543,15 @@ export async function applyProductUpdate(raw: unknown, deps: ApplyProductUpdateD
     }
 
     deps.emit({ stage: 'install', percent: null, message: 'Installazione…' })
+    const blocked = deps.blocked?.()
+
+    if (blocked) {
+      return {
+        ok: false,
+        error: blocked,
+        message: 'Aggiornamento rinviato: installazione o riparazione del backend in corso.'
+      }
+    }
 
     const launch =
       deps.launch ??
@@ -577,6 +594,22 @@ export async function applyProductUpdate(raw: unknown, deps: ApplyProductUpdateD
         return { ok: false, error: 'install-failed', message: 'Il disco di aggiornamento non contiene l’applicazione.' }
       }
 
+      const again = deps.blocked?.()
+
+      if (again) {
+        try {
+          execFileSync('hdiutil', ['detach', mountPoint], { stdio: 'ignore', timeout: 30_000 })
+        } catch {
+          void 0
+        }
+
+        return {
+          ok: false,
+          error: again,
+          message: 'Aggiornamento rinviato: installazione o riparazione del backend in corso.'
+        }
+      }
+
       const scriptPath = path.join(deps.tempDir, 'requrv-update.sh')
       writeExecutable(
         scriptPath,
@@ -588,6 +621,16 @@ export async function applyProductUpdate(raw: unknown, deps: ApplyProductUpdateD
     }
 
     if (deps.platform === 'win32') {
+      const again = deps.blocked?.()
+
+      if (again) {
+        return {
+          ok: false,
+          error: again,
+          message: 'Aggiornamento rinviato: installazione o riparazione del backend in corso.'
+        }
+      }
+
       const scriptPath = path.join(deps.tempDir, 'requrv-update.ps1')
       const startedAt = Date.now() - Math.round(process.uptime() * 1000)
       writeExecutable(scriptPath, windowsInstallScript({ pid: process.pid, startedAt, installerPath, appPath: deps.execPath }))

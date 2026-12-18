@@ -1944,6 +1944,10 @@ let bootstrapAbortController: AbortController | null = null
 // repair can force the installer without destroying provenance about how the
 // install was created. Cleared once the reinstall is under way.
 let bootstrapRepairRequested = false
+// When a light install's backend checkout lags the app stamp, the repair must pin
+// that checkout to the app's own commit. Leaving it following the branch (or latest
+// stable) made a pre-release app ahead of the stable tag re-run the installer forever.
+let bootstrapRepairPinCommit: string | null = null
 // Counter for in-flight repair attempts. Reset on a clean boot completion
 // (see runBootstrap -> ensureRuntime resolve path). Each successive repair
 // in the same failure episode increments this; once it crosses
@@ -4893,6 +4897,7 @@ async function resolveHermesBackend(backendArgs: string[], progress?: typeof adv
         `[bootstrap] light backend checkout is behind this app's stamp (${INSTALL_STAMP.commit?.slice(0, 12)}); ` +
           're-running the installer to move it forward'
       )
+      bootstrapRepairPinCommit = INSTALL_STAMP.commit ?? null
       bootstrapRepairRequested = true
       // A repair must go straight through the installer: without this the first-run setup gate
       // treats the sentinel as a fresh machine and asks "Connect or install ReQurv One", stalling
@@ -5052,6 +5057,11 @@ async function ensureRuntime(
     // so a later boot isn't forced through bootstrap again.
     bootstrapRepairRequested = false
     bootstrapRepairAttempt = 0
+    const pinRepairToAppStamp =
+      Boolean(bootstrapRepairPinCommit) ||
+      (INSTALL_STAMP?.payload === 'light' && lightBackendBehindAppStamp())
+
+    bootstrapRepairPinCommit = null
 
     const { runBootstrap } = await import('./bootstrap-runner')
     const bootstrapResult = await runBootstrap({
@@ -5061,6 +5071,7 @@ async function ensureRuntime(
       hermesHome: HERMES_HOME,
       logRoot: path.join(HERMES_HOME, 'logs'),
       abortSignal: bootstrapAbortController.signal,
+      pinCommit: pinRepairToAppStamp,
       onEvent: ev => {
         // Tee every bootstrap event to (a) the desktop log for forensics
         // and (b) the renderer for live progress UI. Either may be absent;
@@ -13688,6 +13699,7 @@ ipcMain.handle('hermes:bootstrap:reset', async () => {
   bootstrapFailure = null
   backendStartFailure = null
   remoteReauthFailure = null
+  bootstrapRepairPinCommit = null
   getFirstRunSetupGate().resetForRetry()
   resetBootstrapSnapshot()
 
@@ -13748,6 +13760,7 @@ ipcMain.handle('hermes:bootstrap:repair', async (): Promise<{ ok: boolean; bundl
   // and respawns it against the same venv. See #74874 — this is what
   // breaks the infinite reinstall loop the user hit.
   bootstrapRepairRequested = repairDecision.hardReinstall
+  bootstrapRepairPinCommit = null
   bootstrapFailure = null
   backendStartFailure = null
   remoteReauthFailure = null
@@ -16400,6 +16413,14 @@ ipcMain.handle('hermes:product-update:apply', async (event, raw): Promise<Produc
     return { ok: false, error: 'busy', message: 'Aggiornamento già in corso.' }
   }
 
+  if (bootstrapAbortController || bootstrapRepairRequested || bootstrapRepairPinCommit) {
+    return {
+      ok: false,
+      error: 'bootstrap-busy',
+      message: 'Aggiornamento rinviato: installazione o riparazione del backend in corso.'
+    }
+  }
+
   productUpdateApplyInFlight = true
   const sender = event.sender
 
@@ -16412,6 +16433,10 @@ ipcMain.handle('hermes:product-update:apply', async (event, raw): Promise<Produc
       execPath: process.execPath,
       appName: PRODUCT_IDENTITY.displayName,
       currentVersion: app.getVersion(),
+      blocked: () =>
+        bootstrapAbortController || bootstrapRepairRequested || bootstrapRepairPinCommit
+          ? 'bootstrap-busy'
+          : null,
       emit: progress => {
         if (!sender.isDestroyed()) {
           sender.send('hermes:product-update:progress', progress)
