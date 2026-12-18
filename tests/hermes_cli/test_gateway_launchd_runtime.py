@@ -79,3 +79,23 @@ def test_a_job_keeps_reporting_its_exit_past_the_spawn_deadline_once_the_ensure_
     job.extend_deadline(time.monotonic() + 60)
     job._checked = 0.0
     assert job.poll() == 1
+
+
+def test_start_gateway_job_kickstarts_the_loaded_job(monkeypatch, tmp_path):
+    calls = []
+
+    def launchctl(*args, timeout):
+        calls.append(args)
+        if args[0] == "list":
+            return subprocess.CompletedProcess(args, 0, "", "")
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setattr(launchd_runtime, "_launchctl", launchctl)
+    job = start_gateway_job([sys.executable, "-c", "pass"], env={}, cwd=tmp_path,
+                            log_path=tmp_path / "gateway-stdio.log")
+    assert job is not None
+    assert calls[0] == ("list",)
+    assert calls[1][0] == "bootstrap"
+    assert calls[2][0] == "kickstart"
+    assert calls[2][1] == job.target
+    assert calls[2][1].startswith(f"gui/{os.getuid()}/")

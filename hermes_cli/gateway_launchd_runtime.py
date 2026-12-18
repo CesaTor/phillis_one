@@ -123,6 +123,15 @@ def start_gateway_job(command: list[str], *, env: dict[str, str], cwd: str | Pat
             }, handle)
         done = _launchctl("bootstrap", f"gui/{os.getuid()}", str(plist),  # windows-footgun: ok — macOS-only
                           timeout=_budget(deadline, 10))
+        if done is not None and done.returncode == 0:
+            # A gui domain in on-demand-only mode (locked/background Aqua session) holds a
+            # RunAtLoad job as pending instead of spawning it. An explicit kickstart starts it
+            # now; on an active session this is a no-op when the job is already running.
+            for _ in range(3):
+                kick = _launchctl("kickstart", target, timeout=_budget(deadline, 5))
+                if kick is not None and kick.returncode == 0:
+                    break
+                time.sleep(0.1)
     finally:
         plist.unlink(missing_ok=True)
     return GatewayJob(target, deadline) if done is not None and done.returncode == 0 else None
