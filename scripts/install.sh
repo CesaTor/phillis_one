@@ -735,7 +735,8 @@ stable_target() {
     case "$CHANNEL" in
         main) return 0 ;;
         stable) ;;
-        *) [ "$BRANCH" = main ] && [ -n "$(github_repo_slug "$1")" ] || return 0 ;;
+        main|r1) [ -n "$(github_repo_slug "$1")" ] || return 0 ;;
+        *) return 0 ;;
     esac
     local release
     release="$(latest_stable_release "$1")"

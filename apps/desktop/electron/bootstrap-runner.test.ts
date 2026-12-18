@@ -11,6 +11,7 @@ import {
   cachedScriptPath,
   cleanInstallerLogLine,
   downloadInstallScript,
+  fallbackBranch,
   hasExistingGitCheckout,
   installRefForStamp,
   isPinnedCommit,
@@ -73,6 +74,33 @@ test('downloadInstallScript retries a 429 through the GitHub contents API fallba
   assert.equal(calls.length, 2)
   assert.match(calls[0], /raw\.githubusercontent\.com/)
   assert.match(calls[1], /api\.github\.com\/repos\/.*\/contents\/scripts/)
+})
+
+test('fallback branch follows the product line', () => {
+  assert.equal(fallbackBranch('reagent'), 'r1')
+  assert.equal(fallbackBranch(null), 'main')
+  assert.equal(fallbackBranch(undefined), 'main')
+})
+
+test('downloadInstallScript stops after exhausting attempts and reports the last error', async () => {
+  const calls: string[] = []
+
+  await assert.rejects(
+    downloadInstallScript('a'.repeat(40), '/tmp/rq-install.sh', {
+      attempts: 2,
+      fetchFile: async (url: string) => {
+        calls.push(url)
+        const error: any = new Error(calls.length === 1 ? 'HTTP 503' : 'HTTP 500')
+        error.statusCode = calls.length === 1 ? 503 : 500
+        throw error
+      },
+      sleep: async () => {}
+    }),
+    /HTTP 500/
+  )
+  assert.equal(calls.length, 2)
+  assert.match(calls[0], /raw\.githubusercontent\.com/)
+  assert.match(calls[1], /api\.github\.com/)
 })
 
 test('downloadInstallScript does not retry a 404', async () => {

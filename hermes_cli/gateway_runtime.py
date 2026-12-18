@@ -625,7 +625,7 @@ def _ensure_gateway_runtime(profile_home: str | Path, *, timeout: float | None, 
             if reserved is not None:
                 requested = True
                 waiting[reserved] = None
-            if observed.state == "absent" and not requested:
+            if observed.state == "absent" and (not requested or stalled_service is not None):
                 # A named profile the default multiplexer serves has no daemon of its own: start
                 # (or await) the MULTIPLEXER. A per-profile spawn here would become a second owner
                 # that blocks the multiplexer's next all-or-nothing reserve.
@@ -659,12 +659,15 @@ def _ensure_gateway_runtime(profile_home: str | Path, *, timeout: float | None, 
                         else:
                             start_existing_gateway_service(service, deadline=deadline)
                     else:
+                        stalled_service = None
                         start_existing_gateway_service(service, deadline=deadline)
-                else:
+                elif not requested:
                     from hermes_cli.gateway_runtime_start import spawn_unmanaged_gateway, stdio_log_size
                     child_home, child_offset = target, stdio_log_size(target)
                     child = spawn_unmanaged_gateway(target, deadline=deadline, idle_exit=idle_exit,
                                                     **_spawn_mode(sessions_only))
+                else:
+                    stalled_service = None
                 requested = True
                 waiting[target] = None
             # Never raises: an exhausted budget gets one more sample (top of loop) before its verdict.

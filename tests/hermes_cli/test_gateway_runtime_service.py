@@ -583,7 +583,7 @@ def test_windows_startup_folder_entry_still_restarts_a_stopped_owner(tmp_path, m
     assert all(argv[:2] == ["schtasks.exe", "/Query"] for argv in queries)  # nothing installed or run
 
 
-def test_stale_running_service_is_restarted_once(tmp_path, monkeypatch):
+def test_stale_running_service_restarts_once(tmp_path, monkeypatch):
     """A running service whose control endpoint never binds gets one restart, not a deadline wait."""
     from hermes_cli import gateway_runtime as runtime, gateway_runtime_service as service
     home = tmp_path / "profile"
@@ -599,11 +599,12 @@ def test_stale_running_service_is_restarted_once(tmp_path, monkeypatch):
     monkeypatch.setattr(service, "discover_existing_gateway_service", lambda *a, **k: running)
     monkeypatch.setattr(service, "start_existing_gateway_service", lambda svc, *, deadline, restart=False:
                         restarts.append(restart))
-    monkeypatch.setattr(runtime, "_SERVICE_STALE_RESTART_SECONDS", 0.0)
-    result = runtime.ensure_gateway_runtime(home, timeout=0.3)
+    monkeypatch.setattr(runtime, "_SERVICE_STALE_RESTART_SECONDS", 0.05)
+    result = runtime.ensure_gateway_runtime(home, timeout=0.6)
     assert result.state == "starting" and result.reason_code == "deadline"
     assert restarts.count(True) == 1
-    assert restarts.count(False) <= 1
+    assert restarts.index(True) > restarts.index(False)
+    assert restarts.count(False) <= 2
 
 
 def test_restarting_an_existing_service_uses_restart_argv(tmp_path, monkeypatch):

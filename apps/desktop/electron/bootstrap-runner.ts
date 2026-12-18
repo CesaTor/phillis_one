@@ -49,7 +49,12 @@ const IS_WINDOWS = process.platform === 'win32'
 
 const STAMP_COMMIT_RE = /^[0-9a-f]{7,40}$/i
 const FALLBACK_COMMIT_RE = /^0{7,40}$/
-const FALLBACK_BRANCH = 'main'
+// ReQurv One has its own product branch; an upstream build keeps its own line.
+export function fallbackBranch(distribution: string | null | undefined): string {
+  return distribution === 'reagent' ? 'r1' : 'main'
+}
+
+const FALLBACK_BRANCH = fallbackBranch(PRODUCT_IDENTITY.distribution)
 
 function isPinnedCommit(commit) {
   return typeof commit === 'string' && STAMP_COMMIT_RE.test(commit) && !FALLBACK_COMMIT_RE.test(commit)
@@ -265,8 +270,7 @@ function fetchRemoteFile(
     }
 
     fs.mkdirSync(path.dirname(destPath), { recursive: true })
-    https
-      .get(url, { headers: { 'User-Agent': 'ReQurvOne', ...headers } }, (res: any) => {
+    const request = https.get(url, { headers: { 'User-Agent': 'ReQurvOne', ...headers } }, (res: any) => {
         if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && redirects < 3) {
           res.resume()
           const next = new URL(res.headers.location, url).toString()
@@ -307,7 +311,10 @@ function fetchRemoteFile(
         res.on('error', fail)
         res.pipe(out)
       })
-      .on('error', reject)
+    request.setTimeout(30_000, () => {
+      request.destroy(new Error(`Timed out downloading ${scriptName} from ${url}`))
+    })
+    request.on('error', reject)
   })
 }
 
@@ -324,8 +331,8 @@ async function downloadInstallScript(
   // install, the branch for an existing checkout or a non-git fallback stamp
   // (never the all-zero placeholder, which is not a real GitHub commit).
   // raw.githubusercontent.com rate-limits (HTTP 429) after a handful of
-  // requests from one IP, so retry with backoff and alternate through
-  // github.com's /raw redirect before failing the first-run bootstrap.
+  // requests from one IP, so retry with backoff and alternate through the
+  // GitHub contents API (Accept: raw) before failing the first-run bootstrap.
   const scriptName = installScriptName()
   const urls = installScriptUrls(ref, scriptName)
   let lastError: any
@@ -339,7 +346,9 @@ async function downloadInstallScript(
     } catch (err: any) {
       lastError = err
       const status = err?.statusCode
-      const retryable = typeof status !== 'number' || RETRYABLE_SCRIPT_STATUSES.has(status)
+      const retryable = typeof status === 'number'
+        ? RETRYABLE_SCRIPT_STATUSES.has(status)
+        : !['EACCES', 'ENOSPC', 'EPERM', 'EROFS'].includes(String(err?.code ?? ''))
 
       if (!retryable || attempt === attempts - 1) {
         break

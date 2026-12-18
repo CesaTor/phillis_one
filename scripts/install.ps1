@@ -1042,7 +1042,7 @@ function Get-LatestStableRelease([string]$Origin) {
 function Get-StableTarget([string]$Origin) {
     if ($Commit -or $Channel -ceq 'main') { return '' }
     if ($Channel -cne 'stable') {
-        if ($Branch -cne 'main') { return '' }
+        if ($Branch -cne 'main' -and $Branch -cne 'r1') { return '' }
         if (-not (Get-GitHubRepoSlug $Origin)) { return '' }
     }
     $release = Get-LatestStableRelease $Origin

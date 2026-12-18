@@ -92,6 +92,7 @@ jobs:
         include: ${{ fromJSON((github.event_name != 'workflow_dispatch' || inputs.targets == 'all') && '[{"arch":"arm64","runner":"macos-15"},{"arch":"x64","runner":"macos-15-intel"}]' || '[{"arch":"arm64","runner":"macos-15"}]') }}
     env:
       HERMES_DISTRIBUTION: reagent
+      HERMES_INSTALL_BRANCH: r1
     steps:
       - name: Disk at start
         shell: bash
@@ -245,6 +246,7 @@ jobs:
       contents: read
     env:
       HERMES_DISTRIBUTION: reagent
+      HERMES_INSTALL_BRANCH: r1
       # BUILDING.md: build in a short path. C:\hsb is also on the larger system
       # drive, where the workspace's own D: drive may have only a few GB free.
       SRC: C:\hsb
